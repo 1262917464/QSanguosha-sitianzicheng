@@ -208,9 +208,9 @@ Engine::Engine(bool isManualMode)
 		foreach (QString name, ps)
 			addPackage(name);
 	}
-
     _loadMiniScenarios();
     _loadModScenarios();
+
     m_customScene = new CustomScenario;
 
     connect(qApp, SIGNAL(aboutToQuit()), this, SLOT(deleteLater()));
@@ -1181,10 +1181,11 @@ QString Engine::getSetupString() const
     QString flags;
     if (Config.RandomSeat)
         flags.append("R");
-    if (Config.EnableCheat)
+    if (Config.EnableCheat){
         flags.append("C");
-    if (Config.EnableCheat && Config.FreeChoose)
-        flags.append("F");
+		if (Config.FreeChoose)
+			flags.append("F");
+	}
     if (Config.Enable2ndGeneral)
         flags.append("S");
     if (Config.EnableSame)
@@ -1306,7 +1307,7 @@ QString Engine::getRoles(const QString &mode) const
         QString rolechar = table[n];
         if (mode.endsWith("z"))
             rolechar.replace("N", "C");
-        else if (Config.EnableHegemony) {
+        else if (ServerInfo.EnableHegemony) {
             rolechar.replace("F", "N");
             rolechar.replace("C", "N");
         }
@@ -1365,7 +1366,7 @@ QStringList Engine::getLords(bool contain_banned) const
 				||ServerInfo.GameMode.contains("_mini_")||ServerInfo.GameMode=="custom_scenario")
                 if (Config.value("Banlist/Roles").toStringList().contains(lord))
                     continue;
-            if (Config.Enable2ndGeneral&&BanPair::isBanned(lord))
+            if (ServerInfo.Enable2ndGeneral&&BanPair::isBanned(lord))
                 continue;
         }
         lords << lord;
@@ -1545,9 +1546,9 @@ QStringList Engine::getRandomGenerals(int count, const QSet<QString> &ban_set, c
 
 QList<int> Engine::getRandomCards(bool derivative) const
 {
-    bool exclude_disaster = Config.GameMode == "04_1v3", using_2012_3v3 = false,
-		using_2013_3v3 = false, challengedeveloper = Config.GameMode == "challengedeveloper";
-    if (Config.GameMode == "06_3v3") {
+    bool exclude_disaster = ServerInfo.GameMode == "04_1v3", using_2012_3v3 = false,
+		using_2013_3v3 = false, challengedeveloper = ServerInfo.GameMode == "challengedeveloper";
+    if (ServerInfo.GameMode == "06_3v3") {
         using_2012_3v3 = Config.value("3v3/OfficialRule").toString() == "2012";
         using_2013_3v3 = Config.value("3v3/OfficialRule", "2013").toString() == "2013";
         exclude_disaster = !Config.value("3v3/UsingExtension").toBool() || Config.value("3v3/ExcludeDisasters", true).toBool();
@@ -1566,24 +1567,24 @@ QList<int> Engine::getRandomCards(bool derivative) const
         if (removed) continue;
         //card->clearFlags();
 		QString pn = card->getPackage();
-		if(pn == "New3v3Card"){
+		if(pn == "new3v3card"){
 			if(using_2012_3v3 || using_2013_3v3)
 				list << card->getId();
-		}else if(pn == "New3v3_2013Card"){
+		}else if(pn == "new3v3_2013card"){
 			if(using_2013_3v3)
 				list << card->getId();
-		}else if(pn == "New1v1Card"){
-			if(Config.GameMode == "02_1v1")
+		}else if(pn == "new1v1card"){
+			if(ServerInfo.GameMode == "02_1v1")
                 list << card->getId();
 		}else{
-			if(pn == "HulaoPass"&&Config.GameMode == "04_1v3"){
+			if(pn == "hulaoguan" && ServerInfo.GameMode == "04_1v3"){
                 list << card->getId();
 				continue;
 			}
 			if(ServerInfo.BanPackages.contains(pn)) continue;
-			if(Config.GameMode == "06_3v3"){
+			if(ServerInfo.GameMode == "06_3v3"){
 				if(!Config.value("3v3/UsingExtension").toBool() && !pn.startsWith("standard_")) continue;
-			}else if(Config.GameMode == "02_1v1"){
+			}else if(ServerInfo.GameMode == "02_1v1"){
 				if(!Config.value("1v1/UsingCardExtension").toBool()) continue;
 			}
 			list << card->getId();

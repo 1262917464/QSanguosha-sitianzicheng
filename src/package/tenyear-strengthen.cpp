@@ -7426,7 +7426,7 @@ public:
 };
 
 TenyearStStandardPackage::TenyearStStandardPackage()
-	: Package("TenyearStStandard")
+	: Package("tenyear_st_standard")
 {
 	General *tenyear_sunquan = new General(this, "tenyear_sunquan$", "wu", 4);
 	tenyear_sunquan->addSkill(new TenyearZhiheng);
@@ -7564,7 +7564,7 @@ TenyearStStandardPackage::TenyearStStandardPackage()
 ADD_PACKAGE(TenyearStStandard)
 
 TenyearStWindPackage::TenyearStWindPackage()
-	: Package("TenyearStWind")
+	: Package("tenyear_st_wind")
 {
 	General *tenyear_huangzhong = new General(this, "tenyear_huangzhong", "shu", 4);
 	tenyear_huangzhong->addSkill(new TenyearLiegong);
@@ -7593,7 +7593,7 @@ TenyearStWindPackage::TenyearStWindPackage()
 ADD_PACKAGE(TenyearStWind)
 
 TenyearStYJ2011Package::TenyearStYJ2011Package()
-	: Package("TenyearStYJ2011")
+	: Package("tenyear_st_yj2011")
 {
 	General *tenyear_xushu = new General(this, "tenyear_xushu", "shu", 4);
 	tenyear_xushu->addSkill(new TenyearZhuhai);
@@ -7655,7 +7655,7 @@ TenyearStYJ2011Package::TenyearStYJ2011Package()
 ADD_PACKAGE(TenyearStYJ2011)
 
 TenyearStYJ2012Package::TenyearStYJ2012Package()
-	: Package("TenyearStYJ2012")
+	: Package("tenyear_st_yj2012")
 {
 	General *tenyear_liaohua = new General(this, "tenyear_liaohua", "shu", 4);
 	tenyear_liaohua->addSkill(new TenyearDangxian);
@@ -7721,7 +7721,7 @@ TenyearStYJ2012Package::TenyearStYJ2012Package()
 ADD_PACKAGE(TenyearStYJ2012)
 
 TenyearStYJ2013Package::TenyearStYJ2013Package()
-	: Package("TenyearStYJ2013")
+	: Package("tenyear_st_yj2013")
 {
 	General *tenyear_guanping = new General(this, "tenyear_guanping", "shu", 4);
 	tenyear_guanping->addSkill(new TenyearJiezhong);
@@ -7778,7 +7778,7 @@ TenyearStYJ2013Package::TenyearStYJ2013Package()
 ADD_PACKAGE(TenyearStYJ2013)
 
 TenyearStYJ2014Package::TenyearStYJ2014Package()
-	: Package("TenyearStYJ2014")
+	: Package("tenyear_st_yj2014")
 {
 	General *tenyear_wuyi = new General(this, "tenyear_wuyi", "shu", 4);
 	tenyear_wuyi->addSkill(new TenyearBenxi);
@@ -7821,7 +7821,7 @@ TenyearStYJ2014Package::TenyearStYJ2014Package()
 ADD_PACKAGE(TenyearStYJ2014)
 
 TenyearStYJ2015Package::TenyearStYJ2015Package()
-	: Package("TenyearStYJ2015")
+	: Package("tenyear_st_yj2015")
 {
 	General *tenyear_xiahoushi = new General(this, "tenyear_xiahoushi", "shu", 3, false);
 	tenyear_xiahoushi->addSkill(new TenyearQiaoshi);

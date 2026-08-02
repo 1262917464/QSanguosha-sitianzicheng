@@ -1,9 +1,9 @@
 -- translation for Lei Package
 
 return {
-	["Lei"] = "神话再临·雷",
-	["OLStLei"] = "OL强化·雷",
-	["MobileStLei"] = "手杀强化·雷",
+	["lei"] = "神话再临·雷",
+	["mobile_st_lei"] = "手杀·雷",
+	["ol_st_lei"] = "OL·雷",
 	
 	["chendao"] = "陈到",
 	["#chendao"] = "白毦督",

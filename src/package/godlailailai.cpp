@@ -2104,7 +2104,7 @@ void GodSpeel::onEffect(CardEffectStruct &effect) const{
 }
 
 GodlailailaiPackage::GodlailailaiPackage()
-    : Package("Godlailailai")
+    : Package("godlailailai")
 {
     General *zhuyin = new General(this, "zhuyin", "qun", 4, true, true);
     zhuyin->addSkill(new Xiongshou);

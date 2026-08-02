@@ -1038,7 +1038,7 @@ public:
 
 
 BossModePackage::BossModePackage()
-    : Package("~BossMode")
+    : Package("~bossmode")
 {
     General *chi = new General(this, "boss_chi", "qun", 5, true, true);
     chi->addSkill(new BossGuimei);
@@ -1816,7 +1816,7 @@ void Lianjunshengyan::onEffect(CardEffectStruct &effect) const
 }
 
 HulaoPassPackage::HulaoPassPackage()
-    : Package("HulaoPass")
+    : Package("hulaoguan")
 {
     General *shenlvbu1 = new General(this, "shenlvbu1", "god", 8, true, true); // SP 008 (2-1)
     shenlvbu1->addSkill("mashu");

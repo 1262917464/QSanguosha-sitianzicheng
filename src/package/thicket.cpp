@@ -1353,7 +1353,7 @@ ThicketPackage::ThicketPackage()
 ADD_PACKAGE(Thicket)
 
 TenyearStThicketPackage::TenyearStThicketPackage()
-    : Package("TenyearStThicket")
+    : Package("tenyear_st_thicket")
 {
     General *tenyear_xuhuang = new General(this, "tenyear_xuhuang", "wei", 4);
     tenyear_xuhuang->addSkill(new TenyearDuanliang);

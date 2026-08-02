@@ -907,11 +907,9 @@ namespace {
             QStringLiteral("〇"), QStringLiteral("一"), QStringLiteral("二"),
             QStringLiteral("三"), QStringLiteral("四"), QStringLiteral("五"),
             QStringLiteral("六"), QStringLiteral("七"), QStringLiteral("八"),
-            QStringLiteral("九")
+            QStringLiteral("九"), QStringLiteral("十")
         };
-        if (n >= 0 && n < 10) return d[n];
-        if (n >= 10 && n < 20)
-            return QStringLiteral("十") + (n % 10 ? d[n % 10] : QString());
+        if (n >= 0 && n < 11) return d[n];
         return QString::number(n);
     }
 

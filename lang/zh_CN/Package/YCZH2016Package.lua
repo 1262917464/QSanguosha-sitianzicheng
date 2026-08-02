@@ -1,7 +1,7 @@
 -- translation for YCZH2016 Package
 
 return {
-	["YCZH2016"] = "原创之魂2016",
+	["yczh2016"] = "原创之魂2016",
 	
 	["guohuanghou"] = "郭皇后",
 	["#guohuanghou"] = "月华驱霾",

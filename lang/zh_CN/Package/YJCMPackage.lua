@@ -1,7 +1,8 @@
 -- translation for YJCM Package
 
 return {
-	["YJCM"] = "一将成名2011",
+	["yjcm"] = "一将成名2011",
+	["new_yjcm2012"] = "新·一将成名2011",
 
 	["#caozhi"] = "八斗之才",
 	["caozhi"] = "曹植",

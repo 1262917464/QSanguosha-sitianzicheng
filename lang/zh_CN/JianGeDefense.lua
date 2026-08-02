@@ -1,7 +1,7 @@
 -- translation for JianGe Defense Mode
 
 return {
-	["JianGeDefense"] = "守卫剑阁",
+	["jiange_defense"] = "守卫剑阁",
 
 	["#jg_soul_caozhen"] = "曹魏英魂",
 	["jg_soul_caozhen"] = "佳人子丹",

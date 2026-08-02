@@ -2617,38 +2617,29 @@ sgs.ai_skill_use["@@shefu"] = function(self,data)
 	end
 
 	local cards = sgs.QList2Table(self.player:getHandcards())
-	local use_card
 	self:sortByKeepValue(cards)
 	for _,card in ipairs(cards)do
-		if not card:isKindOf("Peach") and not (self:isWeak() and card:isKindOf("Jink"))then
-			use_card = card
+		if record and not card:isKindOf("Peach") and not (self:isWeak() and card:isKindOf("Jink"))then
+			return "@ShefuCard="..card:getEffectiveId()..":"..record
 		end
-	end
-	if record and use_card then
-		return "@ShefuCard="..use_card:getEffectiveId()..":"..record
 	end
 end
 
 sgs.ai_skill_invoke.shefu_cancel = function(self)
-	local data = self.room:getTag("ShefuData")
-	local use = data:toCardUse()
-	local from = use.from
+	local use = self.room:getTag("ShefuData"):toCardUse()
 	local to = use.to:first()
-	if from and self:isEnemy(from) then
-		if (use.card:isKindOf("Jink") and self:isWeak(from))
-		or (use.card:isKindOf("Peach") and self:isWeak(from))
+	if use.from and self:isEnemy(use.from) then
+		if (use.card:isKindOf("Jink") and self:isWeak(use.from))
+		or (use.card:isKindOf("Peach") and self:isWeak(use.from))
 		or use.card:isKindOf("Indulgence")
 		or use.card:isKindOf("ArcheryAttack") or use.card:isKindOf("SavageAssault") then
 			return true
 		end
 	end
 	if to and self:isFriend(to) then
-		if (use.card:isKindOf("Slash") and self:isWeak(to))
-		or use.card:isKindOf("Lightning") then
-			return true
-		end
+		return (use.card:isKindOf("Slash") and self:isWeak(to))
+		or use.card:isKindOf("Lightning")
 	end
-return false
 end
 
 sgs.ai_skill_invoke.benyu = function(self,data)

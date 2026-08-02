@@ -597,7 +597,7 @@ bool VSCrossbow::match(const QString &pattern) const
 }
 
 New3v3CardPackage::New3v3CardPackage()
-    : Package("~New3v3Card")
+    : Package("~new3v3card")
 {
     QList<Card *> cards;
     cards << new SupplyShortage(Card::Spade, 1)
@@ -613,7 +613,7 @@ New3v3CardPackage::New3v3CardPackage()
 ADD_PACKAGE(New3v3Card)
 
 New3v3_2013CardPackage::New3v3_2013CardPackage()
-: Package("~New3v3_2013Card")
+: Package("~new3v3_2013card")
 {
     QList<Card *> cards;
     cards << new VSCrossbow(Card::Club)
@@ -629,7 +629,7 @@ New3v3_2013CardPackage::New3v3_2013CardPackage()
 ADD_PACKAGE(New3v3_2013Card)
 
 Special3v3Package::Special3v3Package()
-: Package("~Special3v3")
+: Package("~special3v3")
 {
     General *vs_nos_xiahoudun = new General(this, "vs_nos_xiahoudun", "wei");
     vs_nos_xiahoudun->addSkill(new VsGanglie);
@@ -657,7 +657,7 @@ Special3v3Package::Special3v3Package()
 ADD_PACKAGE(Special3v3)
 
 Special3v3ExtPackage::Special3v3ExtPackage()
-: Package("Special3v3Ext")
+: Package("special3v3ext")
 {
     General *wenpin = new General(this, "wenpin", "wei"); // WEI 019
     wenpin->addSkill(new Zhenwei);

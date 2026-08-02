@@ -90,6 +90,16 @@ public:
         convert_pairs.insert(from, to);
     }
 
+    QString adderName() const
+    {
+        return m_adderName;
+    }
+
+    inline void setAdderName(const QString &name)
+    {
+        m_adderName = name;
+    }
+
 protected:
     Type type;
 	bool forbid;
@@ -97,6 +107,7 @@ protected:
     QList<const QMetaObject *> metaobjects;
     QMap<QString, const CardPattern *> patterns;
     QMultiMap<QString, QString> related_skills, convert_pairs;
+	QString m_adderName;
 };
 
 typedef QHash<QString, Package *> PackageHash;
@@ -106,6 +117,7 @@ class PackageAdder
 public:
     PackageAdder(const QString &name, Package *pack)
     {
+		pack->setAdderName(name);
 		packages()[name] = pack;
     }
 

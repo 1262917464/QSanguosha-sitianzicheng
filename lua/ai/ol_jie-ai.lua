@@ -26,20 +26,6 @@ end
 sgs.ai_use_value.JinBolanSkillCard = 4.4
 sgs.ai_use_priority.JinBolanSkillCard = 5.2
 
-function SmartAI:canCanmou(to,use)
-	local cu = {from=use.from,card=use.card,to=sgs.SPlayerList()}
-	for _,p in sgs.list(use.to or {})do
-		cu.to:append(p)
-	end
-	cu.to:append(to)
-	for _,ac in sgs.list(aiConnect(to))do
-      	local tr = sgs.ai_target_revises[ac]
-       	if type(tr)=="function" and tr(to,cu.card,self,cu)
-        then return false end
-    end
-	return true
-end
-
 sgs.ai_skill_playerchosen.jincanmou = function(self,players)
 	local destlist = sgs.QList2Table(players) -- 将列表转换为表
 	self:sort(destlist)

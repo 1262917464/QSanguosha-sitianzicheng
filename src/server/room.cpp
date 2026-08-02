@@ -2209,10 +2209,14 @@ void Room::swapPile()
 		limit = qMin(limit, Config.BanPackages.contains("maneuvering") ? 3 : 2);
 	else if (mode == "08_defense")
 		limit = qMin(limit, Config.BanPackages.contains("maneuvering") ? 9 : 6);
-	if (limit > 0&&times >= limit)
+	if (limit > 0 && times >= limit)
 		gameOver(".");
 
 	qSwap(m_drawPile, m_discardPile);
+	foreach(int card_id,*m_discardPile){
+		setCardMapping(card_id, nullptr, Player::DiscardPile);
+		clearCardFlag(card_id);
+	}
 
 	doBroadcastNotify(S_COMMAND_RESET_PILE, data);
 	doBroadcastNotify(S_COMMAND_UPDATE_PILE, m_drawPile->length());
@@ -6043,7 +6047,7 @@ Card*Room::askForDiscard(ServerPlayer*player, const QString&reason, int discard_
 Card*Room::askForExchange(ServerPlayer*player, const QString&reason, int exchange_num, int min_num,
 	bool include_equip, const QString&prompt, bool optional, const QString&pattern)
 {
-	if (!player->isAlive()||exchange_num<1)
+	if (!player->isAlive()||exchange_num==0)
 		return nullptr;
 	tryPause();
 	notifyMoveFocus(player, S_COMMAND_EXCHANGE_CARD);

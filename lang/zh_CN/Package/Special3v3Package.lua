@@ -1,9 +1,9 @@
 -- translation for Special 3v3 Package
 
 return {
-	["Special3v3"] = "3v3",
-	["Special3v3Ext"] = "3v3扩展",
-	["New3v3Card"] = "3v3卡牌(2012)",
+	["special3v3"] = "3v3",
+	["special3v3ext"] = "3v3扩展",
+	["new3v3card"] = "3v3卡牌(2012)",
 
 	["#zhugejin"] = "联盟的维系者",
 	["zhugejin"] = "诸葛瑾",
@@ -23,7 +23,7 @@ return {
 	["mingzhe"] = "明哲",
 	[":mingzhe"] = "你的回合外，当你使用、打出或弃置一张红色牌时，你可以摸一张牌。",
 
-	["New3v3_2013Card"] = "3v3卡牌(2013)",
+	["new3v3_2013card"] = "3v3卡牌(2013)",
 
 	["vs_nos_xiahoudun"] = "夏侯惇3v3",
 	["&vs_nos_xiahoudun"] = "夏侯惇",

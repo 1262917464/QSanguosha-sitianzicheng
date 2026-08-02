@@ -487,7 +487,7 @@ void FiveLines::onInstall(ServerPlayer *player) const
 }
 
 DisasterPackage::DisasterPackage()
-    :Package("Disaster")
+    :Package("disaster")
 {
     QList<Card *> cards;
 
@@ -566,7 +566,7 @@ YxSword::YxSword(Suit suit, int number)
 }
 
 JoyEquipPackage::JoyEquipPackage()
-    : Package("JoyEquip")
+    : Package("joy_equip")
 {
     (new Monkey(Card::Diamond, 5))->setParent(this);
     (new GaleShell(Card::Heart, 1))->setParent(this);

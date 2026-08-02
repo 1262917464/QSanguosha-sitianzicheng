@@ -1,10 +1,10 @@
 -- translation for YCZH2017 Package
 
 return {
-	["YCZH2017"] = "原创之魂2017",
-	["OLStYC2017"] = "OL强化·原创之魂2017",
-	["MobileStYC2017"] = "手杀强化·原创之魂2017",
-	
+	["yczh2017"] = "原创之魂2017",
+	["mobile_st_yc2017"] = "手杀·原创2017",
+	["ol_st_yc2017"] = "OL·原创2017",
+
 	["qinmi"] = "秦宓",
 	["#qinmi"] = "彻天之舌",
 	["illustrator:qinmi"] = "Thinking",

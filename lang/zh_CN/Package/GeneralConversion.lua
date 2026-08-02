@@ -5,7 +5,7 @@ return {
 	["@sp_convert"] = "你可以替换为%arg",
 	["or"] = "或",
 
-	["Taiwan_sp"] = "台版SP",
+	["taiwan_sp"] = "台版SP",
 	["miscellaneous"] = "其他",
 
 	["sp_diaochan"] = "貂蝉[SP]",

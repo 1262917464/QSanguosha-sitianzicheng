@@ -64,7 +64,7 @@ int Card::getId() const
 
 void Card::setId(int id)
 {
-	this->m_id = id;
+	m_id = id;
 	if (id>=0){
 		subcards.clear();
 		subcards << id;
@@ -231,13 +231,11 @@ bool Card::CompareByType(const Card*a, const Card*b)
 					return false;
 			}
 			return CompareBySuit(a, b);
-			break;
 		}
 		case TypeTrick: {
 			if (a->objectName() == b->objectName())
 				return CompareBySuit(a, b);
 			return a->objectName() < b->objectName();
-			break;
 		}
 		case TypeEquip: {
 			const EquipCard*eq_a = qobject_cast<const EquipCard*>(a->getRealCard());
@@ -254,9 +252,8 @@ bool Card::CompareByType(const Card*a, const Card*b)
 						return CompareBySuit(a, b);
 					return a->objectName() < b->objectName();
 				}
-			} else
-				return eq_a->location() < eq_b->location();
-			break;
+			}
+			return eq_a->location() < eq_b->location();
 		}
 		default:
 			return CompareBySuit(a, b);
@@ -345,7 +342,7 @@ QString Card::getSkillName(bool removePrefix) const
 
 void Card::setSkillName(const QString &name)
 {
-	this->m_skillName = name;
+	m_skillName = name;
 }
 
 bool Card::isGift() const
@@ -355,7 +352,7 @@ bool Card::isGift() const
 
 void Card::setGift(bool flag)
 {
-	this->is_gift = flag;
+	is_gift = flag;
 }
 
 bool Card::isDamageCard(bool excludeDT) const
@@ -367,7 +364,7 @@ bool Card::isDamageCard(bool excludeDT) const
 
 void Card::setDamageCard(bool flag)
 {
-	this->damage_card = flag;
+	damage_card = flag;
 }
 
 bool Card::isSingleTargetCard() const
@@ -379,7 +376,7 @@ bool Card::isSingleTargetCard() const
 
 void Card::setSingleTargetCard(bool flag)
 {
-	this->single_target = flag;
+	single_target = flag;
 }
 
 bool Card::isZhinangCard() const
@@ -753,7 +750,7 @@ bool Card::isMute() const
 
 void Card::setMute(bool flag)
 {
-	this->mute = flag;
+	mute = flag;
 }
 
 bool Card::willThrow() const

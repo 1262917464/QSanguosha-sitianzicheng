@@ -2332,7 +2332,7 @@ MountainPackage::MountainPackage()
 ADD_PACKAGE(Mountain)
 
 NewShenPackage::NewShenPackage()
-    : Package("NewShen")
+    : Package("new_shen")
 {
     RegisterNewShencaocao(this);
 

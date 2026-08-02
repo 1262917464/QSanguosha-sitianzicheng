@@ -1940,7 +1940,7 @@ public:
 };
 
 YCZH2017Package::YCZH2017Package()
-	: Package("YCZH2017")
+	: Package("yczh2017")
 {
 	General *qinmi = new General(this, "qinmi", "shu", 3);
 	qinmi->addSkill(new Jianzheng);
@@ -2003,7 +2003,7 @@ YCZH2017Package::YCZH2017Package()
 ADD_PACKAGE(YCZH2017)
 
 OLStYC2017Package::OLStYC2017Package()
-	: Package("OLStYC2017")
+	: Package("ol_st_yc2017")
 {
 	General *ol_xinxianying = new General(this, "ol_xinxianying", "wei", 3, false);
 	ol_xinxianying->addSkill(new OLZhongjian);
@@ -2018,7 +2018,7 @@ OLStYC2017Package::OLStYC2017Package()
 ADD_PACKAGE(OLStYC2017)
 
 MobileStYC2017Package::MobileStYC2017Package()
-	: Package("MobileStYC2017")
+	: Package("mobile_st_yc2017")
 {
 	General *mobile_jikang = new General(this, "mobile_jikang", "wei", 3);
 	mobile_jikang->addSkill(new MobileQingxian);

@@ -1,16 +1,16 @@
 -- translation for MobileJXTP Package
 
 return {
-	["MobileStStandard"] = "手杀界·标准",
-	["MobileStWind"] = "手杀界·风",
-	["MobileStThicket"] = "手杀界·林",
-	["MobileStFire"] = "手杀界·火",
-	["MobileStMountain"] = "手杀界·山",
-	["MobileStYJ2011"] = "手杀界·一将2011",
-	["MobileStYJ2012"] = "手杀界·一将2012",
-	["MobileStYJ2013"] = "手杀界·一将2013",
-	["MobileStYJ2014"] = "手杀界·一将2014",
-	["MobileStYJ2015"] = "手杀界·一将2015",
+	["mobile_st_standard"] = "手杀界·标准",
+	["mobile_st_wind"] = "手杀界·风",
+	["mobile_st_thicket"] = "手杀界·林",
+	["mobile_st_fire"] = "手杀界·火",
+	["mobile_st_mountain"] = "手杀界·山",
+	["mobile_st_yj2011"] = "手杀界·一将2011",
+	["mobile_st_yj2012"] = "手杀界·一将2012",
+	["mobile_st_yj2013"] = "手杀界·一将2013",
+	["mobile_st_yj2014"] = "手杀界·一将2014",
+	["mobile_st_yj2015"] = "手杀界·一将2015",
 
 
 

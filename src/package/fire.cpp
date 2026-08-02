@@ -1141,7 +1141,7 @@ FirePackage::FirePackage()
 ADD_PACKAGE(Fire)
 
 TenyearStFirePackage::TenyearStFirePackage()
-    : Package("TenyearStFire")
+    : Package("tenyear_st_fire")
 {
     General *tenyear_pangde = new General(this, "tenyear_pangde", "qun", 4);
     tenyear_pangde->addSkill(new TenyearJianchu);

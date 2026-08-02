@@ -1,7 +1,7 @@
 -- translation for YJCM2022 Package
 
 return {
-	["YJCM2022"] = "一将成名2022",
+	["yjcm2022"] = "一将成名2022",
 
 	["liwan"] = "李婉",
 	["#liwan"] = "才媛淑美",

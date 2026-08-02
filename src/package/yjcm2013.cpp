@@ -1763,7 +1763,7 @@ public:
 };
 
 YJCM2013Package::YJCM2013Package()
-    : Package("YJCM2013")
+    : Package("yjcm2013")
 {
     General *caochong = new General(this, "caochong", "wei", 3); // YJ 201
     caochong->addSkill(new Chengxiang);

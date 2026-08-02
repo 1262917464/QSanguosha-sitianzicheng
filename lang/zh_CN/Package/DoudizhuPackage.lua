@@ -1,7 +1,7 @@
 -- translation for doudizhu Package
 
 return {
-	["Doudizhu"] = "斗地主",
+	["doudizhu"] = "斗地主",
 	
 	["feiyang"] = "飞扬",
 	[":feiyang"] = "判定阶段开始时，若你的判定区内有牌，你可以弃置两张手牌，然后弃置自己判定区内的一张牌。每回合限一次。",

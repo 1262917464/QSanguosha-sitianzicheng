@@ -1,7 +1,7 @@
 -- translation for Boss Mode
 
 return {
-	["BossMode"] = "闯关模式",
+	["bossmode"] = "闯关模式",
 	["#BossTurnCount"] = "%from 的第 %arg 回合开始",
 
 	["#boss_chi"] = "Boss Lv.1",
@@ -100,7 +100,7 @@ return {
 
 	["05_ol"] = "诸侯伐董",
 	["06_ol"] = "神武在世",
-	["Godlailailai"] = "神武在世",
+	["godlailailai"] = "神武在世",
 
 	["zhuyin"] = "烛阴",
 	["#zhuyin"] = "妖逆仆从",
@@ -319,8 +319,8 @@ return {
 	["god_headdress0"] = "灵蛇髻：你可以将一张牌置于武将牌上 或摸一张牌",
 
 
+	["hulaoguan"] = "虎牢关",
 	["Hulaopass"] = "虎牢关模式",
-	["HulaoPass"] = "虎牢关",
 	["#HulaoTransfigure"] = "%arg 变身为 %arg2, 第二阶段开始！",
 	["#Reforming"] = "%from 进入重整状态",
 	["#ReformingRecover"] = "%from 在重整状态中回复了 %arg 点体力",

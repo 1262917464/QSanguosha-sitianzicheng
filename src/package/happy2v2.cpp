@@ -290,7 +290,7 @@ public:
 };
 
 Happy2v2Package::Happy2v2Package()
-    : Package("Happy2v2")
+    : Package("happy2v2")
 {
     General *leitong = new General(this, "leitong", "shu", 4);
     leitong->addSkill(new Kuiji);

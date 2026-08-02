@@ -72,8 +72,8 @@ end
 sgs.ai_event_callback[sgs.CardFinished].analeptic = function(self,player,data)
 	if not AIChat() then return end
 	local use = data:toCardUse()
-	for _,p in sgs.list(self.room:getAlivePlayers())do
-		if math.random()>0.95 and p:getState()=="robot"
+	for _,p in sgs.qlist(self.room:getAlivePlayers())do
+		if p:getState()=="robot" and math.random()>0.95
 		then p:speak("<#"..math.random(1,56).."#>") end
 	end
 	if use.card:isKindOf("Analeptic") and player:getPhase()<=sgs.Player_Play
@@ -128,7 +128,7 @@ sgs.ai_event_callback[sgs.CardFinished].analeptic = function(self,player,data)
 			"满手的杀哦"
 		}
 		if player:getState()=="robot"
-		and (self:getCardsNum("Slash")>1 or math.random()<0.4 and player:getHandcardNum()>1)
+		and (math.random()<0.4 and player:getHandcardNum()>1 or self:getCardsNum("Slash")>1)
 		then player:speak(chat[math.random(1,#chat)]) end
 		for _,p in sgs.qlist(self.room:getOtherPlayers(player))do
 			if p:getState()~="robot" or math.random()>0.3
@@ -139,8 +139,8 @@ sgs.ai_event_callback[sgs.CardFinished].analeptic = function(self,player,data)
 					table.insert(chat,"我满血，不慌")
 					table.insert(chat,"来呀，来砍我呀，我满血")
 				end
-				if getCardsNum("Slash",player,p)<1
-				and player:getHandcardNum()<5 then
+				if player:getHandcardNum()<5
+				and getCardsNum("Slash",player,p)<1 then
 					table.insert(chat,"我赌你没有杀")
 					table.insert(chat,"断杀，啊哈哈哈哈")
 					table.insert(chat,"你这趁手的AK怎么没有弹药呢，哈哈哈")

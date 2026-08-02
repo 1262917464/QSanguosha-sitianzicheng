@@ -310,13 +310,11 @@ public:
         foreach (ServerPlayer*p, use.to) {
             if (player->isDead() || !WeaponSkill::triggerable(player)) return false;
             if (p->isDead()) continue;
-            int mark = player->getMark("_hunduwanbi-Clear") + 1;
+            int mark = qMin(player->getMark("_hunduwanbi-Clear") + 1, 5);
             if (!player->askForSkillInvoke(this, QString("_hunduwanbi:%1::%2").arg(p->objectName()).arg(mark))) continue;
             room->setEmotion(player, "weapon/_hunduwanbi");
-            room->addPlayerMark(player, "_hunduwanbi-Clear");
-            mark = qMin(mark, 5);
-            if (mark > 0)
-                room->loseHp(HpLostStruct(p, mark, objectName(), player));
+            player->addMark("_hunduwanbi-Clear");
+            room->loseHp(HpLostStruct(p, mark, objectName(), player));
         }
         return false;
     }

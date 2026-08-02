@@ -119,12 +119,12 @@ int main(int argc, char *argv[])
         if (qApp->arguments().contains("-allpackages")) {
             Config.EnabledPackages.clear();
             Config.BanPackages.clear();
+			QMap<QString, QStringList> package_map = Sanguosha->getPackageMap();
             foreach (const Package *pkg, Sanguosha->getPackages()) {
-                const QString name = pkg->objectName();
-                if (pkg->inherits("Scenario") || packageGroupOf(name) == PackageGroup::SpecialPlay)
-                    Config.BanPackages << name;
+                if (pkg->inherits("Scenario") || package_map["g_special_play"].contains(pkg->adderName()))
+                    Config.BanPackages << pkg->objectName();
                 else
-                    Config.EnabledPackages << name;
+                    Config.EnabledPackages << pkg->objectName();
             }
             printf("[selftest] -allpackages: %lld 包启用, %lld 包仍禁(Scenario/SpecialPlay)\n",
                 (long long)Config.EnabledPackages.count(),

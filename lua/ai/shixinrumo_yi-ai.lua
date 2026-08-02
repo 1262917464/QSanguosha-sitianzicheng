@@ -498,5 +498,307 @@ sgs.ai_use_priority.manquchiCard = 5.2
 
 
 
+sgs.ai_skill_invoke.chenjiehuo = function(self,data)
+	for _,c in sgs.list(self:getCards("Duel,FireAttack","he"))do
+		local d = self:aiUseCard(c)
+		if d.card and self:isEnemy(d.to:at(0)) then
+			return true
+		end
+	end
+	for _,c in sgs.list(self:getCards("Slash","he"))do
+		local d = self:aiUseCard(c)
+		if d.card and self:isEnemy(d.to:at(0)) and getCardsNum("Jink",d.to:at(0),self.player)<1 then
+			return true
+		end
+	end
+	return self:isWeak() and #self.enemies>0
+end
+
+sgs.ai_fill_skill.chenxianger = function(self)
+	return sgs.Card_Parse("#chenxiangerCard:.:")
+end
+
+sgs.ai_skill_use_func["#chenxiangerCard"] = function(card,use,self)
+	local p2n = {}
+	for _,c in sgs.list(self:addHandPile())do
+		if c:isDamageCard() then
+			for _,p in sgs.list(self:aiUseCard(c).to)do
+				p2n[p:objectName()] = (p2n[p:objectName()] or 0)+1
+			end
+		end
+	end
+	self:sort(self.enemies)
+	for _,p in sgs.list(self.enemies)do
+		if p2n[p:objectName()] and p2n[p:objectName()]>1 then
+			use.to:append(p)
+			use.card = card
+			return
+		end
+	end
+end
+
+sgs.ai_use_value.chenxiangerCard = 6.4
+sgs.ai_use_priority.chenxiangerCard = 7.2
+
+sgs.ai_skill_playerchosen.chenmieguo = function(self,players)
+	local destlist = sgs.QList2Table(players) -- 将列表转换为表
+	self:sort(destlist)
+    for _,p in sgs.list(destlist)do
+		if self:doDisCard(p,"he")
+		then return p end
+	end
+end
+
+sgs.ai_skill_playerschosen.chenmieguo = function(self,players,x,n)
+	local destlist = sgs.QList2Table(players) -- 将列表转换为表
+	self:sort(destlist)
+	local tps = {}
+    for _,p in sgs.list(destlist)do
+		if #tps<x and self:isFriend(p) then table.insert(tps,p) end
+	end
+	return tps
+end
+
+sgs.ai_skill_playerchosen.chenbingqu = function(self,players)
+	local destlist = sgs.QList2Table(players) -- 将列表转换为表
+	self:sort(destlist,nil,true)
+    for i,p in sgs.list(destlist)do
+		if i<#destlist/2 and self:isEnemy(p)
+		then return p end
+	end
+    for i,p in sgs.list(destlist)do
+		if i>#destlist/2 and self:isFriend(p)
+		then return p end
+	end
+	return destlist[1]
+end
+
+sgs.ai_skill_choice.chenbingqu = function(self,choices,data)
+	local items = choices:split("+")
+	local cs = {}
+	for s,cn in ipairs(items)do
+		table.insert(cs,dummyCard(cn))
+	end
+    self:sortByKeepValue(cs)
+	if(self:isFriend(data:toPlayer()))then
+		return cs[math.random(#cs/2,#cs)]:objectName()
+	end
+	return cs[math.random(1,#cs/2)]:objectName()
+end
+
+sgs.ai_skill_playerchosen.chenfanxin = function(self,players)
+	local destlist = sgs.QList2Table(players) -- 将列表转换为表
+	self:sort(destlist,nil,true)
+    for _,p in sgs.list(destlist)do
+		if self:isEnemy(p)
+		then return p end
+	end
+end
+
+
+sgs.ai_skill_playerchosen.chenxiezhong = function(self,players)
+	local destlist = sgs.QList2Table(players) -- 将列表转换为表
+	self:sort(destlist)
+    for i,p in sgs.list(destlist)do
+		if self:isEnemy(p)
+		then return p end
+	end
+	return destlist[#destlist]
+end
+
+sgs.ai_skill_invoke.chenqishi = function(self,data)
+	return data:toIntList():length()>1 and self:canDraw()
+end
+
+sgs.ai_skill_use["@@chenwanli"] = function(self,prompt)
+    local cards = self.player:getCards("he")
+    cards = sgs.QList2Table(cards) -- 将列表转换为表
+    self:sortByKeepValue(cards) -- 按保留值排序
+	local cs = {}
+    for i,c in sgs.list(cards)do
+		if i<#cards/2 then
+			table.insert(cs,c:toString())
+		end
+	end
+	self:sort(self.enemies)
+	for _,p in sgs.list(self.enemies)do
+		return string.format("#chenwanliCard:%s:->%s",table.concat(cs,"+"),p:objectName())
+	end
+end
+
+sgs.ai_skill_playerchosen.chenlishuo = function(self,players)
+	local destlist = sgs.QList2Table(players) -- 将列表转换为表
+	self:sort(destlist)
+    for i,p in sgs.list(destlist)do
+		if self:isEnemy(p)
+		then return p end
+	end
+end
+
+sgs.ai_skill_invoke.chenlishuo = function(self,data)
+	return self:canDraw()
+end
+
+sgs.ai_fill_skill.chenfubei = function(self)
+	return sgs.Card_Parse("#chenfubeiCard:.:")
+end
+
+sgs.ai_skill_use_func["#chenfubeiCard"] = function(card,use,self)
+	use.card = card
+end
+
+sgs.ai_use_value.chenfubeiCard = 6.4
+sgs.ai_use_priority.chenfubeiCard = 7.2
+
+sgs.ai_skill_invoke.chendancui = function(self,data)
+	local damage = self.player:getTag("chendancuiData"):toDamage()
+	return self:isEnemy(damage.to)
+end
+
+sgs.ai_skill_discard.chendancui = function(self)
+	local damage = self.player:getTag("chendancuiData"):toDamage()
+	if not self:isEnemy(damage.to) then return {} end
+	local cards = {}
+    local handcards = sgs.QList2Table(self.player:getCards("he"))
+    self:sortByKeepValue(handcards) -- 按保留值排序
+   	for _,h in sgs.list(handcards)do
+		table.insert(cards,h:getEffectiveId())
+		if #cards>1 then return cards end
+	end
+	return {}
+end
+
+sgs.ai_fill_skill.chenlanjiao = function(self)
+	return sgs.Card_Parse("#chenlanjiaoCard:.:")
+end
+
+sgs.ai_skill_use_func["#chenlanjiaoCard"] = function(card,use,self)
+	self:sort(self.enemies)
+	for _,p in sgs.list(self.enemies)do
+		if self.player:getMark(p:objectName().."chenlanjiaoBan-Clear")<1 then
+			use.to:append(p)
+			use.card = card
+			return
+		end
+	end
+end
+
+sgs.ai_use_value.chenlanjiaoCard = 3.4
+sgs.ai_use_priority.chenlanjiaoCard = 5.2
+
+sgs.ai_skill_invoke.chenlanjiao = function(self,data)
+	local ids = self.player:getTag("chenlanjiaoIds"):toIntList()
+    local handcards = sgs.QList2Table(self.player:getCards("he"))
+    self:sortByKeepValue(handcards) -- 按保留值排序
+	for i,c in sgs.list(handcards)do
+		if i>#handcards/2 and ids:contains(c:getId()) and not self:isWeak() then
+			return true
+		end
+	end
+	return self.player:hasSkill("kurou")
+end
+
+sgs.ai_skill_invoke.chenyangbei = function(self,data)
+	local srt = data:toString()
+	if srt~="" then
+		for i,p in sgs.list(self.enemies)do
+			if srt:endsWith(p:objectName()) and not self:isWeak() then
+				return true
+			end
+		end
+	else
+		return self:canDraw()
+	end
+end
+
+sgs.ai_skill_playerchosen.chenjiaozong = function(self,players)
+	if sgs.ai_skill_invoke.peiqi(self) then
+		for i,p in sgs.list(players)do
+			if self.peiqiData.from==p
+			then return p end
+		end
+	end
+end
+
+sgs.ai_skill_playerchosen.chenjiaozong1 = function(self,players)
+	if sgs.ai_skill_invoke.peiqi(self) then
+		if self.peiqiData.to==p
+		then return p end
+	end
+end
+
+sgs.ai_skill_cardchosen.chenjiaozong = function(self,who,flags,method)
+   	for _,c in sgs.list(who:getCards(flags))do
+		if c:getId()==self.peiqiData.cid
+		then return c:getId() end
+	end
+end
+
+sgs.ai_fill_skill.chenfusui = function(self)
+	return sgs.Card_Parse("#chenfusuiCard:.:")
+end
+
+sgs.ai_skill_use_func["#chenfusuiCard"] = function(card,use,self)
+	local aps = self.room:getAlivePlayers()
+	aps = self:sort(aps)
+	for i,p in sgs.list(aps)do
+		if i>#aps/2 and p:isMale() and self:isEnemy(p) then
+			for _,s in sgs.qlist(p:getVisibleSkillList())do
+				if s:isAttachedLordSkill() then continue end
+				local pt = s:getDescription(p)
+				if pt:contains("技，") then continue end
+				use.to:append(p)
+				use.card = card
+				return
+			end
+		end
+	end
+	for i,p in sgs.list(aps)do
+		if i<#aps/2 and p:isMale() and self:isFriend(p) then
+			for _,s in sgs.qlist(p:getVisibleSkillList())do
+				if s:isAttachedLordSkill() then continue end
+				local pt = s:getDescription(p)
+				if pt:contains("技，") then continue end
+				use.to:append(p)
+				use.card = card
+				return
+			end
+		end
+	end
+end
+
+sgs.ai_use_value.chenfusuiCard = 3.4
+sgs.ai_use_priority.chenfusuiCard = 5.2
+
+sgs.ai_fill_skill.chenbiyi = function(self)
+	local f = sgs.ai_fill_skill[self.player:property("chenbiyi_skill"):toString()]
+	return f and f(self)
+end
+
+sgs.ai_guhuo_card.chenbiyi = function(self,card_name,class_name)
+	local f = sgs.ai_guhuo_card[self.player:property("chenbiyi_skill"):toString()]
+	return f and f(self,card_name,class_name)
+end
+
+function sgs.ai_cardsview.chenbiyi(self,class_name,player)
+	local f = sgs.ai_cardsview[self.player:property("chenbiyi_skill"):toString()]
+	return f and f(self,class_name,player)
+end
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 

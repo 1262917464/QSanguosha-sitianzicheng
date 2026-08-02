@@ -147,7 +147,7 @@ bool GameRule::trigger(TriggerEvent triggerEvent,Room *room,ServerPlayer *player
 				room->setPlayerProperty(p,"kingdom",room->askForKingdom(p,general->objectName() + "_ChooseKingdom")); 
 			if(p->getKingdom()=="demon")
 				room->setPlayerProperty(p,"kingdom",room->askForKingdom(p,"gamerule_demon"));
-			else if(Sanguosha->getBanPackages().contains("Godlailailai")){
+			else if(Sanguosha->getBanPackages().contains("godlailailai")){
 				if(p->getKingdom()=="god"&&p->getGeneralName() != "anjiang"
 					&& !p->getGeneralName().startsWith("boss_")&&!room->getScenario())
 					room->setPlayerProperty(p,"kingdom",room->askForKingdom(p,"gamerule_god"));
@@ -437,7 +437,7 @@ bool GameRule::trigger(TriggerEvent triggerEvent,Room *room,ServerPlayer *player
     }
     case ChangeSlash: {
 		CardUseStruct card_use = data.value<CardUseStruct>();
-		if(card_use.from->getKingdom()=="god"&&card_use.card->objectName()=="slash"&&!Sanguosha->getBanPackages().contains("Godlailailai")){
+		if(card_use.from->getKingdom()=="god"&&card_use.card->objectName()=="slash"&&!Sanguosha->getBanPackages().contains("godlailailai")){
 			Card *gs = Sanguosha->cloneCard("_god_slash");
 			gs->setSkillName("_god_effect");
 			gs->addSubcard(card_use.card);

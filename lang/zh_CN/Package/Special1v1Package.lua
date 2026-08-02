@@ -1,8 +1,8 @@
 -- translation for Special 3v3 Package
 
 return {
-	["Special1v1"] = "1v1",
-	["New1v1Card"] = "1v1卡牌",
+	["special1v1"] = "1v1",
+	["new1v1card"] = "1v1卡牌",
 
 	["kof_nos_zhangliao"] = "张辽1v1",
 	["&kof_nos_zhangliao"] = "张辽",
@@ -125,7 +125,7 @@ return {
 	["wanrong"] = "婉容",
 	[":wanrong"] = "当你成为【杀】的目标后，你可以摸一张牌。",
 
-	["Special1v1Ext"] = "1v1扩展",
+	["special1v1ext"] = "1v1扩展",
 
 	["#niujin"] = "独进的兵胆",
 	["niujin"] = "牛金",

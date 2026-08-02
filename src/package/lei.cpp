@@ -2080,7 +2080,7 @@ public:
 };
 
 LeiPackage::LeiPackage()
-    : Package("Lei")
+    : Package("lei")
 {
     General *chendao = new General(this, "chendao", "shu", 4);
     chendao->addSkill(new Wanglie);
@@ -2164,7 +2164,7 @@ LeiPackage::LeiPackage()
 ADD_PACKAGE(Lei)
 
 OLStLeiPackage::OLStLeiPackage()
-    : Package("OLStLei")
+    : Package("ol_st_lei")
 {
     General *ol_guanqiujian = new General(this, "ol_guanqiujian", "wei", 4);
     ol_guanqiujian->addSkill(new OLZhengrong);
@@ -2182,8 +2182,9 @@ OLStLeiPackage::OLStLeiPackage()
 }
 ADD_PACKAGE(OLStLei)
 
+
 MobileStLeiPackage::MobileStLeiPackage()
-    : Package("MobileStLei")
+    : Package("mobile_st_lei")
 {
     General *mobile_guanqiujian = new General(this, "mobile_guanqiujian", "wei", 4);
     mobile_guanqiujian->addSkill(new MobileZhengrong);

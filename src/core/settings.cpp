@@ -152,9 +152,10 @@ void Settings::init()
     // 反推用的「可选包全集」:全部已注册包,排除剧情模式包与模式专属包
     // —— 与选包页 createPackageTab() 跳过的口径一致(这些包由游戏模式决定)。
     QStringList banUniverse;
+    QMap<QString, QStringList> package_map = Sanguosha->getPackageMap();
     foreach (const Package *pkg, Sanguosha->getPackages()) {
         if (pkg->inherits("Scenario")
-                || packageGroupOf(pkg->objectName()) == PackageGroup::SpecialPlay)
+                || package_map["g_special_play"].contains(pkg->adderName()))
             continue;
         banUniverse << pkg->objectName();
     }
@@ -177,7 +178,7 @@ void Settings::init()
         // 武将,标准 / EX / 军争卡牌)。
         static const char *const defaultEnabled[] = {
             "standard", "wind", "fire", "thicket", "mountain",
-            "YJCM", "YJCM2012",
+            "yjcm", "yjcm2012",
             "standard_cards", "standard_ex_cards", "maneuvering"
         };
         const int count = sizeof(defaultEnabled) / sizeof(defaultEnabled[0]);
@@ -188,19 +189,13 @@ void Settings::init()
 
     // 反推运行时禁用包列表。
     BanPackages.clear();
-    foreach (const QString &name, banUniverse) {
-        if (!EnabledPackages.contains(name))
-            BanPackages << name;
-    }
 
     // 特殊玩法 / 剧情模式包不在 banUniverse(选包页不给它们复选框,启用与否
     // 由游戏模式决定)。普通模式下须一律禁掉,否则其武将与卡牌会漏进选将 /
     // 选卡。特殊模式自有剧本逻辑与模式专属禁将表(Banlist/Doudizhu 等),
     // 不受此处影响。
     foreach (const Package *pkg, Sanguosha->getPackages()) {
-        if ((pkg->inherits("Scenario")
-                || packageGroupOf(pkg->objectName()) == PackageGroup::SpecialPlay)
-                && !BanPackages.contains(pkg->objectName()))
+        if (!EnabledPackages.contains(pkg->objectName()) || pkg->inherits("Scenario") || package_map["g_special_play"].contains(pkg->adderName()))
             BanPackages << pkg->objectName();
     }
 
@@ -327,7 +322,7 @@ void Settings::init()
 
     /*basara_ban = value("ForbidPackages").toStringList();
     if (basara_ban.isEmpty()) {
-        basara_ban << "New3v3Card" << "New3v3_2013Card" << "New1v1Card" << "BossMode" << "JianGeDefense" << "test";
+        basara_ban << "new3v3card" << "new3v3_2013card" << "new1v1card" << "bossmode" << "jiange_defense" << "test";
         setValue("ForbidPackages", basara_ban);
     }*/
 

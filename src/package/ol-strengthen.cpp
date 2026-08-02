@@ -5971,7 +5971,7 @@ public:
 
 
 OLStStandardPackage::OLStStandardPackage()
-	: Package("OLStStandard")
+	: Package("ol_st_standard")
 {
 
 	General *ol_caocao = new General(this, "ol_caocao$", "wei", 4);
@@ -6044,7 +6044,7 @@ OLStStandardPackage::OLStStandardPackage()
 ADD_PACKAGE(OLStStandard)
 
 OLStWindPackage::OLStWindPackage()
-	: Package("OLStWind")
+	: Package("ol_st_wind")
 {
 	General *ol_weiyan = new General(this, "ol_weiyan", "shu", 4);
 	ol_weiyan->addSkill("tenyearkuanggu");
@@ -6079,7 +6079,7 @@ OLStWindPackage::OLStWindPackage()
 ADD_PACKAGE(OLStWind)
 
 OLStThicketPackage::OLStThicketPackage()
-	: Package("OLStThicket")
+	: Package("ol_st_thicket")
 {
 	General *ol_zhurong = new General(this, "ol_zhurong", "shu", 4, false);
 	ol_zhurong->addSkill("juxiang");
@@ -6121,7 +6121,7 @@ OLStThicketPackage::OLStThicketPackage()
 ADD_PACKAGE(OLStThicket)
 
 OLStFirePackage::OLStFirePackage()
-	: Package("OLStFire")
+	: Package("ol_st_fire")
 {
 	General *ol_wolong = new General(this, "ol_wolong", "shu", 3);
 	ol_wolong->addSkill("bazhen");
@@ -6181,7 +6181,7 @@ OLStFirePackage::OLStFirePackage()
 ADD_PACKAGE(OLStFire)
 
 OLStMountainPackage::OLStMountainPackage()
-	: Package("OLStMountain")
+	: Package("ol_st_mountain")
 {
 	General *ol_jiangwei = new General(this, "ol_jiangwei", "shu", 4);
 	ol_jiangwei->addSkill(new OLTiaoxin);
@@ -6239,7 +6239,7 @@ OLStMountainPackage::OLStMountainPackage()
 ADD_PACKAGE(OLStMountain)
 
 OLStYJ2011Package::OLStYJ2011Package()
-	: Package("OLStYJ2011")
+	: Package("ol_st_yj2011")
 {
 	General *oljie_caozhi = new General(this, "oljie_caozhi", "wei", 3);
 	oljie_caozhi->addSkill("luoying");
@@ -6281,7 +6281,7 @@ OLStYJ2011Package::OLStYJ2011Package()
 ADD_PACKAGE(OLStYJ2011)
 
 OLStYJ2012Package::OLStYJ2012Package()
-	: Package("OLStYJ2012")
+	: Package("ol_st_yj2012")
 {
 	General *oljie_liaohua = new General(this, "oljie_liaohua", "shu", 4);
 	oljie_liaohua->addSkill(new OLDangxian);
@@ -6312,7 +6312,7 @@ OLStYJ2012Package::OLStYJ2012Package()
 ADD_PACKAGE(OLStYJ2012)
 
 OLStYJ2013Package::OLStYJ2013Package()
-	: Package("OLStYJ2013")
+	: Package("ol_st_yj2013")
 {
 	General *oljie_caochong = new General(this, "oljie_caochong", "wei", 3);
 	oljie_caochong->addSkill(new OLChengxiang);
@@ -6341,7 +6341,7 @@ OLStYJ2013Package::OLStYJ2013Package()
 ADD_PACKAGE(OLStYJ2013)
 
 OLStYJ2014Package::OLStYJ2014Package()
-	: Package("OLStYJ2014")
+	: Package("ol_st_yj2014")
 {
 	General *oljie_caifuren = new General(this, "oljie_caifuren", "qun", 3,false);
 	oljie_caifuren->addSkill(new OLQieting);
@@ -6356,7 +6356,7 @@ OLStYJ2014Package::OLStYJ2014Package()
 ADD_PACKAGE(OLStYJ2014)
 
 OLStYC2016Package::OLStYC2016Package()
-	: Package("OLStYC2016")
+	: Package("ol_st_yc2016")
 {
 
 	General *oljie_guohuanghou = new General(this, "oljie_guohuanghou", "wei", 3,false);

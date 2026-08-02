@@ -2047,7 +2047,7 @@ public:
 };
 
 YJCM2015Package::YJCM2015Package()
-    : Package("YJCM2015")
+    : Package("yjcm2015")
 {
     General *caorui = new General(this, "caorui$", "wei", 3);
     caorui->addSkill(new Huituo);
@@ -2115,7 +2115,7 @@ YJCM2015Package::YJCM2015Package()
 ADD_PACKAGE(YJCM2015)
 
 OLStYJ2015Package::OLStYJ2015Package()
-    : Package("OLStYJ2015")
+    : Package("ol_st_yj2015")
 {
     General *ol_liuchen = new General(this, "ol_liuchen$", "shu");
     ol_liuchen->addSkill(new OLZhanjue);
@@ -2131,7 +2131,7 @@ OLStYJ2015Package::OLStYJ2015Package()
 ADD_PACKAGE(OLStYJ2015)
 
 NewYJCM2015Package::NewYJCM2015Package()
-    : Package("NewYJCM2015")
+    : Package("new_yjcm2015")
 {
     General *new_caorui = new General(this, "new_caorui$", "wei", 3);
     new_caorui->addSkill("huituo");

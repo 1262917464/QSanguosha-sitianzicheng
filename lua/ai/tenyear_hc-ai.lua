@@ -10746,6 +10746,274 @@ sgs.ai_skill_invoke.mingding = function(self,data)
 	return self:getAllPeachNum()+self.player:getHp()<1
 end
 
+sgs.ai_skill_use["@@thspshefu"] = function(self,data)
+	local record
+	for _,friend in ipairs(self.friends)do
+		if self:isWeak(friend) then
+			for _,enemy in ipairs(self.enemies)do
+				if enemy:inMyAttackRange(friend) then
+					if self.player:getMark("thspshefu_guhuo_remove_slash")==0 then
+						record = "slash"
+					end
+				end
+			end
+		end
+	end
+	if not record then
+		for _,enemy in ipairs(self.enemies)do
+			if self:isWeak(enemy) then
+				for _,friend in ipairs(self.friends)do
+					if friend:inMyAttackRange(enemy) then
+						if self.player:getMark("thspshefu_guhuo_remove_peach")==0 then
+							record = "peach"
+						elseif self.player:getMark("thspshefu_guhuo_remove_jink")==0 then
+							record = "jink"
+						end
+					end
+				end
+			end
+		end
+	end
+	if not record then
+		for _,enemy in ipairs(self.enemies)do
+			if enemy:getHp()==1 then
+				if self.player:getMark("thspshefu_guhuo_remove_peach")==0 then
+					record = "peach"
+				end
+			end
+		end
+	end
+	if not record then
+		for _,enemy in ipairs(self.enemies)do
+			if getKnownCard(enemy,self.player,"ArcheryAttack",false)>0 or (enemy:hasSkill("luanji") and enemy:getHandcardNum()>3)
+			and self.player:getMark("thspshefu_guhuo_remove_archery_attack")==0 then
+				record = "archery_attack"
+			elseif getKnownCard(enemy,self.player,"SavageAssault",false)>0
+			and self.player:getMark("Shefu_savage_assault")==0 then
+				record = "savage_assault"
+			elseif getKnownCard(enemy,self.player,"Indulgence",false)>0 or (enemy:hasSkills("guose|nosguose") and enemy:getHandcardNum()>2)
+			and self.player:getMark("thspshefu_guhuo_remove_indulgence")==0 then
+				record = "indulgence"
+			end
+		end
+	end
+	for _,player in sgs.qlist(self.room:getAlivePlayers())do
+		if player:containsTrick("lightning") and self:hasWizard(self.enemies) then
+			if self.player:getMark("thspshefu_guhuo_remove_lightning")==0 then
+				record = "lightning"
+			end
+		end
+	end
+	if not record then
+		if self.player:getMark("thspshefu_guhuo_remove_slash")==0 then
+			record = "slash"
+		elseif self.player:getMark("thspshefu_guhuo_remove_peach")==0 then
+			record = "peach"
+		end
+	end
+
+	local cards = sgs.QList2Table(self.player:getCards("he"))
+	self:sortByKeepValue(cards)
+	for _,card in ipairs(cards)do
+		if record and not card:isKindOf("Peach") and not (self:isWeak() and card:isKindOf("Jink"))then
+			return "@ThSpShefuCard="..card:getEffectiveId()..":"..record
+		end
+	end
+end
+
+sgs.ai_skill_invoke.thspshefu = function(self)
+	local use = self.room:getTag("ThSpShefuData"):toCardUse()
+	local to = use.to:first()
+	if use.from and self:isEnemy(use.from) then
+		if (use.card:isKindOf("Jink") and self:isWeak(use.from))
+		or (use.card:isKindOf("Peach") and self:isWeak(use.from))
+		or use.card:isKindOf("Indulgence")
+		or use.card:isKindOf("ArcheryAttack") or use.card:isKindOf("SavageAssault") then
+			return true
+		end
+	end
+	if to and self:isFriend(to) then
+		return (use.card:isKindOf("Slash") and self:isWeak(to))
+		or use.card:isKindOf("Lightning")
+	end
+end
+
+sgs.ai_skill_playerchosen.yanjiu = function(self,players)
+	local destlist = sgs.QList2Table(players) -- 将列表转换为表
+	self:sort(destlist)
+	for _,p in sgs.list(destlist)do
+		if self:isEnemy(p)
+		then return p end
+	end
+end
+
+sgs.ai_skill_use["@@poyin!"] = function(self,prompt)
+	local cards = sgs.QList2Table(self.player:getCards("h"))
+    self:sortByKeepValue(cards) -- 按保留值排序
+	local ids = {}
+	for x,c in sgs.list(cards)do
+		if(c:hasFlag("poyin_draw") and x<#cards/2)then
+			table.insert(ids,c:toString())
+		end
+	end
+	if #ids>0 then
+		return "@PoyinCard="..table.concat(ids,"+")..":@@poyin!"
+	end
+end
+
+sgs.ai_skill_use["@@poyin1"] = function(self,prompt)
+	local cards = sgs.QList2Table(self.player:getCards("he"))
+    self:sortByKeepValue(cards) -- 按保留值排序
+	local ids = {}
+	for x,c in sgs.list(cards)do
+		if(x<#cards/2)then
+			table.insert(ids,c:toString())
+		end
+	end
+	if #ids>0 then
+		return "@PoyinCard="..table.concat(ids,"+")..":@@poyin1"
+	end
+end
+
+sgs.ai_skill_playerchosen.mogui = function(self,players)
+	local destlist = sgs.QList2Table(players) -- 将列表转换为表
+	if self.player:getPhase()==sgs.Player_Judge then
+		self:sort(destlist)
+		for _,p in sgs.list(destlist)do
+			if self:isFriend(p) and self:isWeak(p)
+			and self:doDisCard(p,"j")
+			then return p end
+		end
+	else
+		self:sort(destlist,nil,true)
+		for i,p in sgs.list(destlist)do
+			if self:isFriend(p) and i<#destlist/2
+			and getCardsNum("Slash",p,self.player)>0
+			then return p end
+		end
+	end
+end
+
+sgs.ai_skill_use["@@mogui"] = function(self,prompt)
+	local cards = sgs.QList2Table(self.player:getCards("h"))
+    self:sortByKeepValue(cards) -- 按保留值排序
+	local ids = {}
+	for x,c in sgs.list(cards)do
+		if(x<#cards/2)then
+			table.insert(ids,c:toString())
+		end
+	end
+	if #ids>0 then
+		self:sort(self.friends)
+		for x,p in sgs.list(self.friends)do
+			if x<#self.friends/2 and self:isWeak(p) then
+				return "@MoguiCard="..table.concat(ids,"+")..":"..p:objectName()
+			end
+		end
+	end
+end
+
+sgs.ai_skill_choice.zunjian = function(self,choices,data)
+	local items = choices:split("+")
+	if self:isWeak() then
+		return items[2]
+	end
+	return items[1]
+end
+
+addAiSkills("rencheng").getTurnUseCard = function(self)
+	return sgs.Card_Parse("@RenchengCard=.")
+end
+
+sgs.ai_skill_use_func["RenchengCard"] = function(card,use,self)
+	use.card = card
+end
+
+sgs.ai_use_value.RenchengCard = 8.4
+sgs.ai_use_priority.RenchengCard = 7.8
+
+sgs.ai_skill_use["@@rencheng"] = function(self,prompt)
+	local tps = {}
+	local ids = {}
+	local cs = {}
+	for _,c in sgs.list(self.player:getCards("he"))do
+		table.insert(cs,c)
+	end
+	local aps = self.room:getAlivePlayers()
+	for i=0,9 do
+		local c,p = self:getCardNeedPlayer(cs,false,aps)
+		if c and p then
+			table.insert(ids,c:toString())
+			table.insert(tps,p:objectName())
+			table.removeOne(cs,c)
+			aps:clear()
+			aps:append(p)
+			if #ids>1 then break end
+		end
+	end
+	if #ids>0 and #tps>0 then
+		return "@BinjiCard="..table.concat(ids,"+").."->"..tps[1]
+	end
+end
+
+sgs.ai_skill_playerchosen.rencheng = function(self,players)
+	local destlist = sgs.QList2Table(players) -- 将列表转换为表
+	self:sort(destlist)
+	for _,p in sgs.list(destlist)do
+		if self:doDisCard(p,"hej")
+		then return p end
+	end
+end
+
+addAiSkills("fuyue").getTurnUseCard = function(self)
+	local cards = {}
+	for _,c in sgs.list(self.player:getCards("h"))do
+		if c:hasTip("fu_yue") then
+			for _,f in sgs.list(c:getFlags())do
+				if f:contains("fuyue=") then
+					local cn = f:split("=")[2]
+					local dc = dummyCard(cn,"fuyue")
+					dc:addSubcard(c)
+					table.insert(cards,dc)
+				end
+			end
+		end
+	end
+	return cards
+end
+
+function sgs.ai_cardsview.fuyue(self,class_name,player)
+	local cards = sgs.QList2Table(player:getCards("h"))
+	self:sortByKeepValue(cards)
+	for _,c in sgs.list(cards)do
+		if c:hasTip("fu_yue") then
+			for _,f in sgs.list(c:getFlags())do
+				if f:contains("fuyue=") then
+					local cn = f:split("=")[2]
+					local dc = dummyCard(cn,"fuyue")
+					if(dc:isKindOf(class_name))then
+						dc:addSubcard(c)
+						return dc:toString()
+					end
+				end
+			end
+		end
+	end
+end
+
+sgs.ai_skill_discard.wenlan = function(self,x,n)
+	local cards = sgs.QList2Table(self.player:getCards("h"))
+    self:sortByKeepValue(cards) -- 按保留值排序
+	local ids = {}
+	for _,h in sgs.list(cards)do
+		table.insert(ids,h:getId())
+		if #ids>=x or #ids>=#cards/2 then break end
+	end
+	return ids
+end
+
+
+
 
 
 

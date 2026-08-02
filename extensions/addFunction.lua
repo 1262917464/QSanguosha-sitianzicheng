@@ -1217,6 +1217,18 @@ end
 
 --[[
 化身特效错误
+启用拖拽用牌时，牌多的上排牌选择多目标（铁索）会直接使用
+神杀未实现功能：
+控制回合
+额外武器栏
+一张坐骑占两栏
+蓄谋牌在判定区和移动时不可见
+自动调用原画生成武将制图&&半身图
+自动生成图片标记
+本体只有基础资源，音频、武将图和卡牌图都托管到仓库，当需要调用时才从仓库下载对应文件来保存并显示
+正式安卓版
+在对局中增加座次
+lua创建剧情模式闪退
 --]]
 
 
@@ -1265,7 +1277,7 @@ OnSkillTrigger = sgs.CreateTriggerSkill{
 		if event==sgs.CardsMoveOneTime then
 	    	local move = data:toMoveOneTime()
 			if player:getPhase()==sgs.Player_Discard and move.to_place==sgs.Player_DiscardPile and player:getTag("zhengsu3"):toBool()
-			and (move.reason.m_reason & sgs.CardMoveReason_S_MASK_BASIC_REASON)==sgs.CardMoveReason_S_REASON_DISCARD then
+			and (move.reason.m_reason&sgs.CardMoveReason_S_MASK_BASIC_REASON)==sgs.CardMoveReason_S_REASON_DISCARD then
 				local suits = player:getTag("zhengsu-3"):toIntList()
 				for _,id in sgs.qlist(move.card_ids)do
 					suits:append(sgs.Sanguosha:getEngineCard(id):getSuit())

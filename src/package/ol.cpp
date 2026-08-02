@@ -3188,7 +3188,7 @@ public:
 				QList<int>ids;
 				for (int i = 0; i < Sanguosha->getCardCount(); i++){
 					const Card*c = Sanguosha->getEngineCard(i);
-					if(c->getPackage()!="HulaoPass") continue;
+					if(c->getPackage()!="hulaoguan") continue;
 					ids << i;
 				}
 				qShuffle(ids);
@@ -11747,14 +11747,14 @@ public:
 			if (!use.card->isKindOf("Slash")) return false;
 			room->setCardFlag(use.card, "wangong_ConfirmDamage");
 			room->setPlayerMark(player, "&wangong", 0);
-			player->setMark("wangong", 0);
+			room->setPlayerMark(player,"wangong", 0);
 			use.m_addHistory = false;
 			data = QVariant::fromValue(use);
 		} else {
 			if (data.toString() != objectName()) return false;
 			if (player->getMark("wangong") <= 0) return false;
 			room->setPlayerMark(player, "&wangong", 1);
-			player->setMark("wangong", 0);
+			room->setPlayerMark(player,"wangong", 0);
 		}
 		return false;
 	}
@@ -11773,10 +11773,9 @@ public:
 	{
 		if (event == EventLoseSkill){
 			if (data.toString() != "wangong") return false;
-			int n = player->getMark("&wangong");
-			if (n <= 0) return false;
+			if (player->getMark("&wangong") <= 0) return false;
 			room->setPlayerMark(player, "&wangong", 0);
-			player->setMark("wangong", 1);
+			room->setPlayerMark(player,"wangong", 1);
 		} else {
 			CardUseStruct use = data.value<CardUseStruct>();
 			if (use.card->isKindOf("SkillCard")) return false;
@@ -11784,10 +11783,10 @@ public:
 				if (player->hasSkill("wangong", true))
 					room->setPlayerMark(player, "&wangong", 1);
 				else
-					player->setMark("wangong", 1);
+				room->setPlayerMark(player,"wangong", 1);
 			} else {
 				room->setPlayerMark(player, "&wangong", 0);
-				player->setMark("wangong", 0);
+				room->setPlayerMark(player,"wangong", 0);
 			}
 		}
 		return false;
@@ -25948,8 +25947,9 @@ public:
 	bool trigger(TriggerEvent event, Room*room, ServerPlayer*player, QVariant &data) const
 	{
 		if(event==TurnStart){
-			if (player->getMark("TurnLengthCount")<1){
-				if(player->tag["Global_ExtraTurn"].toBool()) return false;
+			if (player->getSeat()==1&&!room->getTag("duoqiTurn").toBool()){
+				//if(player->tag["Global_ExtraTurn"].toBool()) return false;
+				room->setTag("duoqiTurn",true);
 				foreach(ServerPlayer*p, room->getAllPlayers()){
 					if(p->hasSkill(objectName())){
 						room->sendCompulsoryTriggerLog(p,this);
@@ -29668,8 +29668,195 @@ public:
     }
 };
 
+class Luanchao : public TriggerSkill
+{
+public:
+	Luanchao() : TriggerSkill("luanchao")
+	{
+		events << RoundStart << ConfirmDamage;
+		limit_mark = "@luanchao";
+		frequency = Limited;
+	}
+	bool triggerable(const ServerPlayer*target) const
+	{
+		return target&&target->isAlive();
+	}
 
+	bool trigger(TriggerEvent event, Room *room, ServerPlayer *player, QVariant &data) const
+	{
+		if(event==RoundStart){
+			if(player->getMark(limit_mark)>0&&player->hasSkill(objectName())
+			&&player->askForSkillInvoke(objectName()+"$-1")){
+				room->removePlayerMark(player,limit_mark);
+				room->doSuperLightbox(player,objectName());
+				foreach (ServerPlayer*p, room->getAlivePlayers())
+					room->doAnimate(1,player->objectName(),p->objectName());
+				foreach (ServerPlayer*p, room->getAllPlayers()) {
+					if(p->isDead()) continue;
+					QString cn = room->askForChoice(p,objectName(),"slash+jink");
+					foreach (int id, room->getDrawPile()) {
+						if(Sanguosha->getCard(id)->sameNameWith(cn)){
+							room->setPlayerMark(p,"&luanchao+slash_lun",1);
+							room->obtainCard(p,id);
+							break;
+						}
+					}
+				}
+			}
+		}else if(event==ConfirmDamage){
+			if(player->getMark("&luanchao+slash_lun")>0){
+				room->setPlayerMark(player,"&luanchao+slash_lun",0);
+				return player->damageRevises(data,1);
+			}
+		}
+		return false;
+	}
+};
 
+WanceCard::WanceCard()
+{
+}
+
+bool WanceCard::targetFilter(const QList<const Player*> &targets, const Player*, const Player*) const
+{
+	return targets.length()<1;
+}
+
+void WanceCard::use(Room*room, ServerPlayer*source, QList<ServerPlayer*> &targets) const
+{
+	foreach(ServerPlayer*p, targets){
+		QList<int>ids = room->getAvailableCardList(p,"trick","wance");
+		foreach(int id, ids){
+			if(Sanguosha->getEngineCard(id)->isSingleTargetCard()) continue;
+			ids.removeOne(id);
+		}
+		if(ids.isEmpty()) continue;
+		room->fillAG(ids,source);
+		int id = room->askForAG(source,ids,false,"wance");
+		room->clearAG(source);
+		room->setPlayerMark(p,"wance_id",id);
+		for (int i = 0; i < qMin(room->getTag("TurnLengthCount").toInt(),3); i++) {
+			room->askForUseCard(p,"@@wance!","wance0:"+Sanguosha->getEngineCard(id)->objectName(),-1,Card::MethodUse,true,nullptr,nullptr,"wanceFrom"+source->objectName());
+			if(p->isDead()) break;
+		}
+	}
+}
+
+class WanceVs : public ViewAsSkill
+{
+public:
+    WanceVs() : ViewAsSkill("wance")
+	{
+		response_pattern = "@@wance!";
+	}
+
+	bool viewFilter(const QList<const Card*> &cards, const Card*c) const
+	{
+		return cards.isEmpty()&&!c->isEquipped();
+	}
+
+	const Card*viewAs(const QList<const Card*> &cards) const
+	{
+		if(Sanguosha->getCurrentCardUsePattern()==response_pattern){
+			if(cards.isEmpty()) return nullptr;
+			Card*dc = Sanguosha->cloneCard(Sanguosha->getEngineCard(Self->getMark("wance_id"))->objectName());
+			dc->setSkillName("_wance");
+			dc->addSubcards(cards);
+			return dc;
+		}
+		return new WanceCard;
+	}
+
+	bool isEnabledAtPlay(const Player*player) const
+	{
+		return player->usedTimes("WanceCard")<1;
+	}
+};
+
+class Wance : public TriggerSkill
+{
+public:
+	Wance() : TriggerSkill("wance")
+	{
+		events << TargetSpecifying;
+		view_as_skill = new WanceVs;
+	}
+	bool triggerable(const ServerPlayer*target) const
+	{
+		return target&&target->isAlive();
+	}
+    bool trigger(TriggerEvent event, Room*room, ServerPlayer*, QVariant &data) const
+	{
+		if(event==TargetSpecifying){
+			CardUseStruct use = data.value<CardUseStruct>();
+			if(use.card->getSkillNames().contains(objectName())){
+				foreach(ServerPlayer*p, room->getAlivePlayers()){
+					if(use.card->hasFlag("wanceFrom"+p->objectName())){
+						QList<ServerPlayer*>tps = room->getCardTargets(use.from,use.card,use.to);
+						if(tps.isEmpty()) continue;
+						if(p->canDiscard("he")&&room->askForCard(p,"..","wance1:"+use.card->objectName(),data)){
+							ServerPlayer*tp = room->askForPlayerChosen(p,tps,objectName(),"wance2");
+							use.to.clear();
+							use.to << tp;
+							data.setValue(use);
+						}
+					}
+				}
+			}
+		}
+		return false;
+	}
+};
+
+class Chenzhi : public TriggerSkill
+{
+public:
+	Chenzhi() : TriggerSkill("chenzhi")
+	{
+		events << DamageInflicted << RoundEnd;
+	}
+	bool triggerable(const ServerPlayer*target) const
+	{
+		return target&&target->isAlive();
+	}
+
+	bool trigger(TriggerEvent event, Room *room, ServerPlayer *player, QVariant &data) const
+	{
+		if(event==RoundEnd){
+			if(player->hasSkill(objectName())&&player->getMark("chenzhiUse_lun")<1&&player->getMark("chenzhiBan")<1){
+				QList<ServerPlayer*>tps;
+				foreach(ServerPlayer*p, room->getAlivePlayers()){
+					foreach(const Skill*s, p->getVisibleSkillList()){
+						if(s->isLimitedSkill()&&p->getMark(s->getLimitMark())<1){
+							tps << p;
+							break;
+						}
+					}
+				}
+				ServerPlayer*tp = room->askForPlayerChosen(player,tps,objectName()+"$-1","chenzhi1",true,true);
+				if(tp){
+					player->addMark("chenzhiBan");
+					QStringList chosens;
+					foreach(const Skill*s, tp->getVisibleSkillList()){
+						if(s->isLimitedSkill()&&tp->getMark(s->getLimitMark())<1){
+							chosens << s->objectName();
+						}
+					}
+					QString sn = room->askForChoice(player,objectName(),chosens.join("+"));
+					room->addPlayerMark(tp,Sanguosha->getSkill(sn)->getLimitMark());
+				}
+			}
+		}else if(event==DamageInflicted){
+			player->addMark("chenzhiNum_lun");
+			if(player->getMark("chenzhiNum_lun")>qMin(3,room->getTag("TurnLengthCount").toInt())
+			&&player->hasSkill(objectName())&&player->canDiscard("he")&&room->askForCard(player,"..","chenzhi0",data,objectName()+"$-1")){
+				player->addMark("chenzhiUse_lun");
+				return player->damageRevises(data,-99);
+			}
+		}
+		return false;
+	}
+};
 
 
 
@@ -30675,6 +30862,11 @@ OLMouPackage::OLMouPackage()
 	olmou_chengyu->addSkill(new LiduanBf);
 	olmou_chengyu->addSkill(new Danchi);
 
+	General*olmou_jiaxu = new General(this, "olmou_jiaxu", "qun", 3);
+	olmou_jiaxu->addSkill(new Luanchao);
+	olmou_jiaxu->addSkill(new Wance);
+	olmou_jiaxu->addSkill(new Chenzhi);
+	addMetaObject<WanceCard>();
 
 
 

@@ -1,8 +1,8 @@
 -- translation for YJCM2014 Package
 
 return {
-	["YJCM2014"] = "一将成名2014",
-	["NewYJCM2014"] = "新版·一将成名2014",
+	["yjcm2014"] = "一将成名2014",
+	["new_yjcm2014"] = "新·一将成名2014",
 
 	["#caifuren"] = "襄江的蒲苇",
 	["caifuren"] = "蔡夫人",

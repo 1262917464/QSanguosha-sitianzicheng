@@ -1032,7 +1032,8 @@ public:
     }
 };
 
-AssassinsPackage::AssassinsPackage() : Package("assassins")
+AssassinsPackage::AssassinsPackage()
+ : Package("assassins")
 {
     General *fuhuanghou = new General(this, "as_fuhuanghou", "qun", 3, false);
     fuhuanghou->addSkill(new Mixin);

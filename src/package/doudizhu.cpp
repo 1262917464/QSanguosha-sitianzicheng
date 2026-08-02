@@ -3108,7 +3108,7 @@ public:
 
 
 DoudizhuPackage::DoudizhuPackage()
-    : Package("Doudizhu")
+    : Package("doudizhu")
 {
     related_skills.insert("bahu", "#bahu-target");
 

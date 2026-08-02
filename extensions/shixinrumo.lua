@@ -518,7 +518,7 @@ yiyihe = sgs.CreateTriggerSkill{
 				if fromNum>0 then fromNum = 1 elseif fromNum<0 then fromNum = -1 end
 				local toNum = player:getHandcardNum()-player:getHp()
 				if toNum>0 then toNum = 1 elseif toNum<0 then toNum = -1 end
-				for i,p in sgs.list(room:getAllPlayers())do
+				for i,p in sgs.qlist(room:getAllPlayers())do
 					if p:hasFlag("CurrentPlayer") and p:hasSkill(self) then
 						if fromNum==toNum then
 							if p:getMark("yiyihe2-Clear")<1 then
@@ -1804,9 +1804,9 @@ shixinrumo_global = sgs.CreateTriggerSkill{
 	     	local move = data:toMoveOneTime()
 			if move.from_places:contains(sgs.Player_PlaceHand)
 			and move.from:objectName()==player:objectName() and move.reason.m_skillName~="link_card" then
-				if (move.reason.m_reason & sgs.CardMoveReason_S_MASK_BASIC_REASON)==sgs.CardMoveReason_S_REASON_DISCARD
+				if (move.reason.m_reason&sgs.CardMoveReason_S_MASK_BASIC_REASON)==sgs.CardMoveReason_S_REASON_DISCARD
 				or move.reason.m_reason==sgs.CardMoveReason_S_REASON_RESPONSE
-				or (move.reason.m_reason & sgs.CardMoveReason_S_MASK_BASIC_REASON) == sgs.CardMoveReason_S_REASON_USE then
+				or (move.reason.m_reason&sgs.CardMoveReason_S_MASK_BASIC_REASON) == sgs.CardMoveReason_S_REASON_USE then
 					local lids = {}
 					for _,id in sgs.qlist(move.card_ids)do
 						if sgs.Sanguosha:getCard(id):hasFlag("link_card")
@@ -2114,7 +2114,7 @@ chen_zhugeliang = sgs.General(shixinrumo_chen,"chen_zhugeliang","shu",3)
 chenbingquvs = sgs.CreateViewAsSkill{
 	name = "chenbingqu",
 	n = 999,
-	response_pattern = "@@chenbingqu",
+	response_pattern = "@@chenbingqu!",
 	view_filter = function(self,selected,to_select)
 		return #selected<sgs.Self:getHandcardNum()/2
 		and not to_select:isEquipped()
@@ -2141,9 +2141,10 @@ chenbingqu = sgs.CreateTriggerSkill{
 					local p2cn = {}
 					local msg = sgs.LogMessage()
 					msg.type = "#ShouxiChoice"
-					for i,p in sgs.list(SPlayerList(player,tp))do
+					local cns = sgs.Sanguosha:getCardNames("TrickCard+^DelayedTrick")
+					for i,p in sgs.qlist(SPlayerList(player,tp))do
 						local choices = {}
-						for i,cn in sgs.list(sgs.Sanguosha:getCardNames("TrickCard"))do
+						for i,cn in sgs.list(cns)do
 							if cn==msg.arg then continue end
 							local dc = dummyCard(cn,"chenbingqu")
 							if dc:isAvailable(p) then
@@ -2152,14 +2153,14 @@ chenbingqu = sgs.CreateTriggerSkill{
 						end
 						if #choices<1 then continue end
 						msg.from = p
-						msg.arg = room:askForChoice(p,self:objectName(),table.concat(choices,"+"))
+						msg.arg = room:askForChoice(p,self:objectName(),table.concat(choices,"+"),ToData((i<1 and tp or player)))
 						p2cn[p:objectName()] = msg.arg
 						room:sendLog(msg)
 					end
-					for i,p in sgs.list(SPlayerList(player,tp))do
+					for i,p in sgs.qlist(SPlayerList(player,tp))do
 						local cn = p2cn[(i<1 and tp:objectName() or player:objectName())]
 						room:setPlayerProperty(p,"chenbingquCn",ToData(cn))
-						room:askForUseCard(p,"@@chenbingqu","chenbingqu1:"..cn)
+						room:askForUseCard(p,"@@chenbingqu!","chenbingqu1:"..cn)
 					end
 				end
 			end
@@ -2231,7 +2232,7 @@ chenzhaduo = sgs.CreateTriggerSkill{
 				local dc = dummyCard(nil,"_chenzhaduo")
 				if player:canSlash(tps:first(),dc,false) then
 					local skills = {}
-					for i,s in sgs.list(tps:last():getVisibleSkillList())do
+					for i,s in sgs.qlist(tps:last():getVisibleSkillList())do
 						if s:isAttachedLordSkill() or player:hasSkill(s,true) then continue end
 						table.insert(skills,s:objectName())
 					end
@@ -2302,9 +2303,9 @@ chenxiezhong = sgs.CreateTriggerSkill{
 					if tps:contains(p) then
 						if p:getCardCount()>1 and room:askForUseCard(p,"@@chenxiezhong","chenxiezhongy1")
 						then slash = slash+1 continue end
-						draw = draw+1
 						p:drawCards(2,self:objectName())
 						room:loseHp(p,1,true,player,self:objectName())
+						draw = draw+1
 					else
 						aps:append(p)
 					end
@@ -2354,7 +2355,7 @@ chenqishi = sgs.CreateTriggerSkill{
 		if event==sgs.EventPhaseStart then
 			if player:getPhase()==sgs.Player_Finish and player:hasSkill(self) then
 				local ids = sgs.IntList()
-				for i,id in sgs.list(room:getDiscardPile())do
+				for i,id in sgs.qlist(room:getDiscardPile())do
 					for _,p in sgs.list(room:getAlivePlayers())do
 						if p~=player and p:getMark(id.."chenqishiId-Clear")>0 then
 							ids:append(id)
@@ -2365,9 +2366,7 @@ chenqishi = sgs.CreateTriggerSkill{
 				if ids:isEmpty() then return end
 				if self:getFrequency(player)==sgs.Skill_Compulsory then
 					room:sendCompulsoryTriggerLog(player,self)
-				elseif not player:askForSkillInvoke(self) then
-					return
-				end
+				elseif not player:askForSkillInvoke(self,ToData(ids)) then return end
 				room:setPlayerMark(player,"chenqishiCompulsory",1)
 				room:changeTranslation(player,self:objectName(),1)
 				local dc = dummyCard()
@@ -2396,7 +2395,7 @@ chenqishi = sgs.CreateTriggerSkill{
 			if move.to_place==sgs.Player_DiscardPile and player:hasTurn() then
 				if (move.from_places:contains(sgs.Player_PlaceHand) or move.from_places:contains(sgs.Player_PlaceEquip))
 				and move.from:objectName()==player:objectName() then
-					for i,id in sgs.list(move.card_ids)do
+					for i,id in sgs.qlist(move.card_ids)do
 						if move.from_places:at(i)==sgs.Player_PlaceHand
 						or move.from_places:at(i)==sgs.Player_PlaceEquip then
 							player:addMark(id.."chenqishiId-Clear")
@@ -2404,7 +2403,7 @@ chenqishi = sgs.CreateTriggerSkill{
 					end
 				end
 				if move.from_places:contains(sgs.Player_PlaceTable) and move.reason.m_playerId==player:objectName() then
-					for i,id in sgs.list(move.card_ids)do
+					for i,id in sgs.qlist(move.card_ids)do
 						if move.from_places:at(i)==sgs.Player_PlaceTable then
 							player:addMark(id.."chenqishiId-Clear")
 						end
@@ -2439,7 +2438,7 @@ chenwanlivs = sgs.CreateViewAsSkill{
 	end,
 	view_as = function(self,cards)
 		if #cards<1 then return end
-		local dc = chenxiangerCard:clone()
+		local dc = chenwanliCard:clone()
 		for i,c in sgs.list(cards)do
 			dc:addSubcard(c)
 		end
@@ -2448,8 +2447,8 @@ chenwanlivs = sgs.CreateViewAsSkill{
 }
 chenwanli = sgs.CreateTriggerSkill{
 	name = "chenwanli",
-	events = {sgs.RoundStart,sgs.RoundEnd,sgs.DrawNCards,sgs.Death},
 	view_as_skill = chenwanlivs,
+	events = {sgs.RoundStart,sgs.RoundEnd,sgs.DrawNCards,sgs.Death},
 	can_trigger = function(self,target)
 		return target and target:isAlive()
 	end,
@@ -2614,6 +2613,7 @@ chendancui = sgs.CreateTriggerSkill{
 				room:sendCompulsoryTriggerLog(player,self)
 				room:askForDiscard(player,self:objectName(),2,2,false,true)
 			else
+				player:setTag("chendancuiData",data)
 				if player:getCardCount()>0 then
 					if player:canDiscard("he") and room:askForDiscard(player,self:objectName(),2,2,true,true,"",".",self:objectName()) then
 					else return end
@@ -2635,31 +2635,35 @@ chen_caocao = sgs.General(shixinrumo_chen,"chen_caocao","wei",4)
 chenlanjiaoCard = sgs.CreateSkillCard{
 	name = "chenlanjiaoCard",
 	filter = function(self,targets,to_selec,source)
-		return #targets<1 and to_selec~=source and to_selec:getHandcardNum()>1
+		return #targets<1 and to_selec~=source and to_selec:getHandcardNum()>0
 		and source:getMark(to_selec:objectName().."chenlanjiaoBan-Clear")<1
 	end,
 	on_use = function(self,room,source,targets)
 		for i,p in sgs.list(targets)do
 			room:addPlayerMark(source,p:objectName().."chenlanjiaoBan-Clear")
 			local dc = dummyCard()
-			for i=1,2 do
+			for i=1,math.min(2,p:getHandcardNum()) do
 				local id = room:askForCardChosen(source,p,"h","chenlanjiao",false,sgs.Card_MethodNone,dc:getSubcards())
 				if id<0 then break end
 				dc:addSubcard(id)
 			end
 			if dc:subcardsLength()<1 then continue end
 			room:showCard(p,dc:getSubcards())
-			if p:askForSkillInvoke("chenlanjiao",ToData("0:"..source:objectName()),false) then
+			p:setTag("chenlanjiaoIds",ToData(dc:getSubcards()))
+			while p:askForSkillInvoke("chenlanjiao",ToData("0:"..source:objectName()),false) do
 				room:loseHp(p,1,true,p,"chenlanjiao")
-				if p:isDead() then continue end
+				if p:isDead() then break end
 				dc:clearSubcards()
 				p:drawCards(1,"chenlanjiao")
-				for i=1,2 do
+				for i=1,math.min(2,p:getHandcardNum()) do
 					local id = room:askForCardChosen(source,p,"h","chenlanjiao",false,sgs.Card_MethodNone,dc:getSubcards())
 					if id<0 then break end
 					dc:addSubcard(id)
 				end
+				room:showCard(p,dc:getSubcards())
+				p:setTag("chenlanjiaoIds",ToData(dc:getSubcards()))
 			end
+			if p:isDead() or dc:subcardsLength()<1 then continue end
 			for i,id in sgs.qlist(dc:getSubcards())do
 				source:addMark(sgs.Sanguosha:getCard(id):getSuitString().."chenlanjiaoSuit-Clear")
 			end
@@ -2715,8 +2719,8 @@ chenyinfeng = sgs.CreateTriggerSkill{
 	end,
 	on_trigger = function(self,event,player,data,room)
 		if event==sgs.Damage then
-			player:addMark("chenyinfengDamage-Clear")
 			local damage = data:toDamage()
+			player:addMark("chenyinfengDamage-Clear")
 			if player:getMark("chenyinfengDamage-Clear")==1 and damage.to:isAlive() and player:hasSkill(self) then
 				room:sendCompulsoryTriggerLog(player,self)
 				room:addPlayerMark(damage.to,"&chenyinfeng+#"..player:objectName(),damage.to:getLostHp())
@@ -2827,7 +2831,7 @@ chenjiaozong = sgs.CreateTriggerSkill{
 							then continue end
 							tps:append(q)
 						end
-						local tp2 = room:askForPlayerChosen(player,tps,self:objectName(),"chenjiaozong1:"..e:objectName())
+						local tp2 = room:askForPlayerChosen(player,tps,"chenjiaozong1","chenjiaozong1:"..e:objectName())
 						if tp2 then
 							room:doAnimate(1,player:objectName(),tp2:objectName())
 							tp2:addMark("chenjiaozongbf-Keep")
@@ -2856,7 +2860,7 @@ chenfusuiCard = sgs.CreateSkillCard{
 		room:doSuperLightbox(source,"chenfusui")
 		for i,p in sgs.list(targets)do
 			local skills = {}
-			for _,s in sgs.list(p:getVisibleSkillList())do
+			for _,s in sgs.qlist(p:getVisibleSkillList())do
 				if s:isAttachedLordSkill() then continue end
 				local pt = s:getDescription(p)
 				if pt:contains("技，") then continue end
@@ -2869,9 +2873,9 @@ chenfusuiCard = sgs.CreateSkillCard{
 			room:setPlayerProperty(source,"chenbiyi_skill",ToData(skill))
 			room:setPlayerProperty(p,"chenbiyi_skill",ToData(skill))
 			skills = sgs.Sanguosha:getSkill(skill):getDescription(p)
-			source:setSkillDescriptionSwap("chenbiyi","%arg",skills);
+			source:setSkillDescriptionSwap("chenbiyi","%arg",skills)
 			room:acquireSkill(source,"chenbiyi")
-			p:setSkillDescriptionSwap("chenbiyi","%arg",skills);
+			p:setSkillDescriptionSwap("chenbiyi","%arg",skills)
 			room:acquireSkill(p,"chenbiyi")
 			room:setPlayerMark(source,"&chenfusui+#bf_lun",1)
 			room:setPlayerMark(p,"&chenfusui+#bf_lun",1)
@@ -2982,21 +2986,6 @@ chenbiyi = sgs.CreateTriggerSkill{
 	end
 }
 shixinrumo_chen:addSkills(chenbiyi)
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 sgs.LoadTranslationTable {
 	["shixinrumo_chen"] = "蚀心入魔·嗔",

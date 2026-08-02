@@ -1906,7 +1906,7 @@ public:
 };
 
 BGMPackage::BGMPackage()
- : Package("BGM")
+ : Package("bgm")
 {
     General *bgm_caoren = new General(this, "bgm_caoren", "wei"); // *SP 003
     bgm_caoren->addSkill(new Kuiwei);
@@ -2926,7 +2926,7 @@ public:
 };
 
 BGMDIYPackage::BGMDIYPackage()
- : Package("BGMDIY")
+ : Package("bgm_diy")
 {
     General *diy_simazhao = new General(this, "diy_simazhao", "wei", 3); // DIY 001
     diy_simazhao->addSkill(new Zhaoxin);

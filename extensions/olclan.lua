@@ -2489,7 +2489,7 @@ zuxunyingxiang = sgs.CreateTriggerSkill{
 				for i,id in sgs.qlist(move.card_ids)do
 					local c = sgs.Sanguosha:getCard(id)
 					if c:hasFlag("zuxunyingxiangBf"..player:objectName()) then
-						if (move.reason.m_reason & sgs.CardMoveReason_S_MASK_BASIC_REASON)==sgs.CardMoveReason_S_REASON_USE then
+						if (move.reason.m_reason&sgs.CardMoveReason_S_MASK_BASIC_REASON)==sgs.CardMoveReason_S_REASON_USE then
 							room:sendCompulsoryTriggerLog(player,self)
 							local aps = sgs.SPlayerList()
 							for _,p in sgs.qlist(room:getAllPlayers())do
@@ -4288,13 +4288,13 @@ kezushengmoVS = sgs.CreateViewAsSkill{
 	name = "kezushengmo",
 	--guhuo_type = "l",
 	view_as = function(self,cards)
-		local new_card = kezushengmoCard:clone()
 		local pattern = sgs.Sanguosha:getCurrentCardUsePattern()
 		if pattern=="" then
 			local dc = sgs.Self:getTag("kezushengmo"):toCard()
 			if dc==nil then return end
 			pattern = dc:objectName()
 		end
+		local new_card = kezushengmoCard:clone()
 		new_card:setUserString(pattern)
 		return new_card
 	end,
@@ -4737,9 +4737,9 @@ zuquhuo = sgs.CreateTriggerSkill{
 			local move = data:toMoveOneTime()
 			if move.from_places:contains(sgs.Player_PlaceHand) and player:isAlive()
 			and move.from:objectName()==player:objectName() and player:getMark("zuquhuoUse-Clear")<1 then
-				if (move.reason.m_reason & sgs.CardMoveReason_S_MASK_BASIC_REASON) == sgs.CardMoveReason_S_REASON_USE
+				if (move.reason.m_reason&sgs.CardMoveReason_S_MASK_BASIC_REASON) == sgs.CardMoveReason_S_REASON_USE
 				or move.reason.m_reason==sgs.CardMoveReason_S_REASON_RESPONSE
-				or (move.reason.m_reason & sgs.CardMoveReason_S_MASK_BASIC_REASON)==sgs.CardMoveReason_S_REASON_DISCARD
+				or (move.reason.m_reason&sgs.CardMoveReason_S_MASK_BASIC_REASON)==sgs.CardMoveReason_S_REASON_DISCARD
 				then return false end
 				for i,id in sgs.qlist(move.card_ids)do
 					if move.from_places:at(i)==sgs.Player_PlaceHand then
@@ -5435,7 +5435,7 @@ zuzelie = sgs.CreateTriggerSkill{
 		local room = player:getRoom()
 		if (event == sgs.CardsMoveOneTime) then
 			local move = data:toMoveOneTime()
-			if (move.reason.m_reason & sgs.CardMoveReason_S_MASK_BASIC_REASON)==sgs.CardMoveReason_S_REASON_DISCARD then
+			if (move.reason.m_reason&sgs.CardMoveReason_S_MASK_BASIC_REASON)==sgs.CardMoveReason_S_REASON_DISCARD then
 				if move.from and move.from:getMark("&zuzelie2Bf-Clear")>0 then
 					local from = BeMan(room,move.from)
 					room:setPlayerMark(from,"&zuzelie2Bf-Clear",0)
@@ -5654,6 +5654,173 @@ sgs.LoadTranslationTable{
 	["$zuzelie4"] = "[陆景]伪备之盛，泽身白帝，胆裂江东风雷",
 
 }
+
+zu_luyusheng = sgs.General(extension,"zu_luyusheng","wu",3,false)
+zushixiCard = sgs.CreateSkillCard{
+	name = "zushixiCard",
+	filter = function(self,targets,to_select,from)
+		local dc = dummyCard(self:getUserString())
+		if dc:targetFixed() then return false end
+		local plist = sgs.PlayerList()
+		for i = 1,#targets do plist:append(targets[i]) end
+		return dc:targetFilter(plist,to_select,from)
+	end,
+	feasible = function(self,targets,from)
+		local dc = dummyCard(self:getUserString())
+		local plist = sgs.PlayerList()
+		for i = 1,#targets do plist:append(targets[i]) end
+		return dc:targetFixed() or dc:targetsFeasible(plist,from)
+	end,
+	on_validate = function(self,use)
+		local room = use.from:getRoom()
+		use.from:skillInvoked("zushixi")
+		room:throwCard(self,"zushixi",use.from)
+		return dummyCard(self:getUserString(),"_zushixi")
+	end,
+	on_validate_in_response = function(self,from)
+		local room = from:getRoom()
+		from:skillInvoked("zushixi")
+		room:throwCard(self,"zushixi",from)
+		return dummyCard(self:getUserString(),"_zushixi")
+	end
+}
+zushixivs = sgs.CreateViewAsSkill{
+	name = "zushixi",
+	view_as = function(self,cards)
+		local pattern = sgs.Sanguosha:getCurrentCardUsePattern()
+		if pattern=="" then
+			local dc = sgs.Self:getTag("zushixi"):toCard()
+			if dc==nil then return end
+			pattern = dc:objectName()
+		end
+		local sc = zushixiCard:clone()
+		sc:setUserString(pattern)
+		for _,c in sgs.qlist(sgs.Self:getHandcards())do
+			if sgs.Self:getMark("&"..pattern.."+"..c:getSuitString().."_char+#zushixi")>0
+			then sc:addSubcard(c) end
+		end
+		for _,c in sgs.qlist(sgs.Self:getEquips())do
+			if sgs.Self:getMark("&"..pattern.."+"..c:getSuitString().."_char+#zushixi")>0
+			then sc:addSubcard(c) end
+		end
+		return sc
+	end,
+	enabled_at_response = function(self,player,pattern)
+		for _,m in sgs.list(player:getMarkNames())do
+			if m:endsWith("#zushixi") and m:contains(pattern)
+			then return true end
+		end
+	end,
+	enabled_at_play = function(self,player)
+		for _,m in sgs.list(player:getMarkNames())do
+			if m:endsWith("#zushixi")
+			then return true end
+		end
+	end,
+}
+zushixi = sgs.CreateTriggerSkill{
+	name = "zushixi",
+	events = {sgs.CardUsed},
+	juguan_type = "?",
+	view_as_skill = zushixivs,
+	on_trigger = function(self,event,player,data)
+		local room = player:getRoom()
+		if (event == sgs.CardUsed) then
+			local use = data:toCardUse()
+			if use.card:isNDTrick() and use.card:isSingleTargetCard()
+			and use.card:hasSuit() and player:getMark("zushixiSuit"..use.card:getSuitString())<0 then
+				room:setPlayerMark(player,"&"..use.card:objectName().."+"..use.card:getSuitString().."_char+#zushixi",1)
+				player:addMark("zushixiSuit"..use.card:getSuitString())
+				local cns = player:property("juguan_names"):toString():split(",")
+				table.insert(cns,use.card:objectName())
+				room:setPlayerProperty(player,"juguan_names",table.concat(cns,","))
+			end
+		end
+	end
+}
+zu_luyusheng:addSkill(zushixi)
+zujianbaiCard = sgs.CreateSkillCard{
+	name = "zujianbaiCard",
+	will_throw = false,
+	filter = function(self,targets,to_select,from)
+		return #targets<1 and to_select~=from
+	end,
+	on_use = function(self,room,player,targets)
+		for _,tp in ipairs(targets)do
+			local x = sgs.Sanguosha:getCard(self:getEffectiveId()):getMark("zujianbaiNum-Clear")
+			room:giveCard(player,tp,self,"zujianbai")
+			player:drawCards(x,"zujianbai")
+		end
+	end,
+}
+zujianbaivs = sgs.CreateViewAsSkill{
+	name = "zujianbai",
+	n = 1,
+	response_pattern = "@@zujianbai!",
+	view_filter = function(self,selected,to_select)
+		return true
+	end,
+	view_as = function(self,cards)
+		if #cards > 0 then
+			local card = zujianbaiCard:clone()
+			for _,c in ipairs(cards)do
+				card:addSubcard(c)
+			end
+			return card
+		end
+	end,
+}
+zujianbai = sgs.CreateTriggerSkill{
+	name = "zujianbai",
+	events = {sgs.CardUsed,sgs.CardFinished,sgs.EventPhaseChanging},
+	frequency = sgs.Skill_Compulsory,
+	on_trigger = function(self,event,player,data)
+		local room = player:getRoom()
+		if (event == sgs.CardUsed) then
+			local use = data:toCardUse()
+			if use.card:getTypeId()>0 and player:getMark(use.card:getType().."zujianbaiType-Clear")<1 then
+				player:addMark(use.card:getType().."zujianbaiType-Clear")
+				room:setCardFlag(use.card,"zujianbaiType")
+			end
+		elseif event == sgs.CardFinished then
+			local use = data:toCardUse()
+			if use.card:hasFlag("zujianbaiType") and player:hasSkill(self:objectName()) and player:getCardCount()>0 then
+				room:sendCompulsoryTriggerLog(player,self)
+				player:addMark("zujianbaiUse-Clear")
+				local tc = room:askForCard(player,"..!","zujianbai0",data,sgs.Card_MethodNone)
+				if(tc)then
+					local dc = dummyCard()
+					for _,c in sgs.qlist(player:getCards("he"))do
+						if tc:getSuit()==c:getSuit() then
+							room:addCardMark(c,"zujianbaiNum-Clear")
+							continue
+						end
+						if player:isCardLimited(c,sgs.Card_MethodRecast) then continue end
+						dc:addSubcard(c)
+					end
+					UseCardRecast(player,dc,self:objectName())
+				end
+			end
+		else
+			local change = data:toPhaseChange()
+			if (change.to == sgs.Player_NotActive) then
+				for _,p in sgs.qlist(room:getAllPlayers())do
+					if p:getMark("zujianbaiUse-Clear")>0 and p:getCardCount()>0 then
+						room:askForUseCard(p,"@@zujianbai!","zujianbai0")
+					end
+				end
+			end
+		end
+	end,
+	can_trigger = function(self,target)
+		return target and target:isAlive()
+	end
+}
+zu_luyusheng:addSkill(zujianbai)
+zu_luyusheng:addSkill("zuzelie")
+
+
+
 
 
 --颖川陈氏

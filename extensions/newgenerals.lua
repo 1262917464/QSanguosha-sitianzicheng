@@ -1798,7 +1798,7 @@ on_trigger = function(self,event,player,data,room)
 	local move = data:toMoveOneTime()
 	if move.to_place ~= sgs.Player_DiscardPile then return false end
 	if move.reason.m_playerId ~= player:objectName() or player:hasFlag("CurrentPlayer") then return false end
-	if (move.reason.m_reason & sgs.CardMoveReason_S_MASK_BASIC_REASON) == sgs.CardMoveReason_S_REASON_USE then
+	if (move.reason.m_reason&sgs.CardMoveReason_S_MASK_BASIC_REASON) == sgs.CardMoveReason_S_REASON_USE then
 		local card = move.reason.m_extraData:toCard()
 		if not card or not room:CardInPlace(card,sgs.Player_DiscardPile) then return false end
 		local targets = sgs.SPlayerList()
@@ -3485,7 +3485,7 @@ keolgoude = sgs.CreateTriggerSkill{
 				then who:addMark("keolgoudedis-Clear") end
 			end
 			if move.to and move.to:objectName() == player:objectName() and move.card_ids:length() == 1
-			and (move.reason.m_reason & sgs.CardMoveReason_S_MASK_BASIC_REASON) == sgs.CardMoveReason_S_REASON_DRAW
+			and (move.reason.m_reason&sgs.CardMoveReason_S_MASK_BASIC_REASON) == sgs.CardMoveReason_S_REASON_DRAW
 			then player:addMark("keolgoudedraw-Clear") end--摸一张牌
 		elseif (event == sgs.CardUsed) then
 			local use = data:toCardUse()
@@ -4239,9 +4239,6 @@ keolsaoguslash = sgs.CreateViewAsSkill{
 	expand_pile = "#keolsaoguslash",
 	response_pattern = "@@keolsaoguslash",
 	n = 1,
-	enabled_at_play = function(self,player)
-		return false
-	end,
 	view_filter = function(self,selected,to_select)
 		return to_select:isKindOf("Slash") and not sgs.Self:isLocked(to_select)
 		and sgs.Self:getPileName(to_select:getId())=="#keolsaoguslash"
@@ -4274,22 +4271,24 @@ keolsaogu2Card = sgs.CreateSkillCard{
 				else pattern = table.concat(pattern,"+") end
 				local dc = room:askForDiscard(tp,"keolsaogu",2,2,false,true,"",".|"..pattern)
 				if dc then
-					local alls = dc:getSubcards()
+					local alls = sgs.IntList()
+					for _,id in sgs.qlist(dc:getSubcards())do
+						if room:getCardPlace(id)==sgs.Player_DiscardPile
+						and sgs.Sanguosha:getCard(id):isKindOf("Slash")
+						then alls:append(id) end
+					end
 					while tp:isAlive() and alls:length()>0 do
-						local can = false
-						for _,id in sgs.qlist(alls)do
-							if sgs.Sanguosha:getCard(id):isKindOf("Slash")
-							then can = true end
-						end
-						if can then
-							room:notifyMoveToPile(tp,alls,"keolsaoguslash",true)
-							can = room:askForUseCard(tp,"@@keolsaoguslash","keolsaoguslash_ask")
-							room:notifyMoveToPile(tp,alls,"keolsaoguslash",false)
-							if can then
-								alls:removeOne(can:getEffectiveId())
-							else
-								break
+						room:notifyMoveToPile(tp,alls,"keolsaoguslash",true)
+						dc = room:askForUseCard(tp,"@@keolsaoguslash","keolsaoguslash_ask")
+						room:notifyMoveToPile(tp,alls,"keolsaoguslash",false)
+						if dc then
+							alls:removeOne(dc:getEffectiveId())
+							local alls2 = sgs.IntList()
+							for _,id in sgs.qlist(alls)do
+								if room:getCardPlace(id)==sgs.Player_DiscardPile
+								then alls2:append(id) end
 							end
+							alls = alls2
 						else
 							break
 						end
@@ -4310,22 +4309,24 @@ keolsaoguCard = sgs.CreateSkillCard{
 	on_use = function(self,room,source,target)
 		if (source:getChangeSkillState("keolsaogu") == 1) then
 			room:setChangeSkillState(source,"keolsaogu",2)
-			local alls = self:getSubcards()
+			local alls = sgs.IntList()
+			for _,id in sgs.qlist(self:getSubcards())do
+				if room:getCardPlace(id)==sgs.Player_DiscardPile
+				and sgs.Sanguosha:getCard(id):isKindOf("Slash")
+				then alls:append(id) end
+			end
 			while source:isAlive() and alls:length()>0 do
-				local can = false
-				for _,id in sgs.qlist(alls)do
-					if sgs.Sanguosha:getCard(id):isKindOf("Slash")
-					then can = true end
-				end
-				if can then
-					room:notifyMoveToPile(source,alls,"keolsaoguslash",true)
-					can = room:askForUseCard(source,"@@keolsaoguslash","keolsaoguslash_ask")
-					room:notifyMoveToPile(source,alls,"keolsaoguslash",false)
-					if can then
-						alls:removeOne(can:getEffectiveId())
-					else
-						break
+				room:notifyMoveToPile(source,alls,"keolsaoguslash",true)
+				local dc = room:askForUseCard(source,"@@keolsaoguslash","keolsaoguslash_ask")
+				room:notifyMoveToPile(source,alls,"keolsaoguslash",false)
+				if dc then
+					alls:removeOne(dc:getEffectiveId())
+					local alls2 = sgs.IntList()
+					for _,id in sgs.qlist(alls)do
+						if room:getCardPlace(id)==sgs.Player_DiscardPile
+						then alls2:append(id) end
 					end
+					alls = alls2
 				else
 					break
 				end
@@ -4343,10 +4344,10 @@ keolsaoguVS = sgs.CreateViewAsSkill{
 	view_filter = function(self,selected,to_select)
 		local pattern = sgs.Sanguosha:getCurrentCardUsePattern()
 		if pattern=="@@keolsaogu" then
-		    return #selected < 1 and not sgs.Self:isJilei(to_select)
+		    return #selected < 1 and sgs.Self:isJilei(to_select)
 		end
 		if sgs.Self:getChangeSkillState("keolsaogu") == 1 then
-		    return #selected < 2 and not sgs.Self:isJilei(to_select)
+		    return not sgs.Self:isJilei(to_select)
 			and sgs.Self:getMark(to_select:getSuitString().."keolsaoguSuit-PlayClear")<1
 		end
 	end,
@@ -4362,14 +4363,12 @@ keolsaoguVS = sgs.CreateViewAsSkill{
 		end
 		if sgs.Self:getChangeSkillState("keolsaogu") == 1 then
 			if #cards<2 then return end
-			local card = keolsaoguCard:clone()
-			for _,c in ipairs(cards)do
-				card:addSubcard(c)
-			end
-			return card
-		else
-		    return keolsaoguCard:clone()
 		end
+		local card = keolsaoguCard:clone()
+		for _,c in ipairs(cards)do
+			card:addSubcard(c)
+		end
+		return card
 	end,
 	enabled_at_play = function(self,player)
 		return true--not player:hasUsed("#keyugongCard")
@@ -4390,7 +4389,7 @@ keolsaogu = sgs.CreateTriggerSkill{
 			room:askForUseCard(player,"@@keolsaogu","keolsaogus_ask:")
 		elseif event == sgs.CardsMoveOneTime then
 			local move = data:toMoveOneTime()
-			if (move.reason.m_reason & sgs.CardMoveReason_S_MASK_BASIC_REASON) == sgs.CardMoveReason_S_REASON_DISCARD
+			if (move.reason.m_reason&sgs.CardMoveReason_S_MASK_BASIC_REASON) == sgs.CardMoveReason_S_REASON_DISCARD
 			and move.from and move.from:objectName()==player:objectName() then
 				for _,id in sgs.qlist(move.card_ids)do
 					local c = sgs.Sanguosha:getCard(id)
@@ -5693,7 +5692,7 @@ sgs.LoadTranslationTable{
 
 sgs.Sanguosha:setPackage(mobile_sp)
 
-local OLStThicket = sgs.Sanguosha:getPackage("OLStThicket")
+local OLStThicket = sgs.Sanguosha:getPackage("ol_st_thicket")
 
 --OL界贾诩
 ol_jiaxu = sgs.General(OLStThicket,"ol_jiaxu","qun",3)
@@ -6107,7 +6106,7 @@ OLStThicket:insertRelatedSkills("olhaoshi","#olhaoshiEffect")
 
 sgs.Sanguosha:setPackage(OLStThicket)
 
-local OLStFire = sgs.Sanguosha:getPackage("OLStFire")
+local OLStFire = sgs.Sanguosha:getPackage("ol_st_fire")
 
 keol_yanliangwenchou = sgs.General(OLStFire,"keol_yanliangwenchou","qun",4)
 keolshuangxiongVS = sgs.CreateOneCardViewAsSkill{
@@ -6202,7 +6201,7 @@ sgs.LoadTranslationTable {
 
 sgs.Sanguosha:setPackage(OLStFire)
 
-local OLStStandard = sgs.Sanguosha:getPackage("OLStStandard")
+local OLStStandard = sgs.Sanguosha:getPackage("ol_st_standard")
 
 keoljie_lvmeng = sgs.General(OLStStandard,"keoljie_lvmeng","wu",4)
 keolkeji = sgs.CreateTriggerSkill{
@@ -10750,7 +10749,7 @@ XLeffect = sgs.CreateTriggerSkill{
 			--协力[疏财]：共计弃置四种花色的牌。
 			if player:getMark("&XL_shucai")>0 and move.to_place == sgs.Player_DiscardPile and move.from
 			and move.reason.m_playerId==player:objectName() and move.from:objectName()==player:objectName()
-			and (move.reason.m_reason & sgs.CardMoveReason_S_MASK_BASIC_REASON)==sgs.CardMoveReason_S_REASON_DISCARD then
+			and (move.reason.m_reason&sgs.CardMoveReason_S_MASK_BASIC_REASON)==sgs.CardMoveReason_S_REASON_DISCARD then
 				local suits = room:getTag("XL_shucai"):toString():split("+")
 				for i,id in sgs.qlist(move.card_ids)do
 					local su = sgs.Sanguosha:getCard(id):getSuitString()
@@ -15101,7 +15100,7 @@ renjishi = sgs.CreateTriggerSkill{
 				end
 			end
 			if move.to_place == sgs.Player_DiscardPile
-			and (move.reason.m_reason & sgs.CardMoveReason_S_MASK_BASIC_REASON) == sgs.CardMoveReason_S_REASON_USE then
+			and (move.reason.m_reason&sgs.CardMoveReason_S_MASK_BASIC_REASON) == sgs.CardMoveReason_S_REASON_USE then
 				local use = move.reason.m_useStruct
 				if use.card and use.card:getTypeId()>0 and not use.card:hasFlag("DamageDone")
 				and room:getCardPlace(use.card:getEffectiveId())==sgs.Player_DiscardPile and use.from==player then
@@ -15399,7 +15398,7 @@ mobile_youyi = sgs.CreateTriggerSkill{
 			end
 		else
 			local move = data:toMoveOneTime()
-			if (move.reason.m_reason & sgs.CardMoveReason_S_MASK_BASIC_REASON)~=sgs.CardMoveReason_S_REASON_DISCARD
+			if (move.reason.m_reason&sgs.CardMoveReason_S_MASK_BASIC_REASON)~=sgs.CardMoveReason_S_REASON_DISCARD
 			then return end
 			local ids = player:getTag("youyiDiscard"):toIntList()
 			for _,id in sgs.qlist(move.card_ids)do

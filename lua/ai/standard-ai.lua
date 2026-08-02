@@ -487,7 +487,7 @@ sgs.ai_skill_use_func.NosRendeCard = function(card,use,self)
 		local h,friend = self:getCardNeedPlayer(cards)
 		if h and friend then cards = self:resetCards(cards,h)
 		else notFound = true break end
-		if friend==self.player or #wwo>0 and friend:objectName()~=wwo
+		if friend==self.player or wwo~="" and friend:objectName()~=wwo
 		or not self.player:handCards():contains(h:getEffectiveId()) then continue end
 		local canJijiang = self.player:hasLordSkill("jijiang") and friend:getKingdom()=="shu"
 		if (h:isKindOf("Slash") and not canJijiang or h:isKindOf("Duel") or h:isKindOf("Snatch") or h:isKindOf("Dismantlement"))
@@ -523,7 +523,7 @@ sgs.ai_skill_use_func.NosRendeCard = function(card,use,self)
 	and self.player:getMark("nosrende")<2 and self:getOverflow()>0 then
 		cards = self:sortByUseValue(self.player:getHandcards(),true)
 		for _,p in sgs.qlist(self.room:getOtherPlayers(self.player))do
-			if (#wwo<1 or p:objectName()==wwo) and not self:isFriend(p) and hasManjuanEffect(p) then
+			if (wwo=="" or p:objectName()==wwo) and not self:isFriend(p) and hasManjuanEffect(p) then
 				local to_give = {}
 				for _,h in ipairs(cards)do
 					if not isCard("Peach,ExNihilo",h,self.player)
@@ -4783,11 +4783,7 @@ sgs.ai_skill_cardask["@multi-jink-start"] = function(self,data,pattern,target,ta
 	if self.player:hasSkill("kongcheng") then
 		if self.player:getHandcardNum()==1 and self:getCardsNum("Jink")==1 and target:hasWeapon("guding_blade") then return "." end
 	else
-		-- 无双等需要多张闪:手里闪不够数,即便全出也照样吃 1 杀,白搭一张牌。
-		-- 例外:有八卦阵/八阵等判定型闪替代时,还能赌判定红色补差,值得一试。
-		-- (倾国/龙胆等 view-as 类替代已经计入 getCardsNum("Jink"),无需再判断。)
-		if self:getCardsNum("Jink")<rest_num
-		and not self.player:hasArmorEffect("EightDiagram") then return "." end
+		if self:getCardsNum("Jink")<rest_num and not self:hasEightDiagramEffect() then return "." end
 	end
 	return sgs.ai_skill_cardask["slash-jink"](self,data,pattern,target)
 end

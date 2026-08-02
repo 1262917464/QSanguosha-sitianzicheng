@@ -1,7 +1,7 @@
 -- translation for YJCM2022 Package
 
 return {
-	["YJCM2023"] = "一将成名2023",
+	["yjcm2023"] = "一将成名2023",
 
 	["th_peixiu"] = "裴秀[十周年]",
 	["#th_peixiu"] = "玄静守真",

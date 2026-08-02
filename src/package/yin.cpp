@@ -1472,7 +1472,7 @@ public:
 };
 
 YinPackage::YinPackage()
-    : Package("Yin")
+    : Package("yin")
 {
     General *yanyan = new General(this, "yanyan", "shu", 4);
     yanyan->addSkill(new Juzhan);
@@ -1543,7 +1543,7 @@ YinPackage::YinPackage()
 ADD_PACKAGE(Yin)
 
 OLStYinPackage::OLStYinPackage()
-    : Package("OLStYin")
+    : Package("ol_st_yin")
 {
     General *ol_sunliang = new General(this, "ol_sunliang$", "wu", 3);
     ol_sunliang->addSkill(new Kuizhu("olkuizhu"));

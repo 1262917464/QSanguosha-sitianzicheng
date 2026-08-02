@@ -603,7 +603,10 @@ void handleCrash(const char *reason, EXCEPTION_POINTERS *pointers)
     // Lua 调用栈最后追加 —— 回查 Lua 调试信息有极小的二次崩溃风险(崩溃可能
     // 已损坏 Lua 内存)。MinGW GCC 无 __try/__except 可包,只能靠顺序兜底:
     // 放在 minidump、摘要、reporter 都落地之后,万一这步再崩,前面成果不受影响。
-    appendLuaStack(prefix);
+    appendLuaStack(prefix);/*失败了....
+#ifdef AUDIO_SUPPORT
+	Audio::play("audio/关羽の歌.ogg", true);
+#endif*/
 }
 
 LONG WINAPI sehFilter(EXCEPTION_POINTERS *pointers)

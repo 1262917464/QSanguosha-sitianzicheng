@@ -1,7 +1,7 @@
 -- translation for happy2v2 Package
 
 return {
-	["Happy2v2"] = "欢乐成双",
+	["happy2v2"] = "欢乐成双",
 	
 	["leitong"] = "雷铜",
 	["#leitong"] = "石铠之鼋",

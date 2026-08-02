@@ -1647,7 +1647,7 @@ public:
 };
 
 YJCM2012Package::YJCM2012Package()
-    : Package("YJCM2012")
+    : Package("yjcm2012")
 {
     General *bulianshi = new General(this, "bulianshi", "wu", 3, false); // YJ 101
     bulianshi->addSkill(new Anxu);
@@ -1730,7 +1730,7 @@ NostalgiaYJCM2012Package::NostalgiaYJCM2012Package()
 ADD_PACKAGE(NostalgiaYJCM2012)
 
 NewYJCM2012Package::NewYJCM2012Package()
-    : Package("NewYJCM2012")
+    : Package("new_yjcm2012")
 {
     General *new_liubiao = new General(this, "new_liubiao", "qun", 3);
     new_liubiao->addSkill(new NewZishou);
@@ -1741,7 +1741,7 @@ NewYJCM2012Package::NewYJCM2012Package()
 ADD_PACKAGE(NewYJCM2012)
 
 SecondYJCM2012Package::SecondYJCM2012Package()
-    : Package("SecondYJCM2012")
+    : Package("second_yjcm2012")
 {
     General *second_wangyi = new General(this, "second_wangyi", "wei", 3, false);
     second_wangyi->addSkill("zhenlie");

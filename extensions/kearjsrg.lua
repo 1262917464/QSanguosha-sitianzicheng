@@ -884,7 +884,7 @@ keqilirang = sgs.CreateTriggerSkill{
 		if (event == sgs.CardsMoveOneTime) then
 			local move = data:toMoveOneTime()
 			if move.from and player:objectName() == move.from:objectName()
-			and (move.reason.m_reason & sgs.CardMoveReason_S_MASK_BASIC_REASON)==sgs.CardMoveReason_S_REASON_DISCARD
+			and (move.reason.m_reason&sgs.CardMoveReason_S_MASK_BASIC_REASON)==sgs.CardMoveReason_S_REASON_DISCARD
 			and player:getPhase() == sgs.Player_Discard then
 				local tag = player:getTag("lirangToGet"):toIntList()
 				for _,card_id in sgs.qlist(move.card_ids)do
@@ -12546,7 +12546,7 @@ keshuaicangxiong = sgs.CreateTriggerSkill{
 			local move = data:toMoveOneTime()
 			if move.from and move.from:objectName() == player:objectName()
 			and not move.from_places:contains(sgs.Player_PlaceJudge) and not move.from_places:contains(sgs.Player_PlaceDelayedTrick)
-			and ((move.reason.m_reason & sgs.CardMoveReason_S_MASK_BASIC_REASON) == sgs.CardMoveReason_S_REASON_DISCARD
+			and ((move.reason.m_reason&sgs.CardMoveReason_S_MASK_BASIC_REASON) == sgs.CardMoveReason_S_REASON_DISCARD
 			or (move.to_place == sgs.Player_PlaceHand and move.to:objectName() ~= move.from:objectName())) then
 				for _,id in sgs.qlist(move.card_ids)do
 					local cxcard = sgs.Sanguosha:getCard(id)
@@ -12819,7 +12819,7 @@ keshuaizhongzen = sgs.CreateTriggerSkill{
 		if (event == sgs.CardsMoveOneTime) then
 			local move = data:toMoveOneTime()
 			if move.from and move.from:objectName() == player:objectName() and move.to_place == sgs.Player_DiscardPile
-			and (move.reason.m_reason & sgs.CardMoveReason_S_MASK_BASIC_REASON) == sgs.CardMoveReason_S_REASON_DISCARD then
+			and (move.reason.m_reason&sgs.CardMoveReason_S_MASK_BASIC_REASON) == sgs.CardMoveReason_S_REASON_DISCARD then
 				local tag = player:getTag("keshuaizhongzentag"):toIntList()
 				for _,id in sgs.qlist(move.card_ids)do
 					if not tag:contains(id) then
@@ -14338,9 +14338,9 @@ xingchendu = sgs.CreateTriggerSkill{
 			local move = data:toMoveOneTime()
 			if move.to_place==sgs.Player_DiscardPile and move.card_ids:length()>player:getHp()
 			and move.from and move.from:objectName()==player:objectName() then
-				if (move.reason.m_reason & sgs.CardMoveReason_S_MASK_BASIC_REASON) == sgs.CardMoveReason_S_REASON_DISCARD
+				if (move.reason.m_reason&sgs.CardMoveReason_S_MASK_BASIC_REASON) == sgs.CardMoveReason_S_REASON_DISCARD
 				or move.reason.m_reason==sgs.CardMoveReason_S_REASON_RESPONSE
-				or (move.reason.m_reason & sgs.CardMoveReason_S_MASK_BASIC_REASON) == sgs.CardMoveReason_S_REASON_USE then
+				or (move.reason.m_reason&sgs.CardMoveReason_S_MASK_BASIC_REASON) == sgs.CardMoveReason_S_REASON_USE then
 					local ids = sgs.IntList()
 					for _,id in sgs.list(move.card_ids)do
 						if room:getCardOwner(id) then continue end

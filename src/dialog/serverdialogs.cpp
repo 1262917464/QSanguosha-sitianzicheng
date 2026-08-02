@@ -1477,7 +1477,6 @@ int ServerDialog::config()
 		if (checkbox->isChecked()) {
 			Config.EnabledPackages << checkbox->objectName();
 		} else {
-			Sanguosha->addBanPackage(checkbox->objectName());
 			Config.BanPackages << checkbox->objectName();
 		}
 	}
@@ -1485,10 +1484,10 @@ int ServerDialog::config()
 	// 特殊玩法 / 剧情模式包在选包页没有复选框(见 createPackageTab,启用与否
 	// 由游戏模式决定),普通模式下一律禁掉 —— 否则它们的武将与卡牌会漏进
 	// 选将 / 选卡。特殊模式不受影响:其内容走各自剧本逻辑与模式专属禁将表。
+    QMap<QString, QStringList> package_map = Sanguosha->getPackageMap();
 	foreach (const Package *package, Sanguosha->findChildren<const Package *>()) {
 		if (package->inherits("Scenario")
-				|| packageGroupOf(package->objectName()) == PackageGroup::SpecialPlay) {
-			Sanguosha->addBanPackage(package->objectName());
+				|| package_map["g_special_play"].contains(package->adderName())) {
 			if (!Config.BanPackages.contains(package->objectName()))
 				Config.BanPackages << package->objectName();
 		}

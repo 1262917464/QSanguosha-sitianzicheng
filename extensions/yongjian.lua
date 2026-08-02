@@ -1547,7 +1547,7 @@ zd_fenyue = sgs.CreateOneCardViewAsSkill{
 }
 huangfusong:addSkill(zd_fenyue)
 
-ZhongdanCard = sgs.Package("ZhongdanCard",sgs.Package_CardPack)
+ZhongdanCard = sgs.Package("zhongdan_card",sgs.Package_CardPack)
 
 zd_shengdongjixi = sgs.CreateTrickCard{
 	name = "zd_shengdongjixi",
@@ -3012,7 +3012,7 @@ wenheluanwu:addSkills(WenheOnTrigger)
 
 sgs.LoadTranslationTable{
 	["zhongdanyingjie"] = "忠胆英杰",
-	["ZhongdanCard"] = "忠胆英杰卡牌",
+	["zhongdan_card"] = "忠胆英杰卡牌",
 	["$jl_bingfen"] = "%from（玩家）启用了 %arg",
 	["cuiyan"] = "崔琰",
 	["#cuiyan"] = "伯夷之风",

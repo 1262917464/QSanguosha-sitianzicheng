@@ -598,7 +598,7 @@ void Wangmeizhike::onEffect(CardEffectStruct &effect) const
 }
 
 YJCM2023Package::YJCM2023Package()
-	: Package("YJCM2023")
+	: Package("yjcm2023")
 {
 	General *th_peixiu = new General(this, "th_peixiu", "qun", 3);
 	th_peixiu->addSkill(new Zhitu);

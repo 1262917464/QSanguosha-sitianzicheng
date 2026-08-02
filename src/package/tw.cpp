@@ -231,7 +231,7 @@ public:
 
 
 TaiwanSPPackage::TaiwanSPPackage()
-    : Package("Taiwan_sp")
+    : Package("taiwan_sp")
 {
     General *tw_caocao = new General(this, "tw_caocao$", "wei", 4, true); // TW SP 019
     tw_caocao->addSkill("nosjianxiong");
@@ -334,7 +334,7 @@ TaiwanSPPackage::TaiwanSPPackage()
 ADD_PACKAGE(TaiwanSP)
 
 TaiwanYJCMPackage::TaiwanYJCMPackage()
-: Package("Taiwan_yjcm")
+: Package("taiwan_yjcm")
 {
     General *xiahb = new General(this, "twyj_xiahouba", "shu"); // TAI 001
     xiahb->addSkill(new Yinqin);

@@ -1,9 +1,7 @@
 -- translation for YJCM2012 Package
 
 return {
-	["YJCM2012"] = "一将成名2012",
-	["NewYJCM2012"] = "新版·一将成名2012",
-	["SecondYJCM2012"] = "二版·一将成名2012",
+	["yjcm2012"] = "一将成名2012",
 
 	["#xunyou"] = "曹魏的谋主",
 	["xunyou"] = "荀攸",

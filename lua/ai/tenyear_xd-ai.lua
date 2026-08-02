@@ -1537,23 +1537,21 @@ end
 function sgs.ai_cardsview.zhifeng(self,class_name,player)
 	local cards = sgs.QList2Table(player:getCards("he"))
 	self:sortByKeepValue(cards)
-	for _,c in sgs.list(cards)do
-		if class_name=="Slash" then
+	if class_name=="Slash" then
+		for _,c in sgs.list(cards)do
 			if c:isRed() then
 				local dc = dummyCard("slash","zhifeng")
 				dc:addSubcard(c)
 				return dc:toString()
 			end
-		elseif class_name=="Analeptic" then
+		end
+	elseif class_name=="Analeptic" then
+		for _,c in sgs.list(cards)do
 			if c:isBlack() then
 				local dc = dummyCard("analeptic","zhifeng")
 				dc:addSubcard(c)
 				return dc:toString()
 			end
-		else
-			local dc = dummyCard("duel","zhifeng")
-			dc:addSubcard(c)
-			return dc:toString()
 		end
 	end
 end

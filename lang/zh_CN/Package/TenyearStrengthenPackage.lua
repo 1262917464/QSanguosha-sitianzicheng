@@ -1,13 +1,15 @@
 -- translation for JXTP Package
 
 return {
-	["TenyearStStandard"] = "十周年界·标准",
-	["TenyearStWind"] = "十周年界·风",
-	["TenyearStYJ2011"] = "十周年界·一将2011",
-	["TenyearStYJ2012"] = "十周年界·一将2012",
-	["TenyearStYJ2013"] = "十周年界·一将2013",
-	["TenyearStYJ2014"] = "十周年界·一将2014",
-	["TenyearStYJ2015"] = "十周年界·一将2015",
+	["tenyear_st_standard"] = "十周年界·标准",
+	["tenyear_st_wind"] = "十周年界·风",
+	["tenyear_st_fire"] = "十周年界·火",
+	["tenyear_st_thicket"] = "十周年界·林",
+	["tenyear_st_yj2011"] = "十周年界·一将2011",
+	["tenyear_st_yj2012"] = "十周年界·一将2012",
+	["tenyear_st_yj2013"] = "十周年界·一将2013",
+	["tenyear_st_yj2014"] = "十周年界·一将2014",
+	["tenyear_st_yj2015"] = "十周年界·一将2015",
 
 	["tenyear_sunquan"] = "界孙权",
 	["illustrator:tenyear_sunquan"] = "凝聚永恒",

@@ -1703,7 +1703,7 @@ public:
 };
 
 YJCM2014Package::YJCM2014Package()
-    : Package("YJCM2014")
+    : Package("yjcm2014")
 {
     General *caifuren = new General(this, "caifuren", "qun", 3, false); // YJ 301
     caifuren->addSkill(new Qieting);
@@ -1770,7 +1770,7 @@ YJCM2014Package::YJCM2014Package()
 ADD_PACKAGE(YJCM2014)
 
 NewYJCM2014Package::NewYJCM2014Package()
-    : Package("NewYJCM2014")
+    : Package("new_yjcm2014")
 {
     General *new_caozhen = new General(this, "new_caozhen", "wei");
     new_caozhen->addSkill(new NewSidi);

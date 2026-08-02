@@ -951,7 +951,7 @@ public:
 
 
 YJCM2022Package::YJCM2022Package()
-    : Package("YJCM2022")
+    : Package("yjcm2022")
 {
     General *liwan = new General(this, "liwan", "wei", 3, false);
     liwan->addSkill(new Liandui);

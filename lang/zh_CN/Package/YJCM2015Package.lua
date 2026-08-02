@@ -1,9 +1,8 @@
 -- translation for YJCM2015 Package
 
 return {
-	["YJCM2015"] = "一将成名2015",
-	["OLStYJ2015"] = "OL强化·一将成名2015",
-	["NewYJCM2015"] = "新版·一将成名2015",
+	["yjcm2015"] = "一将成名2015",
+	["new_yjcm2015"] = "新·一将成名2015",
 
 	["#caorui"] = "天姿的明君",
 	["caorui"] = "曹叡",

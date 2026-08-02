@@ -49,7 +49,7 @@ bool ServerInfoStruct::parse(const QString &_str)
 
         RandomSeat = flags.contains("R");
         EnableCheat = flags.contains("C");
-        FreeChoose = EnableCheat && flags.contains("F");
+        FreeChoose = flags.contains("F");
         Enable2ndGeneral = flags.contains("S");
         EnableSame = flags.contains("T");
         EnableBasara = flags.contains("B");
@@ -76,3 +76,5 @@ bool ServerInfoStruct::parse(const QString &_str)
 
     return true;
 }
+
+

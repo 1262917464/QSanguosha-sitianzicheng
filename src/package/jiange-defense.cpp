@@ -1725,7 +1725,7 @@ public:
 };
 
 JianGeDefensePackage::JianGeDefensePackage()
-    : Package("~JianGeDefense")
+    : Package("~jiange_defense")
 {
     typedef General Soul;
     typedef General Machine;

@@ -1049,7 +1049,7 @@ void Drowning::onEffect(CardEffectStruct &effect) const
 }
 
 Special1v1Package::Special1v1Package()
-    : Package("Special1v1")
+    : Package("special1v1")
 {
     General *kof_nos_zhangliao = new General(this, "kof_nos_zhangliao", "wei");
     kof_nos_zhangliao->addSkill(new KOFTuxi);
@@ -1127,7 +1127,7 @@ Special1v1Package::Special1v1Package()
 ADD_PACKAGE(Special1v1)
 
 Special1v1ExtPackage::Special1v1ExtPackage()
-: Package("Special1v1Ext")
+: Package("special1v1ext")
 {
     General *hejin = new General(this, "hejin", "qun", 4); // QUN 025
     hejin->addSkill(new Mouzhu);
@@ -1149,7 +1149,7 @@ Special1v1ExtPackage::Special1v1ExtPackage()
 ADD_PACKAGE(Special1v1Ext)
 
 New1v1CardPackage::New1v1CardPackage()
-: Package("~New1v1Card")
+: Package("~new1v1card")
 {
     QList<Card *> cards;
     cards << new Duel(Card::Spade, 1)

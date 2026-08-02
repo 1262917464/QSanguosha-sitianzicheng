@@ -194,7 +194,7 @@ kesxchunlao = sgs.CreateTriggerSkill{
 		if (event == sgs.CardsMoveOneTime) then
 			local move = data:toMoveOneTime()
 			if move.from and player:objectName() == move.from:objectName()
-			and (move.reason.m_reason & sgs.CardMoveReason_S_MASK_BASIC_REASON)==sgs.CardMoveReason_S_REASON_DISCARD
+			and (move.reason.m_reason&sgs.CardMoveReason_S_MASK_BASIC_REASON)==sgs.CardMoveReason_S_REASON_DISCARD
 			and (player:getPhase() == sgs.Player_Discard) then
 				local tag = player:getTag("kesxchunlaoToGet"):toIntList()
 				for _,card_id in sgs.qlist(move.card_ids) do
@@ -2412,7 +2412,7 @@ sxjinglve = sgs.CreateTriggerSkill{
 		else
 			local move = data:toMoveOneTime()
 			if move.to_place==sgs.Player_DiscardPile and move.from and move.from:objectName()==player:objectName() and player:getPhase()==sgs.Player_Discard
-			and (move.reason.m_reason & sgs.CardMoveReason_S_MASK_BASIC_REASON)==sgs.CardMoveReason_S_REASON_DISCARD then
+			and (move.reason.m_reason&sgs.CardMoveReason_S_MASK_BASIC_REASON)==sgs.CardMoveReason_S_REASON_DISCARD then
 				local ids = room:getTag("sxjinglveIds"):toIntList()
 				for _,id in sgs.qlist(move.card_ids) do
 					ids:append(id)
@@ -3955,7 +3955,7 @@ sxzongxuan = sgs.CreateTriggerSkill{
 		if event==sgs.CardsMoveOneTime then
 			local move = data:toMoveOneTime()
 			if move.from_places:contains(sgs.Player_PlaceHand) and player:objectName() == move.from:objectName()
-			and (move.reason.m_reason & sgs.CardMoveReason_S_MASK_BASIC_REASON)==sgs.CardMoveReason_S_REASON_DISCARD then
+			and (move.reason.m_reason&sgs.CardMoveReason_S_MASK_BASIC_REASON)==sgs.CardMoveReason_S_REASON_DISCARD then
 				local tps = sgs.SPlayerList()
 				for _,p in sgs.list(room:getAlivePlayers())do
 					if player:canDiscard(p,"ej") then tps:append(p) end
@@ -4033,10 +4033,10 @@ sxaocai = sgs.CreateTriggerSkill{
 						local ids = room:getNCards(2)
 						room:fillAG(ids,p)
 						local id = room:askForAG(p,ids,true,self:objectName())
-						room:clearAG(player)
+						room:clearAG(p)
 						room:returnToTopDrawPile(ids)
 						if id>=0 then
-							room:obtainCard(player,id)
+							room:obtainCard(p,id)
 						end
 					end
 				end
@@ -7002,7 +7002,7 @@ zclianrong = sgs.CreateTriggerSkill{
 		if event==sgs.CardsMoveOneTime then
 			local move = data:toMoveOneTime()
 			if move.to_place==sgs.Player_DiscardPile and move.from and move.from:objectName()~=player:objectName()
-			and (move.reason.m_reason & sgs.CardMoveReason_S_MASK_BASIC_REASON)==sgs.CardMoveReason_S_REASON_DISCARD then
+			and (move.reason.m_reason&sgs.CardMoveReason_S_MASK_BASIC_REASON)==sgs.CardMoveReason_S_REASON_DISCARD then
 				local ids = sgs.IntList()
 				for _,id in sgs.qlist(move.card_ids)do
 					local c = sgs.Sanguosha:getCard(id)

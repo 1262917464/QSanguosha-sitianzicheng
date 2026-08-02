@@ -1,7 +1,7 @@
 -- translation for Board Game Magazine Package
 
 return {
-	["BGM"] = "☆SP",
+	["bgm"] = "☆SP",
 
 	["#bgm_zhaoyun"] = "白马先锋",
 	["bgm_zhaoyun"] = "☆SP赵云",
@@ -133,7 +133,7 @@ return {
 	["xuehen:slash"] = "视为使用一张【杀】",
 	["#FenyongAvoid"] = "%from 的“%arg”触发，防止了本次伤害",
 
-	["BGMDIY"] = "桌游志贴纸",
+	["bgm_diy"] = "桌游志贴纸",
 
 	["#diy_simazhao"] = "狼子野心",
 	["diy_simazhao"] = "司马昭",

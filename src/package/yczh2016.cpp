@@ -1321,7 +1321,7 @@ public:
 
 
 YCZH2016Package::YCZH2016Package()
-    : Package("YCZH2016")
+    : Package("yczh2016")
 {
     General *guohuanghou = new General(this, "guohuanghou", "wei", 3, false);
     guohuanghou->addSkill(new Jiaozhao);

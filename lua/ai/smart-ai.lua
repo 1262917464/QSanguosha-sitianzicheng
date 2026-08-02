@@ -6629,6 +6629,20 @@ function SmartAI:useTrickCard(card,use)
 	end
 end
 
+function SmartAI:canCanmou(to,use)
+	local cu = {from=use.from,card=use.card,to=sgs.SPlayerList()}
+	for _,p in sgs.list(use.to or {})do
+		cu.to:append(p)
+	end
+	cu.to:append(to)
+	for _,ac in sgs.list(aiConnect(to))do
+      	local tr = sgs.ai_target_revises[ac]
+       	if type(tr)=="function" and tr(to,cu.card,self,cu)
+        then return false end
+    end
+	return true
+end
+
 do
 sgs.ai_use_revises.god_sword = function(self,card,use)
 	if card:isKindOf("Slash") then
@@ -7640,39 +7654,36 @@ end
 
 dofile"lua/ai/debug-ai.lua"
 dofile"lua/ai/imagine-ai.lua"
+dofile"lua/ai/guanxing-ai.lua"
 dofile"lua/ai/standard_cards-ai.lua"
 dofile"lua/ai/maneuvering-ai.lua"
 dofile"lua/ai/classical-ai.lua"
 dofile"lua/ai/standard-ai.lua"
 dofile"lua/ai/chat-ai.lua"
 dofile"lua/ai/basara-ai.lua"
-dofile"lua/ai/hegemony-ai.lua"
-dofile"lua/ai/hulaoguan-ai.lua"
-dofile"lua/ai/jiange-defense-ai.lua"
-dofile"lua/ai/boss-ai.lua"
 
 local loaded = "standard|standard_cards|maneuvering|sp"
 
 local ai_files = sgs.GetFileNames("lua/ai")
 
 for _,aextension in ipairs(sgs.Sanguosha:getExtensions())do
-	if loaded:match(aextension)~=nil then continue end
-	local sl = string.lower(aextension).."-ai.lua"
+	if loaded:match(aextension) then continue end
+	--sgs.Sanguosha:setProperty("ai_file",ToData(sl))
 	for _,ai_file in ipairs(ai_files)do
-		if sl==string.lower(ai_file)
-		then dofile("lua/ai/"..sl) break end
+		if ai_file:startsWith(aextension)
+		then dofile("lua/ai/"..ai_file) break end
 	end
 end
 
 dofile"lua/ai/sp-ai.lua"
+dofile"lua/ai/special1v1-ai.lua"
 dofile"lua/ai/special3v3-ai.lua"
 
 for _,ascenario in ipairs(sgs.Sanguosha:getModScenarioNames())do
-	if loaded:match(ascenario)~=nil then continue end
-	local sl = string.lower(ascenario).."-ai.lua"
+	if loaded:match(ascenario) then continue end
 	for _,ai_file in ipairs(ai_files)do
-		if sl==string.lower(ai_file)
-		then dofile("lua/ai/"..sl) break end
+		if ai_file:startsWith(ascenario)
+		then dofile("lua/ai/"..ai_file) break end
 	end
 end
 

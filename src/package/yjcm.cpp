@@ -2223,7 +2223,7 @@ public:
 };
 
 YJCMPackage::YJCMPackage()
-    : Package("YJCM")
+    : Package("yjcm")
 {
     General *caozhi = new General(this, "caozhi", "wei", 3); // YJ 001
     caozhi->addSkill(new Luoying);

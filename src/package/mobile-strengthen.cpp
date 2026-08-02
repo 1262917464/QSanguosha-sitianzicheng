@@ -4687,7 +4687,7 @@ public:
 
 
 MobileStStandardPackage::MobileStStandardPackage()
-    : Package("MobileStStandard")
+    : Package("mobile_st_standard")
 {
 
 
@@ -4738,7 +4738,7 @@ MobileStStandardPackage::MobileStStandardPackage()
 ADD_PACKAGE(MobileStStandard)
 
 MobileStWindPackage::MobileStWindPackage()
-    : Package("MobileStWind")
+    : Package("mobile_st_wind")
 {
     General *mobile_zhoutai = new General(this, "mobile_zhoutai", "wu", 4);
     mobile_zhoutai->addSkill("buqu");
@@ -4750,7 +4750,7 @@ MobileStWindPackage::MobileStWindPackage()
 ADD_PACKAGE(MobileStWind)
 
 MobileStThicketPackage::MobileStThicketPackage()
-    : Package("MobileStThicket")
+    : Package("mobile_st_thicket")
 {
     General *mobile_zhurong = new General(this, "mobile_zhurong", "shu", 4, false);
     mobile_zhurong->addSkill("juxiang");
@@ -4780,7 +4780,7 @@ MobileStThicketPackage::MobileStThicketPackage()
 ADD_PACKAGE(MobileStThicket)
 
 MobileStFirePackage::MobileStFirePackage()
-    : Package("MobileStFire")
+    : Package("mobile_st_fire")
 {
     General *mobile_wolong = new General(this, "mobile_wolong", "shu", 3);
     mobile_wolong->addSkill("bazhen");
@@ -4809,7 +4809,7 @@ MobileStFirePackage::MobileStFirePackage()
 ADD_PACKAGE(MobileStFire)
 
 MobileStMountainPackage::MobileStMountainPackage()
-    : Package("MobileStMountain")
+    : Package("mobile_st_mountain")
 {
     General *mobile_liushan = new General(this, "mobile_liushan$", "shu", 3);
     mobile_liushan->addSkill("xiangle");
@@ -4847,7 +4847,7 @@ MobileStMountainPackage::MobileStMountainPackage()
 ADD_PACKAGE(MobileStMountain)
 
 MobileStYJ2011Package::MobileStYJ2011Package()
-    : Package("MobileStYJ2011")
+    : Package("mobile_st_yj2011")
 {
     General *mobile_caozhi = new General(this, "mobile_caozhi", "wei", 3);
     mobile_caozhi->addSkill("luoying");
@@ -4884,7 +4884,7 @@ MobileStYJ2011Package::MobileStYJ2011Package()
 ADD_PACKAGE(MobileStYJ2011)
 
 MobileStYJ2012Package::MobileStYJ2012Package()
-    : Package("MobileStYJ2012")
+    : Package("mobile_st_yj2012")
 {
     General *mobile_liaohua = new General(this, "mobile_liaohua", "shu", 4);
     mobile_liaohua->addSkill(new MobileDangxian);
@@ -4926,7 +4926,7 @@ MobileStYJ2012Package::MobileStYJ2012Package()
 ADD_PACKAGE(MobileStYJ2012)
 
 MobileStYJ2013Package::MobileStYJ2013Package()
-    : Package("MobileStYJ2013")
+    : Package("mobile_st_yj2013")
 {
     General *mobile_jianyong = new General(this, "mobile_jianyong", "shu", 3);
     mobile_jianyong->addSkill(new MobileQiaoshui);
@@ -4974,7 +4974,7 @@ MobileStYJ2013Package::MobileStYJ2013Package()
 ADD_PACKAGE(MobileStYJ2013)
 
 MobileStYJ2014Package::MobileStYJ2014Package()
-    : Package("MobileStYJ2014")
+    : Package("mobile_st_yj2014")
 {
     General *mobile_wuyi = new General(this, "mobile_wuyi", "shu", 4);
     mobile_wuyi->addSkill(new MobileBenxi);
@@ -5017,7 +5017,7 @@ MobileStYJ2014Package::MobileStYJ2014Package()
 ADD_PACKAGE(MobileStYJ2014)
 
 MobileStYJ2015Package::MobileStYJ2015Package()
-    : Package("MobileStYJ2015")
+    : Package("mobile_st_yj2015")
 {
     General *mobile_zhangyi = new General(this, "mobile_zhangyi", "shu", 4);
     mobile_zhangyi->addSkill(new MobileFurong);
