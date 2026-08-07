@@ -29696,7 +29696,8 @@ public:
 					QString cn = room->askForChoice(p,objectName(),"slash+jink");
 					foreach (int id, room->getDrawPile()) {
 						if(Sanguosha->getCard(id)->sameNameWith(cn)){
-							room->setPlayerMark(p,"&luanchao+slash_lun",1);
+							if(cn=="slash")
+								room->setPlayerMark(p,"&luanchao+slash_lun",1);
 							room->obtainCard(p,id);
 							break;
 						}
@@ -29735,9 +29736,16 @@ void WanceCard::use(Room*room, ServerPlayer*source, QList<ServerPlayer*> &target
 		int id = room->askForAG(source,ids,false,"wance");
 		room->clearAG(source);
 		room->setPlayerMark(p,"wance_id",id);
+		LogMessage log;
+		log.type = "#ShouxiChoice";
+		log.from = source;
+		log.arg = Sanguosha->getEngineCard(id)->objectName();
+		room->sendLog(log);
+		Card*dc = Sanguosha->cloneCard(log.arg);
+		dc->deleteLater();
 		for (int i = 0; i < qMin(room->getTag("TurnLengthCount").toInt(),3); i++) {
-			room->askForUseCard(p,"@@wance!","wance0:"+Sanguosha->getEngineCard(id)->objectName(),-1,Card::MethodUse,true,nullptr,nullptr,"wanceFrom"+source->objectName());
-			if(p->isDead()) break;
+			if(p->isAlive()&&dc->isAvailable(p)&&p->getHandcardNum()>0
+				&&room->askForUseCard(p,"@@wance!","wance0:"+log.arg,-1,Card::MethodUse,true,nullptr,nullptr,"wanceFrom"+source->objectName())){}else break;
 		}
 	}
 }

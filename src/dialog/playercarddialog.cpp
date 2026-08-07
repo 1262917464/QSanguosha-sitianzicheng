@@ -240,7 +240,7 @@ QWidget *PlayerCardDialog::createJudgingArea()
         PlayerCardButton *button = new PlayerCardButton(card->getFullName());
         button->setIcon(G_ROOM_SKIN.getCardSuitPixmap(card->getSuit()));
 		button->setToolTip(Sanguosha->getCard(id)->getDescription());
-        button->setEnabled(!disabled_ids.contains(id) && (method != Card::MethodDiscard || Self->canDiscard(player, id)));
+        button->setEnabled(!disabled_ids.contains(id)&&(method!=Card::MethodDiscard||Self->canDiscard(player,id)));
         connect(button, SIGNAL(clicked()), this, SLOT(emitId()));
         layout->addWidget(button);
         mapper.insert(button, id);

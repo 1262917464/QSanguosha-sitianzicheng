@@ -3052,7 +3052,7 @@ class Maodie : public TriggerSkill
 public:
     Maodie() : TriggerSkill("maodie")
     {
-        events << CardFinished << CardsMoveOneTime;
+        events << CardFinished;
         frequency = Compulsory;
     }
     bool trigger(TriggerEvent event, Room *room, ServerPlayer *player, QVariant &data) const
@@ -3061,8 +3061,10 @@ public:
             CardUseStruct use = data.value<CardUseStruct>();
 			if(use.card->getTypeId()>0){
 				if(use.card->hasFlag("DamageDone")){
+					room->sendCompulsoryTriggerLog(player,this);
 					room->setPlayerMark(player,"&maodie-Clear",use.card->nameLength());
-				}else{
+				}else if(player->getMark("maodieUse-Clear")<2){
+					player->addMark("maodieUse-Clear");
 					room->setPlayerMark(player,"&maodie-Clear",0);
 					ServerPlayer *tp = room->askForPlayerChosen(player,use.to,objectName(),"maodie0",false,true);
 					if(tp){
@@ -3074,9 +3076,6 @@ public:
 					}
 				}
 			}
-		}else{
-            CardsMoveOneTimeStruct move = data.value<CardsMoveOneTimeStruct>();
-			
 		}
         return false;
     }
