@@ -31815,7 +31815,7 @@ void KuizhenCard::use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &t
 {
 	foreach(ServerPlayer*tp,targets){
 		Card*dc = Sanguosha->cloneCard("duel");
-        dc->setSkillName("kuizhen");
+        dc->setSkillName("_kuizhen");
 		source->tag["kuizhenDamage"] = false;
 		if(tp->canUse(dc,source)){
 			room->useCard(CardUseStruct(dc,tp,source));

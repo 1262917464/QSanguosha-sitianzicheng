@@ -10665,8 +10665,14 @@ public:
 			if(move.to_place==Player::PlaceHand&&move.reason.m_skillName!=objectName()
 			&&player==move.to&&player->getMark("renshanNum-Clear")<player->getHp()){
 				if(player->askForSkillInvoke(objectName()+"$-1",data)){
+					player->addMark("renshanNum-Clear");
 					player->drawCards(1,objectName());
-					room->askForUseCard(player,"@@renshan!","renshan0");
+					foreach (ServerPlayer *p, room->getOtherPlayers(player)) {
+						if(player->getHandcardNum()>=p->getHandcardNum()){
+							room->askForUseCard(player,"@@renshan!","renshan0");
+							break;
+						}
+					}
 				}
 			}
 		}

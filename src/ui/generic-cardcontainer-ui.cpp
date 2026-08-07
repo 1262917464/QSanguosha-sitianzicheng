@@ -1050,9 +1050,82 @@ QPixmap PlayerCardContainer::_getEquipPixmap(const Card *equip, int slot)
     equipIcon.fill(Qt::transparent);
     equipIcon.setDevicePixelRatio(s);
 
-    // 空装备槽:留空不绘制,保持简洁。
-    if (!equip)
-        return equipIcon;
+    const bool isHorse = slot==2||slot==3;
+    const bool isDashboard = (_m_layout != &G_PHOTO_LAYOUT);   // 己方仪表盘 vs 敌方头像
+    QRect suitArea  = isHorse ? _m_layout->m_horseSuitArea  : _m_layout->m_equipSuitArea;
+    QRect pointArea = isHorse ? _m_layout->m_horsePointArea : _m_layout->m_equipPointArea;
+
+    if (!equip){
+        if(!m_player->hasEquipArea(slot)){
+			QPainter painter(&equipIcon);
+			painter.setRenderHint(QPainter::SmoothPixmapTransform);
+			painter.setRenderHint(QPainter::TextAntialiasing);
+			painter.setRenderHint(QPainter::Antialiasing);   // 描边/底色形状走 AA,边缘不锯齿
+			if(isDashboard){
+				// ===== 己方仪表盘:按 298×50 基准布局缩放绘制 =====
+				// 实际槽宽多为基准的一半(149×25),k 为「基准→实际」缩放系数。
+				const qreal k = slotSize.width() / 298.0;
+				const QRectF outer(0, 0, slotSize.width(), slotSize.height());
+				painter.fillRect(outer, QColor(0, 0, 0));                 // 黑色边框底
+				const QRectF inner = outer.adjusted(0.0, 4.0 * k, -4.0 * k, -4.0 * k);
+				painter.fillRect(inner, QColor(217, 212, 190));           // 米色底
+
+				// 隶书文字:字号略小于行高,带弱外发光。
+				const int fontPx = qMax(8, qRound(inner.height() * 0.84) - 3);
+				const QColor textColor(38, 30, 16);
+				const QColor glowColor(255, 253, 228, 255);   // 浅黄色柔光(低饱和、亮于米底)
+		
+				const QRectF rngRect(60.0 * k + 2.0, inner.top(),
+									(100.0 - 60.0) * k, inner.height());
+				painter.setFont(equipRowFont(fontPx));
+				drawGlowText(painter, rngRect, Qt::AlignVCenter | Qt::AlignLeft,
+								QStringLiteral("🚫"), textColor, glowColor);
+		
+				// 名称区:基准横向 100 起,到点数区左侧。
+				const qreal nameL = 100.0 * k;
+				const QRectF nameRect(nameL, inner.top(),
+									qMax<qreal>(8.0, pointArea.x() - 2.0 - nameL),
+									inner.height());
+				const QString equipName = Sanguosha->translate("EquipAreaX");
+				painter.setFont(equipNameFontFit(fontPx, equipName, nameRect.width()));
+				drawGlowText(painter, nameRect, Qt::AlignVCenter | Qt::AlignLeft,
+							equipName, textColor, glowColor);
+			}else{
+				// ===== 敌方头像:横条布局(米色底 + 图标 + 前缀位 + 名称) =====
+			
+				// 普通装备面板:皮肤 equipImageArea 决定行高与纵向位置。
+				const QRectF equipPanel = QRectF(_m_layout->m_equipImageArea).adjusted(0, 2, -3, -2);
+				// 马是半宽槽并排:横向填满整个槽(两马均分、无中缝、右侧对齐),
+				// 纵向沿用普通装备的 top 与高度,使马与其他装备同高、不显突兀。
+				const QRectF panelRect = isHorse
+					? QRectF(0, equipPanel.top(), slotSize.width(), equipPanel.height())
+					: equipPanel;
+				paintEquipRowBg(painter, panelRect);
+				const qreal iconH = panelRect.height();   // 上下铺满装备条
+				const qreal iconW = iconH * (275.0 / 211.0);
+				QRectF iconBox(panelRect.left(), panelRect.top(), iconW, iconH);
+				//paintEquipCardArtIcon(painter, iconBox, equip->objectName(), s);
+				const qreal gap = 3.0;
+				const qreal prefixLeft = iconBox.right() + gap;
+				const qreal prefixW = panelRect.height() * 1.3;
+				const qreal nameLeft = prefixLeft + prefixW + 2.0;
+				const qreal contentRight = suitArea.left() - 1.0;
+				const QRectF prefixRect(prefixLeft, panelRect.top(), prefixW, panelRect.height());
+			
+				painter.setPen(QColor(38, 30, 16));
+				painter.setFont(equipRowFont(qRound(panelRect.height() * 0.84)));
+				painter.drawText(prefixRect, Qt::AlignVCenter | Qt::AlignHCenter, QStringLiteral("🚫"));
+			
+				QRectF nameRect(nameLeft, panelRect.top(),
+								qMax<qreal>(8.0, contentRight - nameLeft), panelRect.height());
+				painter.setPen(QColor(38, 30, 16));
+				painter.setFont(equipRowFont(qRound(panelRect.height() * 0.84)));
+				painter.drawText(nameRect, Qt::AlignVCenter | Qt::AlignLeft,
+								Sanguosha->translate("EquipAreaX"));
+			}
+		}
+		return equipIcon;
+	}
 
     QPainter painter(&equipIcon);
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
@@ -1061,9 +1134,6 @@ QPixmap PlayerCardContainer::_getEquipPixmap(const Card *equip, int slot)
 
     const Card *realCard = Sanguosha->getEngineCard(equip->getEffectiveId());
     if (realCard->objectName().contains("_zhizhe_")) realCard = equip;
-
-    const bool isHorse = equip->isKindOf("Horse");
-    const bool isDashboard = (_m_layout != &G_PHOTO_LAYOUT);   // 己方仪表盘 vs 敌方头像
 
     if (isDashboard) {
         // ===== 己方仪表盘:按 298×50 基准布局缩放绘制 =====
@@ -1143,8 +1213,6 @@ QPixmap PlayerCardContainer::_getEquipPixmap(const Card *equip, int slot)
     }
 
     // ===== 敌方头像:横条布局(米色底 + 图标 + 前缀位 + 名称) =====
-    QRect suitArea  = isHorse ? _m_layout->m_horseSuitArea  : _m_layout->m_equipSuitArea;
-    QRect pointArea = isHorse ? _m_layout->m_horsePointArea : _m_layout->m_equipPointArea;
 
     // 普通装备面板:皮肤 equipImageArea 决定行高与纵向位置。
     const QRectF equipPanel = QRectF(_m_layout->m_equipImageArea).adjusted(0, 2, -3, -2);

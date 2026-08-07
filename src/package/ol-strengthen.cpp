@@ -4759,7 +4759,6 @@ public:
 	OLJiang() : TriggerSkill("oljiang")
 	{
 		events << TargetSpecified << TargetConfirmed << CardsMoveOneTime;
-		frequency = Frequent;
 	}
 
 	bool trigger(TriggerEvent triggerEvent, Room *room, ServerPlayer *sunce, QVariant &data) const

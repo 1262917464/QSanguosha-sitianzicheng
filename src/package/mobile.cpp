@@ -4971,7 +4971,8 @@ public:
 		if((use.card->isKindOf("BasicCard")||use.card->isNDTrick())&&use.to.length()==1){}else return false;
 		if(event==TargetSpecified){
 			if(use.to.last()!=player){
-				if(player->getMark("fuyu1-Clear")<0&&player->canPindian(use.to.last())&&player->askForSkillInvoke(objectName()+"$-1",use.to.last())){
+				if(player->getMark("fuyu1-Clear")<0&&player->canPindian(use.to.last())
+				&&player->askForSkillInvoke(objectName()+"$-1",use.to.last())){
 					player->addMark("fuyu1-Clear");
 					bool has = player->pindian(use.to.last(),objectName());
 					if(has){
@@ -4987,7 +4988,8 @@ public:
 			}
 		}else{
 			if(use.to.contains(player)&&use.from&&player!=use.from){
-				if(player->getMark("fuyu2-Clear")<0&&player->canPindian(use.from)&&player->askForSkillInvoke(objectName()+"$-1",use.from)){
+				if(player->getMark("fuyu2-Clear")<0&&player->canPindian(use.from)
+				&&player->askForSkillInvoke(objectName()+"$-1",use.from)){
 					player->addMark("fuyu2-Clear");
 					int n = player->pindianInt(use.from,objectName());
 					if(n<0){
@@ -17750,6 +17752,147 @@ public:
 	}
 };
 
+class MobileJieyuan : public TriggerSkill
+{
+public:
+	MobileJieyuan() : TriggerSkill("mobilejieyuan")
+	{
+		events << DamageCaused << DamageInflicted;
+	}
+	bool trigger(TriggerEvent event, Room *room, ServerPlayer *player, QVariant &data) const
+	{
+		int x = player->tag["mobilejieyuanBan"].toInt();
+		if(x==event||!player->askForSkillInvoke(objectName()+"$-1",data)) return false;
+		if(event==DamageCaused){
+			QString choice = "1=1";
+			foreach (const Card*h, player->getHandcards()) {
+				if(h->isBlack()&&player->canDiscard(h->getId())){
+					if(x>0)
+						choice = "1=2+2=2";
+					else
+						choice = "1=1+2=1+beishui";
+					break;
+				}
+			}
+			choice = room->askForChoice(player,objectName(),choice,data);
+			if(!choice.contains("2=")){
+				Card*dc = dummyCard();
+				foreach (int id, room->getDrawPile()) {
+					if(Sanguosha->getEngineCard(id)->isBlack()){
+						dc->addSubcard(id);
+						if(x<1||dc->subcardsLength()>1) break;
+					}
+				}
+				room->obtainCard(player,dc);
+			}
+			if(!choice.contains("1=")){
+				room->askForDiscard(player,objectName(),1,1,false,true,"mobilejieyuan0:black",".|black");
+				if(x>0)
+                    player->damageRevises(data,2);
+				else
+                    player->damageRevises(data,1);
+			}
+			if(choice=="beishui"){
+				room->changeTranslation(player,objectName(),1);
+				player->tag["mobilejieyuanBan"] = DamageInflicted;
+			}
+		}else{
+			QString choice = "3=1";
+			foreach (const Card*h, player->getHandcards()) {
+				if(h->isRed()&&player->canDiscard(h->getId())){
+					if(x>0)
+						choice = "3=2+4=2";
+					else
+						choice = "3=1+4=1+beishui";
+					break;
+				}
+			}
+			choice = room->askForChoice(player,objectName(),choice,data);
+			if(!choice.contains("4=")){
+				Card*dc = dummyCard();
+				foreach (int id, room->getDrawPile()) {
+					if(Sanguosha->getEngineCard(id)->isRed()){
+						dc->addSubcard(id);
+						if(x<1||dc->subcardsLength()>1) break;
+					}
+				}
+				room->obtainCard(player,dc);
+			}
+			if(choice=="beishui"){
+				room->changeTranslation(player,objectName(),2);
+				player->tag["mobilejieyuanBan"] = DamageCaused;
+			}
+			if(!choice.contains("3=")){
+				room->askForDiscard(player,objectName(),1,1,false,true,"mobilejieyuan0:red",".|red");
+				if(x>0)
+                    return player->damageRevises(data,-2);
+				else
+                    return player->damageRevises(data,-1);
+			}
+		}
+		return false;
+	}
+};
+
+class MobileFenxin : public TriggerSkill
+{
+public:
+	MobileFenxin() : TriggerSkill("mobilefenxin")
+	{
+		events << BeforeGameOverJudge << GameOverJudge;
+	}
+	bool triggerable(const ServerPlayer *target) const
+	{
+		return target&&target->isDead();
+	}
+	bool trigger(TriggerEvent event, Room *room, ServerPlayer *player, QVariant &data) const
+	{
+		DeathStruct death = data.value<DeathStruct>();
+		if(event==BeforeGameOverJudge){
+			if(player->hasShownRole()) return false;
+			if(death.damage&&death.damage->from&&death.damage->from->isAlive()
+			&&death.damage->from->askForSkillInvoke(objectName()+"$-1",data)){
+				QString choice = "1";
+				if(!death.damage->from->hasShownRole()) choice = "1+2";
+				choice = room->askForChoice(death.damage->from,objectName(),choice,data);
+				if(choice=="1"){
+					death.damage->from->tag["mobilefenxinTo"] = player->objectName();
+				}else{
+					QString pr = player->getRole();
+					choice = death.damage->from->getRole();
+					player->setRole(choice);
+					death.damage->from->setRole(pr);
+                    room->notifyProperty(player,player,"role",choice);
+                    room->notifyProperty(death.damage->from,death.damage->from,"role",pr);
+				}
+			}
+		}else{
+			if(death.damage&&death.damage->from&&death.damage->from->isAlive()
+			&&death.damage->from->tag["mobilefenxinTo"].toString()==player->objectName()){
+				death.damage->from->tag.remove("mobilefenxinTo");
+				QStringList skills;
+				foreach (const Skill*s, player->getGeneral()->getVisibleSkillList()) {
+					if(s->isLimitedSkill()||s->isLordSkill()||s->isShiMingSkill()
+						||s->getFrequency()==Wake||s->property("IgnoreInvalidity").toBool()) continue;
+					skills << s->objectName();
+				}
+				room->handleAcquireDetachSkills(death.damage->from,skills);
+			}
+		}
+		return false;
+	}
+};
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -17759,9 +17902,6 @@ public:
 MobileSpPackage::MobileSpPackage()
 	: Package("mobile_sp")
 {
-	General *mobile_huangzhu = new General(this, "mobile_huangzhu", "qun", 4);
-	mobile_huangzhu->addSkill(new Chizhang);
-	mobile_huangzhu->addSkill(new Duanyang);
 
 
 
@@ -18018,9 +18158,9 @@ MobileSpPackage::MobileSpPackage()
 	maojie->addSkill(new YingfengTarget);
 	related_skills.insert("yingfeng", "#yingfeng");
 
-	General *lingju = new General(this, "lingju*xh_nvshi", "qun", 3, false);
-	lingju->addSkill("jieyuan");
-	lingju->addSkill("fenxin");
+	General *mobile_lingju = new General(this, "mobile_lingju", "qun", 3, false);
+	mobile_lingju->addSkill(new MobileJieyuan);
+	mobile_lingju->addSkill(new MobileFenxin);
 
 	General *yanpu = new General(this, "yanpu*xh_sibi", "qun", 3);
 	yanpu->addSkill(new Huantu);
@@ -18225,6 +18365,9 @@ MobileSpPackage::MobileSpPackage()
 	mobile_mengda->addSkill(new Shishu);
 	mobile_mengda->addSkill(new MobileJili);
 
+	General *mobile_huangzhu = new General(this, "mobile_huangzhu", "qun", 4);
+	mobile_huangzhu->addSkill(new Chizhang);
+	mobile_huangzhu->addSkill(new Duanyang);
 
 
 

@@ -278,7 +278,7 @@ Release 构建**特意保留**精简调试信息(`-g1`,且移除链接期的 `-W
 
 ```powershell
 # objcopy / strip 在 Qt6 配套的 MinGW(如 Tools\mingw1310_64\bin)下
-$exe = "build_qt6_x64\release\QSanguosha.exe"
+$exe = "E:\qsgs\Bin\release\QSanguosha.exe"
 objcopy --only-keep-debug $exe QSanguosha.debug   # 拆出符号文件(事后符号化崩溃报告用)
 strip --strip-all $exe                            # 剥离 exe 自身符号,瘦身到约 20 MB
 ```
