@@ -29816,10 +29816,10 @@ public:
 	}
 };
 
-class Chenzhi : public TriggerSkill
+class OLChenzhi : public TriggerSkill
 {
 public:
-	Chenzhi() : TriggerSkill("chenzhi")
+	OLChenzhi() : TriggerSkill("olchenzhi")
 	{
 		events << DamageInflicted << RoundEnd;
 	}
@@ -29831,7 +29831,7 @@ public:
 	bool trigger(TriggerEvent event, Room *room, ServerPlayer *player, QVariant &data) const
 	{
 		if(event==RoundEnd){
-			if(player->hasSkill(objectName())&&player->getMark("chenzhiUse_lun")<1&&player->getMark("chenzhiBan")<1){
+			if(player->hasSkill(objectName())&&player->getMark("olchenzhiUse_lun")<1&&player->getMark("olchenzhiBan")<1){
 				QList<ServerPlayer*>tps;
 				foreach(ServerPlayer*p, room->getAlivePlayers()){
 					foreach(const Skill*s, p->getVisibleSkillList()){
@@ -29841,9 +29841,9 @@ public:
 						}
 					}
 				}
-				ServerPlayer*tp = room->askForPlayerChosen(player,tps,objectName()+"$-1","chenzhi1",true,true);
+				ServerPlayer*tp = room->askForPlayerChosen(player,tps,objectName()+"$-1","olchenzhi1",true,true);
 				if(tp){
-					player->addMark("chenzhiBan");
+					player->addMark("olchenzhiBan");
 					QStringList chosens;
 					foreach(const Skill*s, tp->getVisibleSkillList()){
 						if(s->isLimitedSkill()&&tp->getMark(s->getLimitMark())<1){
@@ -29855,10 +29855,10 @@ public:
 				}
 			}
 		}else if(event==DamageInflicted){
-			player->addMark("chenzhiNum_lun");
-			if(player->getMark("chenzhiNum_lun")>qMin(3,room->getTag("TurnLengthCount").toInt())
-			&&player->hasSkill(objectName())&&player->canDiscard("he")&&room->askForCard(player,"..","chenzhi0",data,objectName()+"$-1")){
-				player->addMark("chenzhiUse_lun");
+			player->addMark("olchenzhiNum_lun");
+			if(player->getMark("olchenzhiNum_lun")>qMin(3,room->getTag("TurnLengthCount").toInt())
+			&&player->hasSkill(objectName())&&player->canDiscard("he")&&room->askForCard(player,"..","olchenzhi0",data,objectName()+"$-1")){
+				player->addMark("olchenzhiUse_lun");
 				return player->damageRevises(data,-99);
 			}
 		}
@@ -30873,7 +30873,7 @@ OLMouPackage::OLMouPackage()
 	General*olmou_jiaxu = new General(this, "olmou_jiaxu", "qun", 3);
 	olmou_jiaxu->addSkill(new Luanchao);
 	olmou_jiaxu->addSkill(new Wance);
-	olmou_jiaxu->addSkill(new Chenzhi);
+	olmou_jiaxu->addSkill(new OLChenzhi);
 	addMetaObject<WanceCard>();
 
 

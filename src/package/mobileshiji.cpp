@@ -4836,8 +4836,7 @@ public:
 			room->sendCompulsoryTriggerLog(player,this);
 			QString choice = room->askForChoice(player,objectName(),choices.join("+"),data);
 			QList<int>ids;
-			choice = choice.at(8);
-			QList<ServerPlayer*>tps,tps2;
+			choice = choice.at(9);
 			foreach (const Card*c, player->getCards(choice)) {
 				if(player->isJilei(c)) continue;
 				if(c->isKindOf("Slash"))
@@ -4846,6 +4845,7 @@ public:
 			}
 			room->throwCard(ids,objectName(),player);
 			if(player->isDead()) return false;
+			QList<ServerPlayer*>tps,tps2;
 			if(choices.length()>0) tps2 << player;
 			foreach (ServerPlayer*p, room->getOtherPlayers(player)) {
 				if(player->canDiscard(choice,p)) tps << p;
@@ -4939,7 +4939,7 @@ class Huitian : public TriggerSkill
 public:
     Huitian() : TriggerSkill("huitian")
     {
-        events << EventPhaseStart << RoundStart;
+        events << EventPhaseChanging << RoundStart;
     }
 
     bool triggerable(const ServerPlayer*target) const
@@ -4947,22 +4947,16 @@ public:
         return target!=nullptr;
     }
 
-    bool trigger(TriggerEvent event, Room*room, ServerPlayer*player, QVariant &) const
+    bool trigger(TriggerEvent event, Room*room, ServerPlayer*player, QVariant &data) const
     {
-        if(event == EventPhaseStart){
-            if(player->getPhase()==Player::NotActive){
-				foreach(ServerPlayer*p, room->getAllPlayers()){
-					if(p->getMark("huitianUse")>0){
-						p->setMark("huitianUse",0);
-						p->gainAnExtraTurn();
-					}
-				}
-			}else if(player->getPhase()==Player::Finish){
+        if(event == EventPhaseChanging){
+            PhaseChangeStruct change = data.value<PhaseChangeStruct>();
+            if(change.from==Player::Finish){
 				foreach(ServerPlayer*p, room->getAllPlayers()){
 					if(player->getHp()>p->getHp()&&p->hasSkill(objectName())&&p->askForSkillInvoke(objectName()+"$-1")){
 						room->setPlayerMark(p,"&huitian+#num",1);
 						p->drawCards(1,objectName());
-						p->addMark("huitianUse");
+						p->gainAnExtraTurn();
 					}
 				}
 			}
@@ -4976,11 +4970,18 @@ public:
 XinghunCard::XinghunCard()
 {
 	target_fixed = true;
+	will_throw = false;
+}
+
+void XinghunCard::onUse(Room*room, CardUseStruct &card_use) const
+{
+    if(user_string!="@@xinghun")
+		SkillCard::onUse(room,card_use);
 }
 
 void XinghunCard::use(Room*room, ServerPlayer*source, QList<ServerPlayer*> &) const
 {
-    QList<int>ids = room->getNCards(source->getMaxHp());
+    QList<int>ids = room->getNCards(5);
 	room->notifyMoveToPile(source,ids,"xinghun");
 	const Card*sc = room->askForUseCard(source,"@@xinghun","xinghun0",-1,Card::MethodNone);
 	room->notifyMoveToPile(source,ids,"xinghun",false);
@@ -5031,7 +5032,7 @@ public:
 
     bool viewFilter(const QList<const Card*> &, const Card*to_select) const
     {
-        return !to_select->isEquipped();
+        return !to_select->isEquipped()&&Sanguosha->getCurrentCardUsePattern()=="@@xinghun";
     }
 
     const Card*viewAs(const QList<const Card*> &cards) const
@@ -5056,20 +5057,9 @@ public:
 		return sc;
 	}
 
-    bool isEnabledAtResponse(const Player*player, const QString &pattern) const
+    bool isEnabledAtResponse(const Player*, const QString &pattern) const
     {
-        if(pattern=="@@xinghun!") return true;
-		if (pattern.startsWith(".") || pattern.startsWith("@")) return false;
-        foreach(QString cn, pattern.split("+")){
-			Card*dc = Sanguosha->cloneCard(cn);
-			if(dc){
-				dc->deleteLater();
-				if(player->hasFlag("CurrentPlayer"))
-					return dc->isKindOf("TrickCard");
-				return dc->isKindOf("BasicCard");
-			}
-        }
-        return false;
+        return pattern=="@@xinghun";
     }
 
 	bool isEnabledAtPlay(const Player*player) const

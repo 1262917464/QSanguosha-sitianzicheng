@@ -1223,7 +1223,7 @@ void Client::setCardFlag(const QVariant &pattern_str)
 	if (card != nullptr){
 		QString flag = pattern[1].toString();
 		card->setFlags(flag);
-		if(flag.contains("-cardTip:")){
+		if(flag.contains("cardTip:")){
 			emit card_tip(id);
 		}else if(flag.endsWith("visible")){
 			if(flag.startsWith("-")){

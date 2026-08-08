@@ -32425,7 +32425,7 @@ public:
 	const Card *viewAs(const QList<const Card *> &cards) const
 	{
 		if(Sanguosha->getCurrentCardUsePattern()!="@@poyin!"){
-            if (cards.isEmpty()) return nullptr;
+            if(cards.isEmpty()) return nullptr;
 		}else
 			if(cards.length()!=Self->getHp()&&cards.length()!=Self->getLostHp()) return nullptr;
 		SkillCard*sc = new PoyinCard();
@@ -32444,6 +32444,7 @@ public:
 	Poyin() : TriggerSkill("poyin")
 	{
 		events << EventPhaseChanging;
+		view_as_skill = new Poyinvs;
 		frequency = Compulsory;
 	}
     bool trigger(TriggerEvent event,Room*room,ServerPlayer*player,QVariant&data) const
@@ -32459,6 +32460,7 @@ public:
 				foreach (ServerPlayer *p, room->getAllPlayers()) {
 					if(x<=p->getHandcardNum()) aps << p;
 				}
+				room->sendCompulsoryTriggerLog(player,this);
 				foreach (ServerPlayer *p, aps) {
 					if(!p->isAlive()||!player->isAlive()) continue;
 					x = 0;
@@ -32468,7 +32470,7 @@ public:
 					}
 					QString choice = QString("1=%1+2=%1").arg(player->objectName());
 					choice = room->askForChoice(p,objectName(),choice,QVariant::fromValue(player));
-					if((choice.contains("1=")&&x>0)||(!choice.contains("1=")&&x<1)){
+					if((choice.contains("1=")&&x>0)||(choice.contains("2=")&&x<1)){
 						QList<int>ids = room->getDrawPile();
 						qShuffle(ids);
 						foreach (int id, ids) {
@@ -32777,11 +32779,16 @@ public:
 	}
     static void set_fu_yue(Room*room,int id)
 	{
-		foreach (QString f, Sanguosha->getCard(id)->getFlags()) {
-			if(f.contains("fuyue=")) room->setCardFlag(id,"-"+f);
+		QStringList cs = Sanguosha->getCard(id)->getFlags();
+		foreach (QString f, cs) {
+			if(f.contains("fuyue=")){
+				room->setCardTip(id,"-fu_yue");
+				room->setCardTip(id,"-"+f.split("=").last());
+				room->setCardFlag(id,"-"+f);
+			}
 		}
 		room->setCardTip(id,"fu_yue");
-		QStringList cs = Sanguosha->getCardNames("basic,trick");
+		cs = Sanguosha->getCardNames("basic,trick");
 		qShuffle(cs);
 		room->setCardTip(id,cs.last());
 		room->setCardFlag(id,"fuyue="+cs.last());
@@ -32803,7 +32810,7 @@ class Wenlan : public TriggerSkill
 public:
 	Wenlan() : TriggerSkill("wenlan")
 	{
-		events << CardUsed << CardResponded << PostCardResponded << CardFinished;
+		events << PreCardUsed << PreCardResponded << PostCardResponded << CardFinished;
 	}
 	bool triggerable(const ServerPlayer *target) const
 	{
@@ -32812,7 +32819,7 @@ public:
 
 	bool trigger(TriggerEvent event,Room*room,ServerPlayer*player,QVariant&data) const
 	{
-		if(event==CardUsed){
+		if(event==PreCardUsed){
 			CardUseStruct use = data.value<CardUseStruct>();
 			if(use.card->getSkillNames().contains("fuyue")){
 				room->setCardFlag(use.card,"wenlan="+use.card->objectName(false));
@@ -32820,7 +32827,7 @@ public:
 			}else if(use.card->hasTip("fu_yue")){
 				room->setCardFlag(use.card,"wenlan="+use.card->objectName(false));
 			}
-		}else if(event==CardResponded){
+		}else if(event==PreCardResponded){
 			CardResponseStruct res = data.value<CardResponseStruct>();
 			if(res.m_card->getSkillNames().contains("fuyue")){
 				room->setCardFlag(res.m_card,"wenlan="+res.m_card->objectName(false));
@@ -32852,15 +32859,15 @@ public:
 					foreach (QString f, cs) {
 						if(ts.contains(f)){
 							ts << cs;
-							cs.clear();
+							card = nullptr;
 							break;
 						}
 					}
 					room->sendCompulsoryTriggerLog(player,this);
-					if(cs.isEmpty()){
+					if(card==nullptr){
 						Card*dc = dummyCard();
 						foreach (int id, room->getDrawPile()) {
-							QString cn = Sanguosha->getCard(id)->objectName();
+							QString cn = Sanguosha->getCard(id)->objectName(false);
 							if(ts.contains(cn)){
 								ts.removeAll(cn);
 								dc->addSubcard(id);

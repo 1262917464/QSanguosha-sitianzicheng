@@ -62,7 +62,9 @@ class LianliSlashCard : public SkillCard
 public:
     Q_INVOKABLE LianliSlashCard();
 
+    bool targetFixed() const;
     bool targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const;
+    const Card *validateInResponse(ServerPlayer *user) const;
     const Card *validate(CardUseStruct &cardUse) const;
 };
 
