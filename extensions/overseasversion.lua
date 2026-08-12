@@ -3086,25 +3086,20 @@ ov_niufudongxie = sgs.General(extensionSp,"ov_niufudongxie","qun")
 ov_niufudongxie:setGender(sgs.General_Neuter)
 ov_juntun = sgs.CreateTriggerSkill{
 	name = "ov_juntun",
-	events = {sgs.Damaged,sgs.GameStart,sgs.Dying},
-	priority = {5},
+	events = {sgs.QuitDying,sgs.GameStart},
 	waked_skills = "ov_xiongjun",
 	can_trigger = function(self,target)
-		return target
+		return target~=nil
 	end,
 	on_trigger = function(self,event,player,data,room)
 		for _,owner in sgs.qlist(room:findPlayersBySkillName(self:objectName()))do
-			if event==sgs.GameStart and player:objectName()==owner:objectName()
-			or event==sgs.Damaged and player:getTag("ov_juntunDying"):toBool() then
-				player:removeTag("ov_juntunDying")
+			if event~=sgs.GameStart or player==owner then
 				local to = room:askForPlayerChosen(owner,room:getAlivePlayers(),"ov_juntun","ov_juntun0:",true,true)
-				if not to then return end
-				room:broadcastSkillInvoke(self:objectName())
-				to:addMark("ov_juntun_"..owner:objectName())
-				room:acquireSkill(to,"ov_xiongjun")
-			elseif event==sgs.Dying then
-				local dying = data:toDying()
-				dying.who:setTag("ov_juntunDying",ToData(true))
+				if to then
+					room:broadcastSkillInvoke(self:objectName())
+					to:addMark("ov_juntun_"..owner:objectName())
+					room:acquireSkill(to,"ov_xiongjun")
+				end
 			end
 		end
 		return false
@@ -15178,8 +15173,8 @@ ov_shiyiCard = sgs.CreateSkillCard{
 	end,
 	on_use = function(self,room,source,targets)
 		for _,p in sgs.list(targets)do
-			local sid = room:doGongxin(source,p,p:handCards(),self:objectName())
-			local pid = room:doGongxin(p,source,source:handCards(),self:objectName())
+			local sid = room:doGongxin(source,p,p:handCards(),self:getSkillName())
+			local pid = room:doGongxin(p,source,source:handCards(),self:getSkillName())
 			room:showCard(p,sid)
 			room:showCard(source,pid)
 			local ids = room:getDiscardPile()
@@ -15207,7 +15202,7 @@ ov_shiyiCard = sgs.CreateSkillCard{
 				if sgs.Sanguosha:getCard(sid):getType()==sgs.Sanguosha:getCard(pid):getType() then
 					local aps = SPlayerList(p,source)
 					room:sortByActionOrder(aps)
-					room:drawCards(aps,2,self:objectName())
+					room:drawCards(aps,2,self:getSkillName())
 				else
 					for _,id in sgs.list(ids)do
 						if room:getCardOwner(id) then continue end
@@ -15865,7 +15860,7 @@ ov_on_trigger = sgs.CreateTriggerSkill{
 	global = true,
 	can_trigger = function(self,target)
 		return target and target:isAlive()
-		and not table.contains(sgs.Sanguosha:getBanPackages(),"OverseasVersion")
+		and not table.contains(sgs.Sanguosha:getBanPackages(),"overseas_version")
 	end,
 	on_trigger = function(self,event,player,data,room)
 		if event==sgs.EventPhaseChanging then

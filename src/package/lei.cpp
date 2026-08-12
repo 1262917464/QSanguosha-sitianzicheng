@@ -1494,7 +1494,6 @@ public:
     bool trigger(TriggerEvent event, Room *room, ServerPlayer *player, QVariant &data) const
     {
         if (event == EventPhaseChanging) {
-            if (player->isDead()) return false;
             if (data.value<PhaseChangeStruct>().to != Player::NotActive) return false;
         } else {
             if (data.value<DeathStruct>().who != player) return false;
@@ -1519,10 +1518,7 @@ public:
             ServerPlayer *p = room->findChild<ServerPlayer *>(name);
             if (!p || p->isDead()) continue;
             QStringList lose;
-
-            foreach (QString sk, p->tag["duorui_skills"].toStringList()) {
-                lose << "-" + sk;
-            }
+            lose << "-" + p->tag["duorui_skill"].toString();
             p->tag.remove("duorui_skills");
             room->handleAcquireDetachSkills(p, lose);
         }

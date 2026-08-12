@@ -23,7 +23,7 @@ public:
     void onDamaged(ServerPlayer*target, const DamageStruct &damage) const
     {
         Room*room = target->getRoom();
-        for (int i = 1; i <= damage.damage; i++) {
+        for (int i = 0; i < damage.damage; i++) {
             ServerPlayer*current = room->getCurrent();
             if (!current || current->isDead() || current->getPhase() == Player::NotActive)
                 break;
@@ -40,7 +40,7 @@ class HengjiangDraw : public TriggerSkill
 public:
     HengjiangDraw() : TriggerSkill("#hengjiang-draw")
     {
-        events << TurnStart << CardsMoveOneTime << EventPhaseChanging;
+        events << CardsMoveOneTime << EventPhaseChanging;
     }
 
     bool triggerable(const ServerPlayer*target) const
@@ -50,34 +50,28 @@ public:
 
     bool trigger(TriggerEvent triggerEvent, Room*room, ServerPlayer*player, QVariant &data) const
     {
-        if (triggerEvent == TurnStart) {
-            room->setPlayerMark(player, "@hengjiang", 0);
-        } else if (triggerEvent == CardsMoveOneTime) {
+        if (triggerEvent == CardsMoveOneTime) {
             CardsMoveOneTimeStruct move = data.value<CardsMoveOneTimeStruct>();
-            if (move.from && player == move.from && player->getPhase() == Player::Discard
+            if (player == move.from && player->getPhase() == Player::Discard
                 && (move.reason.m_reason & CardMoveReason::S_MASK_BASIC_REASON) == CardMoveReason::S_REASON_DISCARD)
-                player->setFlags("HengjiangDiscarded");
+                player->addMark("HengjiangDiscarded-Clear");
         } else if (triggerEvent == EventPhaseChanging) {
             PhaseChangeStruct change = data.value<PhaseChangeStruct>();
             if (change.to != Player::NotActive) return false;
-            ServerPlayer*zangba = room->findPlayerBySkillName("hengjiang");
-            if (!zangba) return false;
-            if (player->getMark("@hengjiang") > 0) {
-                bool invoke = false;
-                if (!player->hasFlag("HengjiangDiscarded")) {
-                    LogMessage log;
-                    log.type = "#HengjiangDraw";
-                    log.from = player;
-                    log.to << zangba;
-                    log.arg = "hengjiang";
-                    room->sendLog(log);
-
-                    invoke = true;
-                }
-                player->setFlags("-HengjiangDiscarded");
-                room->setPlayerMark(player, "@hengjiang", 0);
-                if (invoke) zangba->drawCards(1, objectName());
-            }
+            foreach (ServerPlayer*zangba, room->findPlayersBySkillName("hengjiang")) {
+				if (player->getMark("@hengjiang") > 0) {
+					if (player->getMark("HengjiangDiscarded-Clear")<1) {
+						LogMessage log;
+						log.type = "#HengjiangDraw";
+						log.from = player;
+						log.to << zangba;
+						log.arg = "hengjiang";
+						room->sendLog(log);
+						zangba->drawCards(1, objectName());
+					}
+				}
+			}
+			room->setPlayerMark(player, "@hengjiang", 0);
         }
         return false;
     }

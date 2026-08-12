@@ -593,75 +593,69 @@ public:
     bool trigger(TriggerEvent triggerEvent, Room *room, ServerPlayer *player, QVariant &data) const
     {
         if (triggerEvent == Damaged && player->isAlive()) {
-            ServerPlayer *yuji = room->findPlayerBySkillName(objectName());
-            if (yuji && player->askForSkillInvoke(objectName(),"choice:"+yuji->objectName(),yuji==player)) {
-                room->broadcastSkillInvoke(objectName());
-                if (yuji != player) {
-                    LogMessage log;
-                    log.type = "#InvokeOthersSkill";
-                    log.from = player;
-                    log.to << yuji;
-                    log.arg = objectName();
-                    room->sendLog(log);
-                    room->notifySkillInvoked(yuji, objectName());
-                }
-
-                int id = room->drawCard();
-                yuji->addToPile("sorcery", id);
-                Card::Suit suit = Sanguosha->getCard(id)->getSuit();
-                foreach (int card_id, yuji->getPile("sorcery")) {
-                    if (card_id!=id&&Sanguosha->getCard(card_id)->getSuit()==suit) {
-						CardMoveReason reason(CardMoveReason::S_REASON_REMOVE_FROM_PILE, "", objectName(), "");
-						room->throwCard(Sanguosha->getCard(id), reason, nullptr);
-                        break;
-                    }
-                }
-            }
+			foreach (ServerPlayer *yuji, room->findPlayersBySkillName(objectName())) {
+				if (player->askForSkillInvoke(objectName(),"choice:"+yuji->objectName(),yuji==player)) {
+					room->broadcastSkillInvoke(objectName());
+					if (yuji != player) {
+						LogMessage log;
+						log.type = "#InvokeOthersSkill";
+						log.from = player;
+						log.to << yuji;
+						log.arg = objectName();
+						room->sendLog(log);
+						room->notifySkillInvoked(yuji, objectName());
+					}
+					int id = room->drawCard();
+					yuji->addToPile("sorcery", id);
+					Card::Suit suit = Sanguosha->getCard(id)->getSuit();
+					foreach (int card_id, yuji->getPile("sorcery")) {
+						if (card_id!=id&&Sanguosha->getCard(card_id)->getSuit()==suit) {
+							room->throwCard(id, objectName(), nullptr);
+							break;
+						}
+					}
+				}
+			}
         } else if (triggerEvent == TargetConfirming) {
             CardUseStruct use = data.value<CardUseStruct>();
             if (use.card->getTypeId() == Card::TypeEquip || use.card->getTypeId() == Card::TypeSkill)
                 return false;
             if (use.to.length() != 1) return false;
-            ServerPlayer *yuji = room->findPlayerBySkillName(objectName());
-            if (!yuji || yuji->getPile("sorcery").isEmpty()) return false;
-            if (room->askForSkillInvoke(yuji, objectName(), data)) {
-                room->broadcastSkillInvoke(objectName());
-                room->notifySkillInvoked(yuji, objectName());
-                if (yuji == player || room->askForChoice(player, objectName(), "accept+reject", data) == "accept") {
-                    QList<int> ids = yuji->getPile("sorcery");
-                    int id = -1;
-                    if (ids.length() > 1) {
-                        room->fillAG(ids, yuji, QList<int>(), yuji, objectName());
-                        id = room->askForAG(yuji, ids, false, objectName());
-                        room->clearAG(yuji);
-                    } else {
-                        id = ids.first();
-                    }
-                    CardMoveReason reason(CardMoveReason::S_REASON_REMOVE_FROM_PILE, "", objectName(), "");
-                    room->throwCard(Sanguosha->getCard(id), reason, nullptr);
-
-                    LogMessage log;
-                    if (use.from) {
-                        log.type = "$CancelTarget";
-                        log.from = use.from;
-                    } else {
-                        log.type = "$CancelTargetNoUser";
-                    }
-                    log.to = use.to;
-                    log.arg = use.card->objectName();
-                    room->sendLog(log);
-
-                    use.to.clear();
-                    data = QVariant::fromValue(use);
-                } else {
-                    LogMessage log;
-                    log.type = "#ZhibaReject";
-                    log.from = player;
-                    log.to << yuji;
-                    log.arg = objectName();
-                    room->sendLog(log);
-                }
-            }
+			foreach (ServerPlayer *yuji, room->findPlayersBySkillName(objectName())) {
+				if (yuji->getPile("sorcery").isEmpty()) continue;
+				if (room->askForSkillInvoke(yuji, objectName(), data)) {
+					room->broadcastSkillInvoke(objectName());
+					room->notifySkillInvoked(yuji, objectName());
+					if (yuji == player || room->askForChoice(player, objectName(), "accept+reject", data) == "accept") {
+						QList<int> ids = yuji->getPile("sorcery");
+						room->fillAG(ids, yuji);
+						int id = room->askForAG(yuji, ids, false, objectName());
+						room->clearAG(yuji);
+						room->throwCard(id, objectName(), nullptr);
+	
+						LogMessage log;
+						if (use.from) {
+							log.type = "$CancelTarget";
+							log.from = use.from;
+						} else {
+							log.type = "$CancelTargetNoUser";
+						}
+						log.to = use.to;
+						log.arg = use.card->objectName();
+						room->sendLog(log);
+	
+						use.to.clear();
+						data = QVariant::fromValue(use);
+					} else {
+						LogMessage log;
+						log.type = "#ZhibaReject";
+						log.from = player;
+						log.to << yuji;
+						log.arg = objectName();
+						room->sendLog(log);
+					}
+				}
+			}
         }
         return false;
     }

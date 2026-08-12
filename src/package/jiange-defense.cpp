@@ -33,21 +33,22 @@ public:
     bool trigger(TriggerEvent, Room *room, ServerPlayer *, QVariant &data) const
     {
         DamageStruct damage = data.value<DamageStruct>();
-        ServerPlayer *zidan = room->findPlayerBySkillName(objectName());
-        if (zidan && isJianGeFriend(zidan, damage.to) && damage.damage > 1) {
-            LogMessage log;
-            log.type = "#JGChiying";
-            log.from = zidan;
-            log.to << damage.to;
-            log.arg = QString::number(damage.damage);
-            log.arg2 = objectName();
-            room->sendLog(log);
-            room->broadcastSkillInvoke(objectName());
-            room->notifySkillInvoked(zidan, objectName());
-
-            damage.damage = 1;
-            data = QVariant::fromValue(damage);
-        }
+        foreach(ServerPlayer*zidan,room->findPlayersBySkillName(objectName())){
+			if (damage.damage > 1&&isJianGeFriend(zidan, damage.to)) {
+				LogMessage log;
+				log.type = "#JGChiying";
+				log.from = zidan;
+				log.to << damage.to;
+				log.arg = QString::number(damage.damage);
+				log.arg2 = objectName();
+				room->sendLog(log);
+				room->broadcastSkillInvoke(objectName());
+				room->notifySkillInvoked(zidan, objectName());
+	
+				damage.damage = 1;
+				data = QVariant::fromValue(damage);
+			}
+		}
         return false;
     }
 };

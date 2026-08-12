@@ -3,7 +3,7 @@
 return {
 	["h_formation"] = "国战-阵包",
 
-	["heg_dengai"] = "邓艾-国",
+	["heg_dengai"] = "邓艾[国]",
 	["&heg_dengai"] = "邓艾",
 	["illustrator:heg_dengai"] = "Amo",
 	["ziliang"] = "资粮",
@@ -12,7 +12,7 @@ return {
 	["~ziliang"] = "选择一张\"田\"→点击确定",
 
 	["#heg_caohong"] = "魏之福将",
-	["heg_caohong"] = "曹洪-国",
+	["heg_caohong"] = "曹洪[国]",
 	["&heg_caohong"] = "曹洪",
 	["illustrator:heg_caohong"] = "YellowKiss",
 	["huyuan"] = "护援",
@@ -25,7 +25,7 @@ return {
 	["@heyi"] = "你可以发动“鹤翼”",
 	["~heyi"] = "选择队首和队尾的角色（若其中包括你则先选择的角色为队首，后选择的角色为队尾）→点击确定",
 
-	["heg_jiangwei"] = "姜维-国",
+	["heg_jiangwei"] = "姜维[国]",
 	["&heg_jiangwei"] = "姜维",
 	["illustrator:heg_jiangwei"] = "木美人",
 	["tianfu"] = "天覆",
@@ -57,14 +57,14 @@ return {
 	["$ShangyiViewRemained"] = "%from 观看了 %to 的备选武将 %arg",
 	["$ShangyiViewUnknown"] = "%from 观看了 %to 的暗将 %arg",
 
-	["heg_xusheng"] = "徐盛-国",
+	["heg_xusheng"] = "徐盛[国]",
 	["&heg_xusheng"] = "徐盛",
 	["illustrator:heg_xusheng"] = "XXX",
 	["yicheng"] = "疑城",
 	[":yicheng"] = "当一名角色成为【杀】的目标后，你可以令该角色摸一张牌，然后弃置一张牌。",
 
 	["#heg_yuji"] = "魂绕左右",
-	["heg_yuji"] = "于吉-国",
+	["heg_yuji"] = "于吉[国]",
 	["&heg_yuji"] = "于吉",
 	["illustrator:heg_yuji"] = "G.G.G.",
 	["qianhuan"] = "千幻",
@@ -75,7 +75,7 @@ return {
 	["sorcery"] = "千幻",
 
 	["#hetaihou"] = "弄权之蛇蝎",
-	["hetaihou"] = "何太后-国",
+	["hetaihou"] = "何太后[国]",
 	["illustrator:hetaihou"] = "KayaK, 木美人",
 	["zhendu"] = "鸩毒",
 	[":zhendu"] = "当一名其他角色的出牌阶段开始时，你可以弃置一张手牌：若如此做，视为该角色使用一张【酒】（计入次数限制），然后你对该角色造成1点伤害。",

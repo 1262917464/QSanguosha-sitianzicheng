@@ -1972,7 +1972,7 @@ chenjiehuo = sgs.CreateTriggerSkill{
 					data:setValue(damage)
 					if damage.from~=p then
 						room:sendShimingLog(p,self,false)
-						room:loseMaxHp(p,1,true,self:objectName())
+						room:loseMaxHp(p,1,self:objectName())
 					end
 				end
 			end
@@ -2026,7 +2026,7 @@ chenxianger = sgs.CreateTriggerSkill{
 						room:removePlayerCardLimitation(player,"use",".|.|7~13")
 						if(player:getMark("chenxiangerNum")<2)then
 							room:sendShimingLog(p,self,false)
-							room:loseMaxHp(p,1,true,self:objectName())
+							room:loseMaxHp(p,1,self:objectName())
 						end
 					end
 				end
@@ -2057,7 +2057,7 @@ chenmieguo = sgs.CreateTriggerSkill{
 						player:setMark("chenmieguoBf",0)
 						if player:getMark("chenmieguoUse")<1 then
 							room:sendShimingLog(player,self,false)
-							room:loseMaxHp(player,1,true,self:objectName())
+							room:loseMaxHp(player,1,self:objectName())
 						end
 					end
 				else
@@ -2419,6 +2419,7 @@ chen_zhangzhao:addSkill(chenqishi)
 chen_lusu = sgs.General(shixinrumo_chen,"chen_lusu","wu",3)
 chenwanliCard = sgs.CreateSkillCard{
 	name = "chenwanliCard",
+	will_throw = false,
 	filter = function(self,targets,to_selec,source)
 		return #targets<1 and to_selec~=source
 	end,
@@ -2460,7 +2461,7 @@ chenwanli = sgs.CreateTriggerSkill{
 		elseif event==sgs.Death then
 			local death = data:toDeath()
 			for _,m in sgs.list(death.who:getMarkNames())do
-				if m:contains("&chenwanli+:+") and m:endsWith(player:objectName()) then
+				if m:startsWith("&chenwanli+:+") and m:endsWith(player:objectName()) then
 					player:addMark("chenwanli_3")
 				end
 			end
@@ -2475,13 +2476,13 @@ chenwanli = sgs.CreateTriggerSkill{
 		else
 			local x = data:toInt()
 			for _,m in sgs.list(player:getMarkNames())do
-				if m:contains("&chenwanli+:+") and player:getMark(m)==x then
+				if m:startsWith("&chenwanli+:+") and player:getMark(m)==x then
 					for _,p in sgs.qlist(room:getAlivePlayers())do
 						if m:endsWith(p:objectName()) then
 							local n = tonumber(m:split("+")[3])*3
 							local dc = room:askForExchange(player,self:objectName(),n,n,true,"chenwanli0:"..p:objectName()..":"..n)
 							if dc then
-								player:addMark("chenwanli_3")
+								p:addMark("chenwanli_3")
 								room:giveCard(player,p,dc,self:objectName())
 								if dc:subcardsLength()>=n then continue end
 							end
@@ -2508,8 +2509,7 @@ chenlishuo = sgs.CreateTriggerSkill{
 		if event==sgs.TargetConfirmed then
 			local use = data:toCardUse()
 			if use.card:getTypeId()>0 and use.card:isBlack()
-			and use.to:contains(player) and player:askForSkillInvoke(self) then
-				player:drawCards(1,self:objectName())
+			and use.to:contains(player) then
 				local tps = sgs.SPlayerList()
 				for _,p in sgs.qlist(room:getOtherPlayers(player))do
 					for _,m in sgs.list(p:getMarkNames())do
@@ -2519,13 +2519,16 @@ chenlishuo = sgs.CreateTriggerSkill{
 						end
 					end
 				end
-				local tp = room:askForPlayerChosen(player,tps,self:objectName(),"chenlishuo0")
-				if tp then
-					if player:pindian(tp,self:objectName()) then
-						for _,m in sgs.list(tp:getMarkNames())do
-							if m:contains("&chenwanli+:+") and m:endsWith(player:objectName()) then
-								room:removePlayerMark(tp,m)
-								break
+				if(tps:length()>0 and player:askForSkillInvoke(self))then
+					player:drawCards(1,self:objectName())
+					local tp = room:askForPlayerChosen(player,tps,self:objectName(),"chenlishuo0")
+					if tp then
+						if player:pindian(tp,self:objectName()) then
+							for _,m in sgs.list(tp:getMarkNames())do
+								if m:startsWith("&chenwanli+:+") and m:endsWith(player:objectName()) then
+									room:removePlayerMark(tp,m)
+									break
+								end
 							end
 						end
 					end
@@ -2765,7 +2768,7 @@ chenjiaozong = sgs.CreateTriggerSkill{
 					if player:getMark("chenjiaozongbf-Keep")>0 then
 						player:setMark("chenjiaozongbf-Keep",0)
 						for _,m in sgs.list(p:getMarkNames())do
-							if m:contains("&chenjiaozong+:+") then
+							if m:startsWith("&chenjiaozong+:+") then
 								local ms = m:split("+")
 								room:removePlayerCardLimitation(p,"use",".|"..ms[3])
 								room:setPlayerMark(p,m,0)

@@ -7903,7 +7903,7 @@ sgs.LoadTranslationTable{
 	["#kezhuanguojia"] = "赤壁的先知",
 	["designer:kezhuanguojia"] = "官方",
 	["cv:kezhuanguojia"] = "官方",
-	["illustrator:kezhuanguojia"] = "Kayak&DEEMO",
+	["illustrator:kezhuanguojia"] = "KayaK&DEEMO",
 	["information:kezhuanguojia"] = "ᅟᅠᅟᅠ<i>初平元年二月，郭嘉拜见袁绍，曹操怒斥众诸侯，乃对曰：董卓于汴水或有埋伏，慎之！曹操未从，果败于徐荣。三月，曹操与郭嘉论天下事：使孤成大业者，必此人也。\
 	ᅟᅠᅟᅠ郭嘉从破袁绍，讨谭、尚，连战连克，计定辽东。时年三十八，征乌桓归途郭嘉因劳染疾，命悬之际竟意外饮下柳皮醋水而愈。建安十三年，曹操屯兵赤壁，郭嘉识破连环之计，设上中下三策，可胜刘备。尚未献策，曹操便决意采纳上策：“奉孝之才，足胜孤百倍，卿言上策，如何不取？”由此，赤壁战后曹操尽得天下。</i>",
 

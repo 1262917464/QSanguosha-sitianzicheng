@@ -1076,7 +1076,14 @@ function InsertList(list1,list2)
 	return list1
 end
 function string:contains(substr)
-	return string.find(self,substr)~=nil
+	local len = string.len(substr)
+	local x = string.len(self)-len
+	for i=1,x do
+		if(string.sub(self,i,len+i-1)==substr)then
+			return true
+		end
+	end
+	return false
 end
 
 function delayedPingdian(self,player,target,from_card)
@@ -1099,14 +1106,14 @@ function delayedPingdian(self,player,target,from_card)
 		room:getThread():trigger(sgs.AskforPindianCard,room,player,data)
 		pd = data:toPindian()
 	end
-	if not pd.to_card and not pd.from_card then
+	if pd.to_card==nil and pd.from_card==nil then
 		local cs = room:askForPindianRace(player,pd.to,self)
 		if cs:length()<2 then return end
 		pd.from_card = cs:first()
 		pd.to_card = cs:last()
-	elseif not pd.from_card then
+	elseif pd.from_card==nil then
 		pd.from_card = room:askForPindian(player,player,self)
-	elseif not pd.to_card then
+	elseif pd.to_card==nil then
 		pd.to_card = room:askForPindian(pd.to,player,self)
 	end
 	local moves = sgs.CardsMoveList()
@@ -1122,10 +1129,11 @@ function delayedPingdian(self,player,target,from_card)
 	if moves:length()<2 then return end
 	pd.success = pd.from_number>pd.to_number
 	room:moveCardsAtomic(moves,false)
-	local dpr = {"delayedPingdians",pd.from:objectName(),pd.from_card:toString(),pd.to:objectName(),pd.to_card:toString(),pd.reason}
-	local pds = room:getTag("delayedPingdian"):toString():split("+")
+	local pds = room:getTag("delayedPingdians"):toString():split("+")
+	local dpr = {"delayedPingdian",pd.reason,pd.from:objectName(),pd.from_card:toString(),pd.to:objectName(),pd.to_card:toString()}
 	table.insert(pds,table.concat(dpr,":"))
 	room:setTag("delayedPingdians",ToData(table.concat(pds,"+")))
+	data:setValue(pd)
 	room:setTag(pds[#pds],data)
 	room:getThread():delay()
 	return pd
@@ -1133,8 +1141,8 @@ end
 function verifyPindian(pd)
 	if pd==nil then return end
 	local room = pd.from:getRoom()
-	local dpr = {"delayedPingdian",pd.from:objectName(),pd.from_card:toString(),pd.to:objectName(),pd.to_card:toString(),pd.reason}
 	local pds = room:getTag("delayedPingdians"):toString():split("+")
+	local dpr = {"delayedPingdian",pd.reason,pd.from:objectName(),pd.from_card:toString(),pd.to:objectName(),pd.to_card:toString()}
 	table.removeOne(pds,table.concat(dpr,":"))
 	room:setTag("delayedPingdians",ToData(table.concat(pds,"+")))
     local log = sgs.LogMessage()
@@ -1147,6 +1155,8 @@ function verifyPindian(pd)
 	room:sendLog(log)
 	local data = sgs.QVariant()
 	data:setValue(pd)
+	--pd.to_number = pd.to_card:getNumber()
+	--pd.from_number = pd.from_card:getNumber()
 	room:getThread():trigger(sgs.PindianVerifying,room,pd.from,data)
 	pd = data:toPindian()
 	pd.success = pd.from_number>pd.to_number--[[

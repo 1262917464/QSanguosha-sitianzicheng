@@ -848,14 +848,13 @@ void RoomScene::handleGameEvent(const QVariant&args)
 	case S_GAME_EVENT_REVEAL_PINDIAN: {
 		QString from_name = arg[1].toString(),to_name = arg[3].toString();
 		int from_id = arg[2].toInt(),to_id = arg[4].toInt();
-		bool success = arg[5].toBool();
-		pindian_success = success;
+		pindian_success = arg[5].toBool();
 		QString reason = arg[6].toString();
 
 		if(Config.value("EnablePindianBox",true).toBool())
 			showPindianBox(from_name,from_id,to_name,to_id,reason);
 		else
-			setEmotion(from_name,success ? "success" : "no-success");
+			setEmotion(from_name,pindian_success ? "success" : "no-success");
 		break;
 	}
 	case S_GAME_EVENT_CHANGE_BGM: {

@@ -7543,24 +7543,23 @@ public:
 
 	bool trigger(TriggerEvent, Room*room, ServerPlayer*player, QVariant &) const
 	{
-		ServerPlayer*simalang = room->findPlayerBySkillName(objectName());
-		if (!simalang || !simalang->isAlive())
-			return false;
-		if (player->askForSkillInvoke(this, QString("junbing_invoke:%1").arg(simalang->objectName()))){
-			room->broadcastSkillInvoke(objectName());
-			room->notifySkillInvoked(simalang, objectName());
-			player->drawCards(1,objectName());
-			if (player->objectName() != simalang->objectName()){
-				CardMoveReason reason = CardMoveReason(CardMoveReason::S_REASON_GIVE, player->objectName());
-				DummyCard*cards = player->wholeHandCards();
-				room->moveCardTo(cards, simalang, Player::PlaceHand, reason);
-
-				int x = qMin(cards->subcardsLength(), simalang->getHandcardNum());
-
-				if (x > 0){
-					const Card*return_cards = room->askForExchange(simalang, objectName(), x, x, false, QString("@junbing-return:%1::%2").arg(player->objectName()).arg(cards->subcardsLength()));
-					CardMoveReason return_reason = CardMoveReason(CardMoveReason::S_REASON_GIVE, simalang->objectName());
-					room->moveCardTo(return_cards, player, Player::PlaceHand, return_reason);
+		foreach(ServerPlayer*simalang,room->findPlayersBySkillName(objectName())){
+			if (player->askForSkillInvoke(this, QString("junbing_invoke:%1").arg(simalang->objectName()))){
+				room->broadcastSkillInvoke(objectName());
+				room->notifySkillInvoked(simalang, objectName());
+				player->drawCards(1,objectName());
+				if (player != simalang){
+					CardMoveReason reason = CardMoveReason(CardMoveReason::S_REASON_GIVE, player->objectName());
+					DummyCard*cards = player->wholeHandCards();
+					room->moveCardTo(cards, simalang, Player::PlaceHand, reason);
+	
+					int x = qMin(cards->subcardsLength(), simalang->getHandcardNum());
+	
+					if (x > 0){
+						const Card*return_cards = room->askForExchange(simalang, objectName(), x, x, false, QString("@junbing-return:%1::%2").arg(player->objectName()).arg(cards->subcardsLength()));
+						CardMoveReason return_reason = CardMoveReason(CardMoveReason::S_REASON_GIVE, simalang->objectName());
+						room->moveCardTo(return_cards, player, Player::PlaceHand, return_reason);
+					}
 				}
 			}
 		}
@@ -14895,39 +14894,37 @@ public:
 					}
 				}
 			}
-			return false;
 		} else {
 			CardUseStruct use = data.value<CardUseStruct>();
 			if (use.to.length() != 1 || !(use.card->isKindOf("Slash") || (use.card->getTypeId() == Card::TypeTrick && use.card->isBlack())))
 				return false;
-			ServerPlayer*wp = room->findPlayerBySkillName(objectName());
-			if (wp == nullptr || wp->getHp() <= player->getHp())
-				return false;
-			if (!room->askForCard(wp, "..", QString("@sp_zhenwei:%1").arg(player->objectName()), data, objectName()))
-				return false;
-			room->broadcastSkillInvoke(objectName());
-			if (room->askForChoice(wp, objectName(), "draw+null", data) == "draw"){
-				room->drawCards(wp, 1, objectName());
-				if (use.card->isKindOf("Slash")){
-					if (!use.from->canSlash(wp, use.card, false))
-						return false;
-				}
-				if (use.card->isKindOf("DelayedTrick")){
-					if (!use.from||use.from->isProhibited(wp, use.card))
-						return false;
-					room->moveCardTo(use.card, wp, Player::PlaceDelayedTrick, true);
+			foreach(ServerPlayer*wp,room->findPlayersBySkillName(objectName())){
+				if (wp->getHp() <= player->getHp())
+					continue;
+				if (!room->askForCard(wp, "..", QString("@sp_zhenwei:%1").arg(player->objectName()), data, objectName()))
+					continue;
+				room->broadcastSkillInvoke(objectName());
+				if (room->askForChoice(wp, objectName(), "draw+null", data) == "draw"){
+					room->drawCards(wp, 1, objectName());
+					if (use.card->isKindOf("Slash")){
+						if (!use.from->canSlash(wp, use.card, false))
+							continue;
+					}
+					if (use.card->isKindOf("DelayedTrick")){
+						if (!use.from||use.from->isProhibited(wp, use.card))
+							continue;
+						room->moveCardTo(use.card, wp, Player::PlaceDelayedTrick, true);
+					} else {
+						if (use.from->isProhibited(wp, use.card))
+							continue;
+						use.to.clear();
+						use.to << wp;
+					}
 				} else {
-					if (use.from->isProhibited(wp, use.card))
-						return false;
-					use.to.clear();
-					use.to << wp;
-					data = QVariant::fromValue(use);
+					room->setCardFlag(use.card, "zhenweinull");
+					if(use.from) use.from->addToPile("zhenweipile", use.card);
+					use.nullified_list << "_ALL_TARGETS";
 				}
-			} else {
-				room->setCardFlag(use.card, "zhenweinull");
-				if(use.from)
-					use.from->addToPile("zhenweipile", use.card);
-				use.nullified_list << "_ALL_TARGETS";
 				data = QVariant::fromValue(use);
 			}
 		}
@@ -29866,7 +29863,111 @@ public:
 	}
 };
 
+class Shutong : public TriggerSkill
+{
+public:
+	Shutong() : TriggerSkill("shutong")
+	{
+		events << TargetSpecified << PreCardUsed;
+		frequency = Compulsory;
+	}
+	bool triggerable(const ServerPlayer*target) const
+	{
+		return target&&target->isAlive();
+	}
+    bool trigger(TriggerEvent event, Room*room, ServerPlayer*player, QVariant &data) const
+	{
+		if(event==TargetSpecified){
+			CardUseStruct use = data.value<CardUseStruct>();
+			if(use.card->getTypeId()>0&&player->hasSkill(objectName())){
+				room->sendCompulsoryTriggerLog(player,this);
+				room->setPlayerMark(player,use.card->getSuitString()+"shutongBan-Clear",1);
+				bool has = true;
+				foreach(ServerPlayer*p, use.to){
+					room->setPlayerMark(p,use.card->getSuitString()+"shutongBan-Clear",1);
+					if(p->getHp()!=player->getHp()) has = false;
+				}
+				if(has) player->drawCards(1,objectName());
+			}
+		}else{
+			CardUseStruct use = data.value<CardUseStruct>();
+			if(use.card->getTypeId()>0){
+				foreach(QString m, player->getMarkNames()){
+					if(m.contains("shutongBan"))
+						room->setPlayerMark(player,m,0);
+				}
+			}
+		}
+		return false;
+	}
+};
 
+class ShutongLimit : public CardLimitSkill
+{
+public:
+	ShutongLimit() : CardLimitSkill("#Shutong_limit")
+	{
+	}
+
+	QString limitList(const Player*) const
+	{
+		return "use";
+	}
+
+	QString limitPattern(const Player*target, const Card*card) const
+	{
+		if (target->getMark(card->getSuitString()+"shutongBan-Clear")>0)
+			return card->toString();
+		return "";
+	}
+};
+
+class Zhijie : public TriggerSkill
+{
+public:
+	Zhijie() : TriggerSkill("zhijie")
+	{
+		events << EventPhaseChanging << CardUsed << CardResponded << TargetConfirmed;
+		frequency = Compulsory;
+	}
+	bool triggerable(const ServerPlayer*target) const
+	{
+		return target&&target->isAlive();
+	}
+
+	bool trigger(TriggerEvent event, Room *room, ServerPlayer *player, QVariant &data) const
+	{
+		if(event==EventPhaseChanging){
+			PhaseChangeStruct change = data.value<PhaseChangeStruct>();
+			if(change.to!=Player::NotActive) return false;
+			foreach(ServerPlayer*p, room->getAllPlayers()){
+				if(player->getMark("zhijieTo-Clear")>0&&player->getMark("zhijieCard-Clear")>0&&player->hasSkill(objectName())){
+					QList<ServerPlayer *>tps;
+					foreach(ServerPlayer*q, room->getAlivePlayers()){
+						if(p->inMyAttackRange(q)) tps << q;
+					}
+					ServerPlayer*tp = room->askForPlayerChosen(p,tps,objectName()+"$-1","zhijie0",false,true);
+					if(tp)
+						room->damage(DamageStruct(objectName(),p,tp));
+				}
+			}
+		}else if(event==TargetConfirmed){
+			CardUseStruct use = data.value<CardUseStruct>();
+			if(use.card->getTypeId()>0&&use.to.contains(player))
+				player->addMark("zhijieTo-Clear");
+		}else{
+			const Card*card = nullptr;
+			if (event == CardUsed){
+				card = data.value<CardUseStruct>().card;
+			} else {
+				card = data.value<CardResponseStruct>().m_card;
+			}
+			if(card&&card->getTypeId()>0)
+				player->addMark("zhijieCard-Clear");
+		}
+		return false;
+	}
+};
 
 
 
@@ -30694,6 +30795,10 @@ OLCcxhPackage::OLCcxhPackage()
 	ol_liuye->addSkill(new Pinghuan);
 	ol_liuye->addSkill(new Liaoyi);
 
+	General*ol_cuiyuan = new General(this, "ol_cuiyuan", "wei", 3);
+	ol_cuiyuan->addSkill(new Shutong);
+	ol_cuiyuan->addSkill(new Zhijie);
+	ol_cuiyuan->addSkill(new ShutongLimit);
 
 
 

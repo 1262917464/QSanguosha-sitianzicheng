@@ -571,7 +571,7 @@ sgs.ai_skill_use_func["#ny_pandi_tenth"] = function(card,use,self)
 						end
 					end
 				elseif h:isKindOf("Duel") then
-					for _,duelto in sgs.qlist(self.room:getCardTargets(p, duel)) do
+					for _,duelto in sgs.qlist(self.room:getCardTargets(p, h)) do
 						if not self:isFriend(duelto) then
 							use.card = card
 							if use.to then use.to:append(p) end

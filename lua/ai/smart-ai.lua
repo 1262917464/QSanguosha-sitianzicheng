@@ -3148,7 +3148,7 @@ function SmartAI:getCardNeedPlayer(cards,include_self,tos)
 	local pcs = self:poisonCards(cards)
 	
 	local friends = {}
-	for _,p in sgs.list(tos)do
+	for _,p in ipairs(tos)do
 		local exclude = self:needKongcheng(p) or self:willSkipPlayPhase(p)
 		if p:getHp()-p:getHandcardNum()>=3 or p:hasSkills("keji|qiaobian|shensu")
 		or p:getRole()=="lord" and self:isWeak(p) and self:getEnemyNumBySeat(self.player,p)>=1
@@ -3439,7 +3439,7 @@ function SmartAI:getCardNeedPlayer(cards,include_self,tos)
 		end
 	end
 
-	for _,friend in sgs.list(tos)do
+	for _,friend in ipairs(tos)do
 		if #cardtogive<1 then break end
 		if sgs.turncount>1 and (not self:needKongcheng(friend,true) or #tos==1)
 		and not self:isEnemy(friend) and not hasManjuanEffect(friend) then

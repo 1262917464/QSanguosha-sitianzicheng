@@ -5963,6 +5963,119 @@ public:
 	}
 };
 
+class OLJieJieyong : public OneCardViewAsSkill
+{
+public:
+	OLJieJieyong() : OneCardViewAsSkill("oljiejieyong")
+	{
+		filter_pattern = ".|red";
+		response_or_use = true;
+	}
+
+	const Card *viewAs(const Card *originalCard) const
+	{
+		if(!Self->isLastHandCard(originalCard)) return nullptr;
+		Card *ncard = new Slash(originalCard->getSuit(), originalCard->getNumber());
+		ncard->setSkillName(objectName());
+		ncard->addSubcard(originalCard);
+		return ncard;
+	}
+
+	bool isEnabledAtResponse(const Player *player, const QString &pattern) const
+	{
+		return pattern.contains("slash")&&player->getHandcardNum()==1;
+	}
+
+	bool isEnabledAtNullification(const ServerPlayer *player) const
+	{
+		return Slash::IsAvailable(player)&&player->getHandcardNum()==1;
+	}
+};
+
+class OLJieQiangshi : public TriggerSkill
+{
+public:
+	OLJieQiangshi() : TriggerSkill("oljieiqiangshi")
+	{
+		events << EventPhaseStart << CardFinished;
+	}
+
+    bool trigger(TriggerEvent event, Room *room, ServerPlayer *player, QVariant &data) const
+	{
+		if (event==CardFinished) {
+			CardUseStruct use = data.value<CardUseStruct>();
+			if (use.card->getTypeId()>0&&player->getMark("&oljieiqiangshi+:+"+use.card->getType()+"-PlayClear")>0
+			&&player->askForSkillInvoke(objectName()+"$-1",data)) {
+				player->drawCards(1,objectName());
+			}
+		}else if(player->getPhase()==Player::Play){
+			QList<ServerPlayer *>tps;
+			foreach (ServerPlayer *p, room->getAlivePlayers()) {
+				if(p->getHandcardNum()>0) tps << p;
+			}
+			ServerPlayer*tp = room->askForPlayerChosen(player,tps,objectName()+"$-1","oljiezhenjun0",true,true);
+			if(tp){
+				int id = room->doGongxin(player,tp,tp->handCards(),objectName());
+				if(id>=0){
+					room->showCard(tp,id);
+					room->setPlayerMark(player,"&oljieiqiangshi+:+"+Sanguosha->getCard(id)->getType()+"-PlayClear",1);
+				}
+			}
+		}
+		return false;
+	}
+};
+
+class OLJieXiantu : public TriggerSkill
+{
+public:
+	OLJieXiantu() : TriggerSkill("oljiexiantu")
+	{
+		events << EventPhaseStart << EventPhaseEnd << Damage;
+	}
+	bool triggerable(const ServerPlayer *target) const
+	{
+		return target&&target->isAlive()&&target->getPhase()==Player::Play;
+	}
+
+    bool trigger(TriggerEvent event, Room *room, ServerPlayer *player, QVariant &data) const
+	{
+		if (event==EventPhaseStart) {
+			foreach (ServerPlayer *p, room->getAllPlayers()) {
+				if(p->hasSkill(objectName())&&p->askForSkillInvoke(objectName()+"$-1",player)){
+					int n = room->askForChoice(p,objectName(),"1+2").toInt();
+					p->drawCards(n,objectName());
+					if(p->isDead()||player->isDead()) continue;
+					Card*dc = room->askForExchange(p,objectName(),n,n,true,"oljiexiantu0:"+player->objectName());
+					room->setPlayerMark(p,"&oljiexiantu+#"+player->objectName()+"-PlayClear",n);
+					if(dc) room->giveCard(p,player,dc,objectName());
+				}
+			}
+		}else if(event==EventPhaseEnd){
+			foreach (ServerPlayer *p, room->getAllPlayers()) {
+				int n = p->getMark("&oljiexiantu+#"+player->objectName()+"-PlayClear");
+				if(n>0){
+					if(n>player->getMark("oljiexiantuDamage-PlayClear"))
+						room->loseHp(p,1,true,p,objectName());
+				}
+			}
+		}else{
+			DamageStruct damage = data.value<DamageStruct>();
+			foreach (ServerPlayer *p, room->getAlivePlayers()) {
+				if(p->getMark("&oljiexiantu+#"+player->objectName()+"-PlayClear")>0){
+					player->addMark("oljiexiantuDamage-PlayClear",damage.damage);
+					break;
+				}
+			}
+		}
+		return false;
+	}
+};
+
+
+
+
+
 
 
 
@@ -6336,6 +6449,11 @@ OLStYJ2013Package::OLStYJ2013Package()
 	addMetaObject<OLMiejiCard>();
 
 	MigrateToOLStYJ2013(this);
+
+	General *oljie_guanping = new General(this, "oljie_guanping", "shu", 4);
+	oljie_guanping->addSkill("longyin");
+	oljie_guanping->addSkill(new OLJieJieyong);
+
 }
 ADD_PACKAGE(OLStYJ2013)
 
@@ -6351,6 +6469,11 @@ OLStYJ2014Package::OLStYJ2014Package()
 	oljie_sunluban->addSkill(new OLJiaojin);
 
 	MigrateToOLStYJ2014(this);
+
+	General *oljie_zhangsong = new General(this, "oljie_zhangsong", "shu", 3);
+	oljie_zhangsong->addSkill(new OLJieQiangshi);
+	oljie_zhangsong->addSkill(new OLJieXiantu);
+
 }
 ADD_PACKAGE(OLStYJ2014)
 

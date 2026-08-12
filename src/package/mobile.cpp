@@ -4813,7 +4813,7 @@ public:
 					if(m.contains("&cangjia+")){
 						if(m.contains(use.card->getSuitString())) continue;
 						room->sendCompulsoryTriggerLog(player,this);
-						if(room->askForCard(use.from,"..","cangjia0:"+player->objectName(),data)) break;
+						if(room->askForCard(use.from,"..","cangjia0:"+player->objectName()+":"+use.card->objectName(),data)) break;
 						use.nullified_list << player->objectName();
 						data.setValue(use);
 						break;
@@ -11241,10 +11241,9 @@ public:
 		if (!use_card) return false;
 		QList<ServerPlayer *> tos;
 		foreach (ServerPlayer *p, room->getOtherPlayers(player)) {
-			if (!p->isNude())
-				tos << p;
+			if (!p->isNude()) tos << p;
 		}
-		if (tos.isEmpty()) return false;
+		use_card->deleteLater();
 		ServerPlayer *to = room->askForPlayerChosen(player, tos, objectName(), "@choulve-invoke", true, true);
 		if (!to) return false;
 		room->broadcastSkillInvoke(objectName());
@@ -11252,7 +11251,6 @@ public:
 		if (!card) return false;
 		room->giveCard(to, player, card, objectName());
 		use_card->setSkillName("_choulve");
-		use_card->deleteLater();
 		if (!player->canUse(use_card)) return false;
 
 		if (use_card->targetFixed())
@@ -11299,21 +11297,18 @@ public:
 					room->setPlayerMark(damage.to, "&choulve+" + name, 1);
 			}
 	
-			QList<ServerPlayer *> players;
-			players << player;
-			if (damage.from && damage.from->isAlive())
-				players << damage.from;
-	
-			foreach (ServerPlayer *p, players) {
-				room->setPlayerProperty(p, "yhduwei_damage_card", name);
-	
-				foreach (QString mark, p->getMarkNames()) {
-					if (mark.startsWith("&yhduwei+"))
-						room->setPlayerMark(p, mark, 0);
+			foreach (ServerPlayer *p, room->getAlivePlayers()) {
+				if(p==player||p==damage.from){
+					room->setPlayerProperty(p, "yhduwei_damage_card", name);
+		
+					foreach (QString mark, p->getMarkNames()) {
+						if (mark.startsWith("&yhduwei+"))
+							room->setPlayerMark(p, mark, 0);
+					}
+		
+					if (p->hasSkill("yhduwei", true))
+						room->setPlayerMark(p, "&yhduwei+" + name, 1);
 				}
-	
-				if (p->hasSkill("yhduwei", true))
-					room->setPlayerMark(p, "&yhduwei+" + name, 1);
 			}
 		}else {
 			if(data.toString()=="choulve"){
@@ -21040,7 +21035,7 @@ public:
 	static int getChargeMax(const Player *player)
 	{
 		int n = 0;
-		foreach (const Skill *s, player->getVisibleSkillList()){
+		foreach (const Skill*s, player->getVisibleSkillList()){
 			QString cn = s->property("ChargeNum").toString();
 			if(cn.contains("/")) n += cn.split("/").last().toInt();
 		}

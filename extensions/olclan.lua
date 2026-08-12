@@ -5457,6 +5457,9 @@ zuzelie = sgs.CreateTriggerSkill{
 						if player:getGeneralName():endsWith("lujing")
 						or player:getGeneral2Name():endsWith("lujing") then
 							n = n+2
+						elseif player:getGeneralName():endsWith("luyusheng")
+						or player:getGeneral2Name():endsWith("luyusheng") then
+							n = n+4
 						end
 						player:peiyin(self,n)
 						if room:askForChoice(player,self:objectName(),"zuzelie1+zuzelie2",data)=="zuzelie1" then
@@ -5806,7 +5809,7 @@ zujianbai = sgs.CreateTriggerSkill{
 			if (change.to == sgs.Player_NotActive) then
 				for _,p in sgs.qlist(room:getAllPlayers())do
 					if p:getMark("zujianbaiUse-Clear")>0 and p:getCardCount()>0 then
-						room:askForUseCard(p,"@@zujianbai!","zujianbai0")
+						room:askForUseCard(p,"@@zujianbai!","zujianbai1")
 					end
 				end
 			end
@@ -5819,6 +5822,30 @@ zujianbai = sgs.CreateTriggerSkill{
 zu_luyusheng:addSkill(zujianbai)
 zu_luyusheng:addSkill("zuzelie")
 
+sgs.LoadTranslationTable{
+	["zu_luyusheng"] = "族陆郁生",
+	["#zu_luyusheng"] = "精心坚白",
+	--["designer:zu_luyusheng"] = "玄蝶既白",
+	--["illustrator:zu_luyusheng"] = "官方",
+	["information:zu_luyusheng"] = "宗族：[吴郡·陆氏]",
+
+	["zushixi"] = "拾昔",
+	[":zushixi"] = "每局游戏每个花色限一次，你使用一个花色的单目标普通锦囊牌时，记录此牌牌名和花色。当你需要使用记录牌时，你可将你牌中所有对应花色的牌置入弃牌堆，然后视为使用记录牌。",
+	["zujianbai"] = "坚白",
+	[":zujianbai"] = "锁定技，每回合每种类别限一次，你使用一种类别的牌后，你保留你的牌中一个已有花色的所有牌并重铸其余牌。每回合结束时，若你本回合发动过此技能，你交给一名其他角色一张牌并摸X张牌（X为此牌本回合被保留的次数）。",
+	["zujianbai0"] = "坚白：请选择一张牌，保留其花色",
+	["zujianbai1"] = "坚白：请选择一张牌交给其他角色",
+
+	["$zushixi1"] = "满枝橘子香，小女窗前贴花黄",
+	["$zushixi2"] = "提裙扑流萤，囊灯一盏照夜读",
+	["$zujianbai1"] = "阿耶答应我的事，一定能做到",
+	["$zujianbai2"] = "花开有期，世间流水终会相逢",
+	["~zu_luyusheng"] = "船儿总有码头，鸟儿总有窠，我又往何处去呢？",
+
+	["$zuzelie5"] = "[陆郁生]不许哭，要做个大人",
+	["$zuzelie6"] = "[陆郁生]转瞬之景，何故常忧我心",
+
+}
 
 
 
@@ -6251,7 +6278,124 @@ sgs.LoadTranslationTable{
 
 }
 
-
+--琅琊诸葛氏
+--[[ol_clans.liangya_zhuge = {"zhugeliang","zhugejin","zhugeke","zhugeguo","zhugeshang","zhugedan","zhugejun","zhugezhan"}
+zu_zhugeguo = sgs.General(extension,"zu_zhugeguo","shu",3,false)
+zufuyaoCard = sgs.CreateSkillCard{
+	name = "zufuyaoCard",
+	will_throw = false,
+	target_fixed = true,
+	on_use = function(self,room,player,targets)
+		if(player:getChangeSkillState("zufuyao")==1)then
+			room:setChangeSkillState(player,"zufuyao",2)
+			room:showCard(player,self:getSubcards())
+		else
+			room:setChangeSkillState(player,"zufuyao",1)
+			room:throwCard(self,"zufuyao",player);
+		end
+		local ids = sgs.IntList()
+		for i,id in sgs.qlist(sgs.Sanguosha:getCardNames("TrickCard+^DelayedTrick"))do
+			local c = sgs.Sanguosha:getEngineCard(id)
+			if c:isSingleTargetCard() and player:getMark(c:objectName().."zufuyaoBan-PlayClear")<1 then
+				local dc = dummyCard(c:objectName(),"zufuyao")
+				if dc:isAvailable(player) then
+					ids:append(id)
+				end
+			end
+		end
+		if ids:isEmpty() then return end
+		room:fillAG(ids,player)
+		local id = room:askForAG(player,ids,false,"zufuyao")
+		room:clearAG(player)
+		room:setPlayerMark(player,"zufuyaoId",id)
+		room:askForUseCard(player,"@@zufuyao","zufuyao0:"..sgs.Sanguosha:getEngineCard(id):objectName())
+	end,
+}
+zufuyaovs = sgs.CreateViewAsSkill{
+	name = "zufuyao",
+	n = 998,
+	response_pattern = "@@zufuyao",
+	view_filter = function(self,selected,to_select)
+		if(sgs.Self:getChangeSkillState(self:objectName())==2)then
+			if(sgs.Self:isJilei(to_select))then return false end
+		end
+		return not to_select:isEquipped()
+	end,
+	view_as = function(self,cards)
+		if sgs.Sanguosha:getCurrentCardUsePattern()=="@@zufuyao" then
+			local dc = sgs.Sanguosha:cloneCard(sgs.Sanguosha:getEngineCard(sgs.Self:getMark("zufuyaoId")):objectName())
+			dc:setSkillName("_zufuyao")
+			return dc
+		end
+		if(sgs.Self:getChangeSkillState(self:objectName())==1)then
+			local x = 0
+			for i,h in sgs.qlist(sgs.Self:getHandcards())do
+				if table.contains(cards,h) or h:hasTip("zufuyao")
+				then x = x+1 else x = x-1 end
+			end
+			if x~=0 then return end
+		else
+			local x = 0
+			for i,h in sgs.qlist(sgs.Self:getHandcards())do
+				if table.contains(cards,h) then continue end
+				if h:hasTip("zufuyao") then x = x+1 else x = x-1 end
+			end
+			if x~=0 then return end
+		end
+		if #cards>0 then
+			local card = zufuyaoCard:clone()
+			for _,c in ipairs(cards)do
+				card:addSubcard(c)
+			end
+			return card
+		end
+	end,
+	enabled_at_play = function(self,player)
+		return player:getHandcardNum()>0
+	end, 
+}
+zufuyao = sgs.CreateTriggerSkill{
+	name = "zufuyao",
+	view_as_skill = zufuyaovs,
+	change_skill = true,
+	events = {sgs.ShowCards},
+	on_trigger = function(self,event,player,data,room)
+		if (event == sgs.ShowCards) then
+			local ids = data:toString():split("+")
+			for _,id in ipairs(ids)do
+				room:setCardTip(tonumber(id),"zufuyao")
+			end
+		end
+	end,
+}
+zu_zhugeguo:addSkill(zufuyao)
+zufenshi = sgs.CreateTriggerSkill{
+	name = "zufenshi",
+	events = {sgs.CardUsed},
+	on_trigger = function(self,event,player,data,room)
+		if (event == sgs.CardUsed) then
+			local use = data:toCardUse()
+			if use.card:isKindOf("TrickCard") and player:getMark("zufenshiUse-Clear")<1 then
+				local ks = {}
+				for i,p in sgs.qlist(room:getAlivePlayers())do
+					if table.contains(ks,p:getKingdom()) then continue end
+					table.insert(ks,p:getKingdom())
+				end
+				for i,p in sgs.qlist(room:getAlivePlayers())do
+					if isSameClan(player,p) and p:getHandcardNum()==#ks then
+						local x = math.random(1,2)
+						if player:askForSkillInvoke(self:objectName().."$"..x,data) then
+							use.extra_use = use.extra_use+1
+							data:setValue(use)
+						end
+						break
+					end
+				end
+			end
+		end
+	end,
+}
+zu_zhugeguo:addSkill(zufenshi)]]
 
 
 

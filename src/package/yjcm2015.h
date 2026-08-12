@@ -166,4 +166,22 @@ public:
     void onEffect(CardEffectStruct &effect) const;
 };
 
+class OLJieYanyuCard : public SkillCard
+{
+    Q_OBJECT
+
+public:
+    Q_INVOKABLE OLJieYanyuCard();
+    void use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &) const;
+};
+
+
+
+
+
+
+
+
+
+
 #endif

@@ -958,7 +958,7 @@ bool Room::doBroadcastNotify(QSanProtocol::CommandType command, const QVariant&a
 // the following functions for Lua
 bool Room::doNotify(ServerPlayer*player, int command, const char*arg)
 {
-	JsonDocument doc = JsonDocument::fromJson(arg);
+	JsonDocument doc = JsonDocument::fromJson(arg,true);
 	if (doc.isValid()) return doNotify(player,(QSanProtocol::CommandType)command,doc.toVariant());
 	output(QString("Fail to parse the Json Value %1").arg(arg));
 	return false;

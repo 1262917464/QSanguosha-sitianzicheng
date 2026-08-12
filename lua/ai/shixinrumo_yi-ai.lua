@@ -675,7 +675,7 @@ end
 sgs.ai_skill_use_func["#chenlanjiaoCard"] = function(card,use,self)
 	self:sort(self.enemies)
 	for _,p in sgs.list(self.enemies)do
-		if self.player:getMark(p:objectName().."chenlanjiaoBan-Clear")<1 then
+		if self.player:getMark(p:objectName().."chenlanjiaoBan-Clear")<1 and p:getHandcardNum()>0 then
 			use.to:append(p)
 			use.card = card
 			return

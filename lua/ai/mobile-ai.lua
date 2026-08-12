@@ -5799,7 +5799,27 @@ sgs.ai_skill_playerchosen.jimie = function(self,players)
 	end
 end
 
+sgs.ai_skill_invoke.fuyu = function(self,data)
+	local tp = data:toPlayer()
+	local mc = self:getMaxCard()
+	return self:isEnemy(tp) and mc and mc:getNumber()>9
+end
 
+sgs.ai_skill_use["@@zhanshi"] = function(self,prompt)
+	local valid,ids = {},{}
+	local cs = sgs.QList2Table(self.player:getCards("he"))
+    self:sortByKeepValue(cs)--按保留值排序
+	local tos = self:sort(self.room:getAlivePlayers())
+   	for i,p in sgs.list(tos)do
+		if i>#tos/2 and p:hasFlag("zhanshiPd") and #valid<#cs then
+			table.insert(valid,p:objectName())
+			table.insert(ids,cs[#valid]:getId())
+		end
+	end
+	if #valid>0 then
+    	return "@ZhanshiCard="..table.concat(ids,"+").."->"..table.concat(valid,"+")
+	end
+end
 
 
 

@@ -22,7 +22,7 @@ return {
 	[":yongjue"] = "若一名角色于出牌阶段内使用的第一张牌为【杀】，此【杀】结算完毕后置入弃牌堆时，你可以令其获得之。",
 	["$CunsiAnimate"] = "image=image/animate/cunsi.png",
 
-	["heg_madai"] = "马岱-国",
+	["heg_madai"] = "马岱[国]",
 	["&heg_madai"] = "马岱",
 	["illustrator:heg_madai"] = "Thinking",
 
@@ -35,7 +35,7 @@ return {
 	["fenming"] = "奋命",
 	[":fenming"] = "结束阶段，若你处于连环状态，你可以弃置所有处于连环状态的角色的各一张牌。",
 
-	["heg_sunce"] = "孙策-国",
+	["heg_sunce"] = "孙策[国]",
 	["&heg_sunce"] = "孙策",
 	["illustrator:heg_sunce"] = "木美人",
 	["yingyang"] = "鹰扬",
@@ -56,7 +56,7 @@ return {
 	["fengshi"] = "锋矢",
 	[":fengshi"] = "当一名角色成为【杀】的目标后，若你与此【杀】使用者均与该角色相邻，你可以令该角色弃置一张装备区的牌。",
 
-	["heg_dongzhuo"] = "董卓-国",
+	["heg_dongzhuo"] = "董卓[国]",
 	["&heg_dongzhuo"] = "董卓",
 	["illustrator:heg_dongzhuo"] = "巴萨小马",
 	["hengzheng"] = "横征",

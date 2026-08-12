@@ -2375,6 +2375,84 @@ sgs.ai_skill_invoke.keming = function(self,data)
 	return self:canDraw()
 end
 
+sgs.ai_skill_cardask["thjutu0"] = function(self,data)
+	local damage = data:toDamage()
+	if self:isWeak() or damage.damage>1 or self:getOverflow()>0
+   	then return true end
+    return "."
+end
+
+sgs.ai_skill_invoke.thjutu = function(self,data)
+    
+	return self:canDraw()
+end
+
+sgs.ai_skill_invoke.renshan = function(self,data)
+    for i,p in sgs.list(self.friends_noself)do
+		if self:canDraw(p) then
+			return self:canDraw()
+		end
+	end
+	return self:canDraw() and self:isWeak() and self.player:getCardCount()>0
+end
+
+sgs.ai_skill_use["@@renshan!"] = function(self,prompt)
+	local cs = self.player:getCards("he")
+	local tps = {}
+	for i,p in sgs.list(self.room:getOtherPlayers(self.player))do
+		if self.player:getHandcardNum()>=p:getHandcardNum() then
+			table.insert(tps,p)
+		end
+	end
+	for i=0,9 do
+		local c,p = self:getCardNeedPlayer(cs,false,tps)
+		if c and p then
+			return "@RenshanCard="..c:toString().."->"..p:objectName()
+		end
+	end
+	cs = self:sortByKeepValue(cs)
+	for i,p in sgs.list(tps)do
+		return "@RenshanCard="..cs[1]:toString().."->"..p:objectName()
+	end
+end
+
+sgs.ai_fill_skill.yizhi = function(self)
+    return sgs.Card_Parse("@YizhiCard=.")
+end
+
+sgs.ai_skill_use_func["YizhiCard"] = function(card,use,self)
+	local x = 0
+	for i,p in sgs.list(self.room:getAlivePlayers())do
+		if p:getKingdom()=="qun" then
+			if self:isEnemy(p) then
+				x = x-1
+			else
+				x = x+1
+			end
+		end
+	end
+	if(x>0)then
+		use.card = card
+	end
+end
+
+sgs.ai_use_value.YizhiCard = 5.4
+sgs.ai_use_priority.YizhiCard = 6.8
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

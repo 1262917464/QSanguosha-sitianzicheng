@@ -2046,6 +2046,127 @@ public:
     }
 };
 
+class OLJieQianshi : public TriggerSkill
+{
+public:
+    OLJieQianshi() : TriggerSkill("oljieqianshi")
+    {
+        events << EventPhaseStart;
+    }
+
+    bool triggerable(const ServerPlayer *target) const
+    {
+        return target && target->isAlive();
+    }
+
+    bool trigger(TriggerEvent, Room *room, ServerPlayer *player, QVariant &) const
+    {
+        if (player->getPhase() != Player::Finish) return false;
+        foreach (ServerPlayer *p, room->getAllPlayers()) {
+			if(p->hasSkill(objectName())&&p->getMark("oljieqianshiBan_lun")<1
+				&&p->askForSkillInvoke(objectName()+"$-1",player)){
+				QList<ServerPlayer *>aps;
+				aps << player << p;
+				room->drawCards(aps,1,objectName());
+				if(player->getHandcardNum()!=p->getHandcardNum())
+					p->addMark("oljieqianshiBan_lun");
+			}
+		}
+        return false;
+    }
+};
+
+OLJieYanyuCard::OLJieYanyuCard()
+{
+	will_throw = false;
+	target_fixed = true;
+}
+
+void OLJieYanyuCard::use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &) const
+{
+	LogMessage log;
+	log.type = "#UseCard_Recast";
+	log.from = source;
+	log.card_str = QString::number(getEffectiveId());
+	room->sendLog(log);
+	CardMoveReason reason(CardMoveReason::S_REASON_RECAST,source->objectName(),"anliao","");
+	room->moveCardTo(this,source,nullptr,Player::DiscardPile,reason);
+	//from->broadcastSkillInvoke("@recast");
+	source->drawCards(1,"recast");
+}
+
+class OLJieYanyuvs : public OneCardViewAsSkill
+{
+public:
+    OLJieYanyuvs() : OneCardViewAsSkill("oljieyanyu")
+    {
+        filter_pattern = "Slash";
+    }
+
+    const Card *viewAs(const Card *originalCard) const
+    {
+        if(Self->isCardLimited(originalCard,Card::MethodRecast)) return nullptr;
+		OLJieYanyuCard *hm = new OLJieYanyuCard;
+        hm->addSubcard(originalCard);
+        return hm;
+    }
+
+    bool isEnabledAtPlay(const Player *player) const
+    {
+        return player->getHandcardNum()>0;
+    }
+};
+
+class OLJieYanyu : public TriggerSkill
+{
+public:
+    OLJieYanyu() : TriggerSkill("oljieyanyu")
+    {
+        view_as_skill = new OLJieYanyuvs;
+        events << EventPhaseEnd << CardsMoveOneTime;
+    }
+
+    bool triggerable(const ServerPlayer *target) const
+    {
+        return target&&target->isAlive()&&target->getPhase()==Player::Play;
+    }
+
+    bool trigger(TriggerEvent event, Room *room, ServerPlayer *player, QVariant &data) const
+    {
+        if(event==EventPhaseEnd){
+			if(player->getMark("oljieyanyuSlash-PlayClear")>1&&player->hasSkill(objectName())){
+				QList<ServerPlayer *>tps;
+				foreach (ServerPlayer *p, room->getAlivePlayers()){
+					if(p->isMale()) tps << p;
+				}
+				ServerPlayer *p = room->askForPlayerChosen(player,tps,objectName()+"$-1","oljieyanyu0",true,true);
+				if(p){
+					p->drawCards(2,objectName());
+				}
+			}
+		}else{
+            CardsMoveOneTimeStruct move = data.value<CardsMoveOneTimeStruct>();
+			if(move.from==player&&move.from_places.contains(Player::PlaceHand)){
+				foreach (int id, move.card_ids){
+					if(Sanguosha->getCard(id)->isKindOf("Slash"))
+						player->addMark("oljieyanyuSlash-PlayClear");
+				}
+			}
+		}
+        return false;
+    }
+};
+
+
+
+
+
+
+
+
+
+
+
 YJCM2015Package::YJCM2015Package()
     : Package("yjcm2015")
 {
@@ -2125,6 +2246,14 @@ OLStYJ2015Package::OLStYJ2015Package()
     ol_sunxiu->addSkill("yanzhu");
     ol_sunxiu->addSkill("xingxue");
     ol_sunxiu->addSkill(new OLzhaofu);
+
+    General *oljie_xiahoushi = new General(this, "oljie_xiahoushi", "shu", 3,false);
+    oljie_xiahoushi->addSkill(new OLJieQianshi);
+    oljie_xiahoushi->addSkill(new OLJieYanyu);
+    addMetaObject<OLJieYanyuCard>();
+
+
+
 
     addMetaObject<OLzhaofuCard>();
 }

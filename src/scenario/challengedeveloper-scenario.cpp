@@ -36,30 +36,27 @@ public:
 
     static QStringList getSkills(ServerPlayer *player, const QString &kingdom, bool lord_skill, bool wake_skill, bool lua)
     {
-        QStringList names = Sanguosha->getLimitedGeneralNames(kingdom), skills, _skills;
+        QStringList skills, names = Sanguosha->getLimitedGeneralNames(kingdom);
         QStringList lua_packages = Config.value("LuaPackages", "").toString().split("+");
+		qShuffle(names);
         foreach (QString name, names) {
             const General *gen = Sanguosha->getGeneral(name);
             if (!gen) continue;
             if (!lua && lua_packages.contains(gen->getPackage())) continue;
-            QList<const Skill *> gen_skills = gen->getVisibleSkillList();
-            foreach (const Skill *sk, gen_skills) {
+            foreach (const Skill *sk, gen->getVisibleSkillList()) {
                 if (skills.contains(sk->objectName())) continue;
                 if (!lord_skill && sk->isLordSkill()) continue;
                 if (!wake_skill && sk->getFrequency() == Skill::Wake) continue;
                 if (sk->isHideSkill()) continue;
                 if (player->hasSkill(sk, true)) continue;
                 skills << sk->objectName();
+				if(skills.length()>4) return skills;
             }
         }
+		if(skills.length()<3&&!lua)
+			return getSkills(player,kingdom,lord_skill,wake_skill,true);
 
-        for (int i = 0; i < 5; i++) {
-            QString skill = skills.at(qrand() % skills.length());
-            _skills << skill;
-            skills.removeOne(skill);
-        }
-
-        return _skills;
+        return skills;
     }
 
     bool trigger(TriggerEvent triggerEvent, Room *room, ServerPlayer *player, QVariant &data) const

@@ -444,12 +444,8 @@ sgs.ai_choicemade_filter.cardResponded["@lianli-jink"] = function(self,player,pr
 	end
 end
 
-sgs.ai_skill_cardask["@lianli-jink"] = function(self)
-	local players = self.room:getOtherPlayers(self.player)
-	local target
-	for _,p in sgs.qlist(players)do
-		if p:getMark("@tied")>0 then target = p break end
-	end
+sgs.ai_skill_cardask["@lianli-jink"] = function(self,data)
+	local target = data:toPlayer()
 	if not self:isFriend(target) then return "." end
 	return self:getCardId("Jink") or "."
 end
@@ -490,30 +486,33 @@ sgs.ai_skill_use_func.LianliSlashCard = function(card,use,self)
 	self:useCardSlash(slash,dummy_use)
 	if dummy_use.card and dummy_use.to:length()>0 then
 		use.card = card
-		for _,p in sgs.qlist(dummy_use.to)do
-			use.to:append(p)
-		end
+		use.to = dummy_use.to
 	end
 end
+
 
 sgs.ai_choicemade_filter.LianliSlashCard = function(self,player,carduse)
 	sgs.lianlislash = false
 end
 
 sgs.ai_choicemade_filter.cardResponded["@lianli-slash"] = function(self,player,promptlist)
-	if promptlist[#promptlist]~="_nil_" then
+	if promptlist[#promptlist]~="" then
 		sgs.lianlislash = true
 	end
 end
 
-sgs.ai_skill_cardask["@lianli-slash"] = function(self)
-	local players = self.room:getOtherPlayers(self.player)
-	local target
-	for _,p in sgs.qlist(players)do
-		if p:getMark("@tied")>0 then target = p break end
-	end
+sgs.ai_skill_cardask["@lianli-slash"] = function(self,data)
+	local target = data:toPlayer()
 	if not self:isFriend(target) then return "." end
 	return self:getCardId("Slash") or "."
+end
+
+sgs.ai_guhuo_card["lianli-slash"] = function(self,card_name,class_name)
+	for _,p in sgs.list(self.friends_noself)do
+		if(p:getMark("lianliTo"..self.player:objectName())>0)then
+			return "@LianliSlashCard=."
+		end
+	end
 end
 
 sgs.ai_skill_invoke["lianli_slash"] = function(self,data)

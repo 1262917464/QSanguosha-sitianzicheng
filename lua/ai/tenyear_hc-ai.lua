@@ -10952,7 +10952,7 @@ sgs.ai_skill_use["@@rencheng"] = function(self,prompt)
 		end
 	end
 	if #ids>0 and #tps>0 then
-		return "@BinjiCard="..table.concat(ids,"+").."->"..tps[1]
+		return "@RenchengCard="..table.concat(ids,"+").."->"..tps[1]
 	end
 end
 

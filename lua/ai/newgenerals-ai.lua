@@ -4111,7 +4111,7 @@ end
 sgs.ai_fill_skill.olxiaofan = function(self)
 	-- 本回合最多 3 次嚣翻,防 SmartAI:activate 反复调用 fillSkillCards
 	-- 时,这里的「看底牌找可用就触发」分支死循环把整回合卡死(seed=80 撞)。
-	if self.player:usedTimes("#olxiaofan0Card") >= 3 then return end
+	if self.player:usedTimes("#olxiaofan0Card") > 9 then return end
 	local n = 1
 	for _,m in sgs.list(self.player:getMarkNames())do
 		if m:startsWith("&olxiaofan+:+") and self.player:getMark(m)>0 then
@@ -4119,16 +4119,23 @@ sgs.ai_fill_skill.olxiaofan = function(self)
 			break
 		end
 	end
-	if n<4 or self.player:getHandcardNum()<2 and #self.toUse<2 then
+	if n<4 or self.player:getHandcardNum()<2 then
+		self.olxiaofan_use = {}
 		if self.player:usedTimes("#olxiaofan0Card")<1 then
 			return sgs.Card_Parse("#olxiaofan0Card:.:")
 		end
+		local cs = {}
 		for i,id in sgs.qlist(self.room:getDrawPile())do
 			if i>=n then break end
-			local c = sgs.Sanguosha:getCard(id)
+			table.insert(cs,sgs.Sanguosha:getCard(id))
+		end
+		self:sortByDynamicUsePriority(cs)
+		for i,c in sgs.list(cs)do
 			local d = self:aiUseCard(c)
-			if d.card then
+			if d.card and c:isAvailable(self.player) then
 				if c:canRecast() and d.to:isEmpty() then continue end
+				self.olxiaofan_use = d
+				sgs.ai_use_priority.olxiaofan0Card = sgs.ai_use_priority[c:getClassName()]
 				return sgs.Card_Parse("#olxiaofan0Card:.:")
 			end
 		end
@@ -4140,24 +4147,16 @@ sgs.ai_skill_use_func["#olxiaofan0Card"] = function(card,use,self)
 end
 
 sgs.ai_use_value.olxiaofan0Card = 4.5
-sgs.ai_use_priority.olxiaofan0Card = 5.7
+sgs.ai_use_priority.olxiaofan0Card = 9.7
 
 sgs.ai_skill_use["@@olxiaofan1"] = function(self,prompt)
-	local cs = {}
-	for _,id in sgs.list(self.player:getTag("olxiaofanForAI"):toIntList())do
-		table.insert(cs,sgs.Sanguosha:getCard(id))
-	end
-	self:sortByDynamicUsePriority(cs)
-	for _,c in sgs.list(cs)do
-		local d = self:aiUseCard(c)
-		if d.card then
-			if c:canRecast() and d.to:isEmpty() then continue end
-			local tos = {}
-			for _,p in sgs.qlist(d.to)do
-				table.insert(tos,p:objectName())
-			end
-			return c:toString().."->"..table.concat(tos,"+")
+	local d = self.olxiaofan_use
+	if d.card then
+		local tos = {}
+		for _,p in sgs.qlist(d.to)do
+			table.insert(tos,p:objectName())
 		end
+		return d.card:toString().."->"..table.concat(tos,"+")
 	end
 end
 

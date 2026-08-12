@@ -4410,7 +4410,7 @@ olxiaofan0Card = sgs.CreateSkillCard{
 		if self:getUserString()~="@@olxiaofan2" then
 			local n = 1
 			for _,m in ipairs(use.from:getMarkNames())do
-				if m:startsWith("&olxiaofan+:") and use.from:getMark(m)>0 then
+				if m:startsWith("&olxiaofan+:+") and use.from:getMark(m)>0 then
 					n = #m:split("+")-1
 					break
 				end
@@ -4452,7 +4452,7 @@ olxiaofanCard = sgs.CreateSkillCard{
 		local n = 1
 		local room = use.from:getRoom()
 		for _,m in ipairs(use.from:getMarkNames())do
-			if m:startsWith("&olxiaofan+:") and use.from:getMark(m)>0 then
+			if m:startsWith("&olxiaofan+:+") and use.from:getMark(m)>0 then
 				n = #m:split("+")-1
 				break
 			end
@@ -4475,7 +4475,7 @@ olxiaofanCard = sgs.CreateSkillCard{
 		local n = 1
 		local room = from:getRoom()
 		for _,m in ipairs(from:getMarkNames())do
-			if m:startsWith("&olxiaofan+:") and from:getMark(m)>0 then
+			if m:startsWith("&olxiaofan+:+") and from:getMark(m)>0 then
 				n = #m:split("+")-1
 				break
 			end
@@ -4557,7 +4557,7 @@ olxiaofan = sgs.CreateTriggerSkill{
 			local use = data:toCardUse()
 			if use.card:getTypeId()>0 then
 				if player:getMark(use.card:getType().."olxiaofan-Clear")<1 then
-					MarkRevises(player,"&olxiaofan-Clear",use.card:getType().."_char")
+					MarkRevises(player,"&olxiaofan+:-Clear",use.card:getType().."_char")
 					player:addMark(use.card:getType().."olxiaofan-Clear")
 				end
 				if use.card:hasFlag("olxiaofanUse") then
@@ -12064,7 +12064,7 @@ mouhuoshou = sgs.CreateTriggerSkill{
 }
 mobilemou_menghuo:addSkill(mouhuoshou)
 
-function xuLiMax(player)
+function getChargeMax(player)
 	local n = 0
 	for _,sk in sgs.qlist(player:getVisibleSkillList())do
 		local cn = sk:property("ChargeNum"):toString()
@@ -12116,7 +12116,7 @@ mouzaiqi = sgs.CreateTriggerSkill{
 			end
 		elseif event == sgs.Damage then
 			if player:getMark("mouzaiqiXL-Clear")<1 and player:hasTurn()
-			and player:getMark("&charge_num") < xuLiMax(player) then
+			and player:getMark("&charge_num") < getChargeMax(player) then
 				player:addMark("mouzaiqiXL-Clear")
 				room:sendCompulsoryTriggerLog(player,self:objectName())
 				player:gainMark("&charge_num")

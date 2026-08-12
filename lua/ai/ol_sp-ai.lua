@@ -5488,6 +5488,107 @@ sgs.ai_skill_use["@@juemou"] = function(self,prompt)
 	end
 end
 
+sgs.ai_skill_invoke.luanchao = function(self,data)
+	return #self.enemies>=#self.friends
+end
+
+addAiSkills("wance").getTurnUseCard = function(self)
+	return sgs.Card_Parse("@WanceCard=.")
+end
+
+sgs.ai_skill_use_func["WanceCard"] = function(card,use,self)
+	local cs = {}
+	for _,cn in sgs.list(patterns())do
+		local dc = dummyCard(cn)
+		if dc:isNDTrick() and dc:isSingleTargetCard() then
+			table.insert(cs,dc)
+		end
+	end
+	self:sortByUseValue(cs)
+	self:sort(self.enemies)
+	self:sort(self.friends,nil,true)
+	for i,dc in sgs.list(cs)do
+		if i>#cs/2 then
+			for _,p in sgs.list(self.enemies)do
+				if dc:isAvailable(p) then
+					self.wance_cn = dc:objectName()
+					use.card = card
+					use.to:append(p)
+					return
+				end
+			end
+		else
+			for _,p in sgs.list(self.enemies)do
+				if dc:isAvailable(p) then
+					self.wance_cn = dc:objectName()
+					use.card = card
+					use.to:append(p)
+					return
+				end
+			end
+		end
+	end
+	
+end
+
+sgs.ai_use_value.WanceCard = 5.4
+sgs.ai_use_priority.WanceCard = 4.2
+
+sgs.ai_skill_askforag.wance = function(self,card_ids)
+	for _,id in sgs.list(card_ids)do
+		if sgs.Sanguosha:getCard(id):objectName()==self.wance_cn then
+			return id
+		end
+	end
+	return card_ids[1]
+end
+
+sgs.ai_skill_use["@@wance!"] = function(self,prompt)
+    local ts = self:sortByKeepValue(self.player:getHandcards())
+	local c = sgs.Sanguosha:getEngineCard(self.player:getMark("wance_id"))
+	local dc = dummyCard(c:objectName(),"_wance")
+	for _,h in sgs.list(ts)do
+		dc:addSubcard(h)
+		if dc:isAvailable(self.player) then
+			local d = self:aiUseCard(dc)
+			if d.card then
+				if c:canRecast() and d.to:length()<1 then continue end
+				local tos = {}
+				for _,p in sgs.list(d.to)do
+					table.insert(tos,p:objectName())
+				end
+				return dc:toString().."->"..table.concat(tos,"+")
+			end
+		end
+		dc:clearSubcards()
+	end
+	for _,h in sgs.list(ts)do
+		dc:addSubcard(h)
+		for _,p in sgs.list(self.room:getAlivePlayers())do
+			if self.player:canUse(dc,p) then
+				return dc:toString().."->"..p:objectName()
+			end
+		end
+		dc:clearSubcards()
+	end
+end
+
+sgs.ai_skill_cardask["olchenzhi0"] = function(self,data,pattern)
+	local damage = data:toDamage()
+	if self:isWeak() or damage.damage>1 or self:getOverflow()>0 then
+		return true
+	end
+end
+
+
+
+
+
+
+
+
+
+
 
 
 

@@ -27,19 +27,19 @@ public:
     {
         if (player->getPhase() != Player::Finish)
             return false;
-        ServerPlayer *yuejin = room->findPlayerBySkillName(objectName());
-        if (!yuejin || yuejin == player)
-            return false;
-        if (yuejin->canDiscard(yuejin, "h") && room->askForCard(yuejin, ".Basic", "@xiaoguo", QVariant(), objectName())) {
-            room->broadcastSkillInvoke(objectName(), 1);
-            if (!room->askForCard(player, ".Equip", "@xiaoguo-discard", QVariant())) {
-                room->broadcastSkillInvoke(objectName(), 2);
-                room->damage(DamageStruct("xiaoguo", yuejin, player));
-            } else {
-                room->broadcastSkillInvoke(objectName(), 3);
-                if (yuejin->isAlive())
-                    yuejin->drawCards(1, objectName());
-            }
+        foreach(ServerPlayer*yuejin,room->findPlayersBySkillName(objectName())){
+			if (player!=yuejin&&yuejin->canDiscard(yuejin, "h")
+				&& room->askForCard(yuejin, ".Basic", "@xiaoguo", QVariant(), objectName())) {
+				room->broadcastSkillInvoke(objectName(), 1);
+				if (room->askForCard(player, ".Equip", "@xiaoguo-discard", QVariant())) {
+					room->broadcastSkillInvoke(objectName(), 3);
+					if (yuejin->isAlive())
+						yuejin->drawCards(1, objectName());
+				} else {
+					room->broadcastSkillInvoke(objectName(), 2);
+					room->damage(DamageStruct("xiaoguo", yuejin, player));
+				}
+			}
         }
         return false;
     }

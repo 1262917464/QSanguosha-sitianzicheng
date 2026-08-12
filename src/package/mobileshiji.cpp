@@ -588,7 +588,7 @@ public:
             room->obtainCard(xunchen, use.card, _reason);
 
             QList<int> piles = player->getPile("smzdjji");
-            if (player->isDead() || piles.isEmpty()) return false;
+            if (piles.isEmpty()) return false;
 
             CardMoveReason reason(CardMoveReason::S_REASON_REMOVE_FROM_PILE, "", "secondmobilezhiduoji", "");
             if (piles.length() == 1) {
@@ -618,18 +618,17 @@ public:
 
             QList<int> piles = player->getPile("smzdjji");
             CardMoveReason reason(CardMoveReason::S_REASON_REMOVE_FROM_PILE, "", "secondmobilezhiduoji", "");
-            DummyCard remove(piles);
-            room->throwCard(&remove, reason, nullptr);
+            Card *dc = dummyCard(piles);
+            room->throwCard(dc, reason, nullptr);
+			dc->deleteLater();
 
             if (xunchen && xunchen->isAlive()) {
-                QList<int> get;
+                dc->clearSubcards();
                 foreach (int id, piles) {
                     if (room->getCardPlace(id) != Player::DiscardPile) continue;
-                    get << id;
+                    dc->addSubcard(id);
                 }
-                if (get.isEmpty()) return false;
-                DummyCard _get(get);
-                room->obtainCard(xunchen, &_get);
+                room->obtainCard(xunchen, dc);
             }
         }
         return false;

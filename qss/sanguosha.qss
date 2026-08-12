@@ -12,16 +12,15 @@ QProgressBar::chunk{
 }
 
 QToolTip{
-    border: 1px solid palette(mid);
-    background: palette(window);
-    color: palette(window-text);
+    border: 1px solid black;
+    background: rgb(255,255,255);
+    color: rgb(102,102,102);
 }
 
 QTextEdit{
     border: 10px;
     border-image: url(image/system/border.png) 10 10 10 10;
-    background-color: palette(base);
-    color: palette(text);
+    background-color: rgba(43, 45, 31, 120);
 }
 
 QLabel#guhuo_text {
@@ -32,8 +31,7 @@ QLabel#guhuo_text {
 QTextEdit[description = true]{
     border: 10px;
     border-image: none;
-    background-color: palette(base);
-    color: palette(text);
+    background-color: rgba(255,255,255,255);
 }
 
 QTextEdit QScrollBar:vertical  {
@@ -42,17 +40,17 @@ QTextEdit QScrollBar:vertical  {
 
 QScrollBar:add-page
 {
-    background-color: palette(window);
+    background-color: rgba(0,0,0,255);
 }
 
 QScrollBar:sub-page
 {
-    background-color: palette(window);
+    background-color: rgba(0,0,0,255);
 }
 
 QScrollBar::add-line:vertical  {
 
-    background-color: palette(button);
+    background-color: rgba(43,45,31,255);
     height: 15px;
     subcontrol-position: bottom;
     subcontrol-origin: margin;
@@ -60,16 +58,16 @@ QScrollBar::add-line:vertical  {
 
 QScrollBar::sub-line:vertical  {
 
-    background-color: palette(button);
+    background-color: rgba(43,45,31,255);
     height: 15px;
     subcontrol-position: top;
     subcontrol-origin: margin;
 }
 
-QScrollBar::handle:vertical    {
-    border : 2px solid palette(mid);
+QScrollBar::handle:vertical    {    
+    border : 2px solid gray;
     border-radius: 6px;
-    background-color: palette(mid);
+    background-color: solid gray;
     min-height : 12px;
 }
 
