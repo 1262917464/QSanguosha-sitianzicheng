@@ -16,6 +16,7 @@ TEMPLATE = app
 CONFIG += audio
 CONFIG += lua
 CONFIG -= flat
+#CONFIG += debug
 
 # debug 版本默认不再附带控制台窗口:引擎初始化会刷大量警告,同步写控制台会拖慢游戏。
 # 需要看 qDebug/qWarning 输出时,用 build-and-deploy.ps1 -Gdb 在调试器里跑,或取消下面这行注释。
@@ -92,7 +93,8 @@ SOURCES += \
 	src/ui/fpsoverlay.cpp \
 	src/ui/heroskincontainer.cpp \
 	src/ui/skinitem.cpp \
-	src/util/fpscounter.cpp
+	src/util/fpscounter.cpp \
+	src/util/crashhandler.cpp
 
 android {# Android-specific sources
 	SOURCES += src/core/android_assets.cpp
@@ -155,6 +157,7 @@ HEADERS += \
 	src/ui/heroskincontainer.h \
 	src/ui/skinitem.h \
 	src/util/fpscounter.h \
+	src/util/crashhandler.h \
 	src/pch.h
 
 android {# Android-specific headers

@@ -1,5 +1,5 @@
-
-#include "FileHandler.h"
+#include "filehandler.h"
+//#include "FileHandler.h"
 //#include <QDir>
 #ifdef ANDROID
 //#include "android_assets.h"
