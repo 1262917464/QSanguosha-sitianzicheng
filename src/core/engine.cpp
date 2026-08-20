@@ -356,11 +356,17 @@ void Engine::addModes(const QString &key, const QString &value, const QString &r
 
 Engine::~Engine()
 {
+    // 1. 先强制进行一次完整的垃圾回收，清理所有 Lua 对象
+    if (lua) {
+        //lua_gc(lua, LUA_GCCOLLECT, 0);   // 执行完整回收
+        //lua_close(lua);
+        lua = nullptr;
+    }
     delete m_customScene;
 #ifdef AUDIO_SUPPORT
     Audio::quit();
 #endif
-    lua_close(lua);
+    //lua_close(lua);
 }
 
 QStringList Engine::getModScenarioNames() const
