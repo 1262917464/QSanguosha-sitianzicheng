@@ -311,8 +311,8 @@ linux{
 		ANDROID_VERSION_CODE = 1
 	} else {
 		DEFINES += LINUX
-		SOURCES += src/util/crasnhalder.cpp
-		HEADERS += src/util/crasnhandler.h
+		SOURCES += src/util/crashhalder.cpp
+		HEADERS += src/util/crashhandler.h
 		contains(QMAKE_HOST.arch, x86_64) {
 			LIBS += -L"$$_PRO_FILE_PWD_/lib/linux/x64"
 			QMAKE_LFLAGS += -Wl,--rpath=lib/linux/x64
