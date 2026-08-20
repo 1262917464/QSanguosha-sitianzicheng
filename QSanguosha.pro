@@ -93,8 +93,7 @@ SOURCES += \
 	src/ui/fpsoverlay.cpp \
 	src/ui/heroskincontainer.cpp \
 	src/ui/skinitem.cpp \
-	src/util/fpscounter.cpp \
-	src/util/crashhandler.cpp
+	src/util/fpscounter.cpp
 
 android {# Android-specific sources
 	SOURCES += src/core/android_assets.cpp
@@ -157,7 +156,6 @@ HEADERS += \
 	src/ui/heroskincontainer.h \
 	src/ui/skinitem.h \
 	src/util/fpscounter.h \
-	src/util/crashhandler.h \
 	src/pch.h
 
 android {# Android-specific headers
@@ -313,6 +311,8 @@ linux{
 		ANDROID_VERSION_CODE = 1
 	} else {
 		DEFINES += LINUX
+		SOURCES += src/util/crasnhalder.cpp
+		HEADERS += src/util/crasnhandler.h
 		contains(QMAKE_HOST.arch, x86_64) {
 			LIBS += -L"$$_PRO_FILE_PWD_/lib/linux/x64"
 			QMAKE_LFLAGS += -Wl,--rpath=lib/linux/x64
