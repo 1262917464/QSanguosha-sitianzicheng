@@ -6643,6 +6643,111 @@ function SmartAI:canCanmou(to,use)
 	return true
 end
 
+-- ================= 小A（施小红）技能 AI =================
+
+-- 血溢（Huasheng）出牌阶段使用
+function SmartAI:useCardHuashengCard(card, use)
+    -- 如果是濒死响应，目标是濒死者；否则是自己
+    local target = self.room:getCurrentDyingPlayer()
+    if not target or not target:isAlive() then
+        target = self.player
+    end
+    if target and target:isAlive() and target:isWounded() then
+        use.card = card
+        use.to:append(target)
+    end
+end
+
+-- 血溢（Huasheng）响应桃时使用
+local old_peach = sgs.ai_skill_cardask.peach
+function sgs.ai_skill_cardask.peach(self, data, pattern, target)
+    local player = self.player
+    -- 1. 优先使用真正的桃牌
+    local peach_cards = self:getCard("Peach", true)
+    if #peach_cards > 0 then
+        return peach_cards[1]:toString()
+    end
+
+    -- 2. 尝试使用血溢（Huasheng）
+    if target and (self:isFriend(target) or target == player) then
+        if player:hasSkill("huasheng") and player:getMark("huasheng_count") < 3 then
+            if player:getMark("huasheng_used_this_round") == 0 then
+                if not player:isKongcheng() then
+                    -- 选择一张价值最低的手牌作为子牌
+                    local handcards = self:sortByKeepValue(player:getHandcards())
+                    local chosen = handcards[1]
+                    if chosen then
+                        return "@HuashengCard=" .. chosen:getEffectiveId()
+                    end
+                end
+            end
+        end
+    end
+
+    -- 3. 回退到原有逻辑（如果存在）
+    if old_peach then
+        return old_peach(self, data, pattern, target)
+    end
+    return "."
+end
+
+-- 注册 HuashengCard 的使用函数
+sgs.ai_skill_use_func["#HuashengCard"] = function(card, use, self)
+    self:useCardHuashengCard(card, use)
+end
+
+-- 设置 HuashengCard 的 UseValue 和 UsePriority（用于出牌阶段评估）
+sgs.ai_use_value["HuashengCard"] = function(self, card)
+    local value = 6
+    if self.player:isWounded() then
+        value = value + 4
+    end
+    if self:isWeak() then
+        value = value + 6
+    end
+    -- 如果还有很多手牌，价值降低（避免过度使用）
+    if self.player:getHandcardNum() > 3 then
+        value = value - 2
+    end
+    return value
+end
+sgs.ai_use_priority["HuashengCard"] = function(self, card)
+    return 1.0
+end
+
+-- 决断（AoQi）限定技 AI
+function sgs.ai_skill_invoke.aoqi(self, data)
+    local damage = data:toDamage()
+    local player = self.player
+    -- 如果此伤害会使自己死亡，且手牌中的桃不足以救治，则必定发动
+    local need_peach = damage.damage - player:getHp()
+    if need_peach > 0 then
+        local peach_num = self:getAllPeachNum()
+        if peach_num < need_peach then
+            return true
+        end
+    end
+
+    -- 如果伤害来源是敌人
+    if self:isEnemy(damage.from) then
+        -- 自身虚弱时发动
+        if self:isWeak() then
+            return true
+        end
+        -- 该伤害具有额外伤害加成（如酒杀、属性加成等）
+        if self:hasHeavyDamage(damage.from, damage.card, player) then
+            return true
+        end
+    end
+
+    -- 如果自己是主公且处于危险，发动
+    if isLord(player) and self:isWeak() then
+        return true
+    end
+
+    -- 默认不发动（保留技能）
+    return false
+end
 do
 sgs.ai_use_revises.god_sword = function(self,card,use)
 	if card:isKindOf("Slash") then
