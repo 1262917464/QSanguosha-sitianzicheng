@@ -362,7 +362,7 @@ public:
 };
 
 // ===== 自伤（已按需求修改为回合开始时触发）=====
-// ===== 自伤（回合开始时触发）=====
+// ===== 自伤（回合开始时触发，可弃置任意判定牌）=====
 class ZiShang : public TriggerSkill
 {
 public:
@@ -381,44 +381,48 @@ public:
     {
         if (player->getMaxHp() <= 1)
             return false;
-    
+
+        // ---------- 收集所有存活角色的判定牌 ----------
+        QList<int> allJudgeCards;
+        QMap<int, ServerPlayer *> cardOwner; // 牌ID -> 所属角色
+        foreach (ServerPlayer *p, room->getAlivePlayers()) {
+            foreach (int id, p->getJudgingAreaID()) {
+                allJudgeCards << id;
+                cardOwner[id] = p;
+            }
+        }
+
+        // 若场上没有判定牌，则不询问（技能无法发动）
+        if (allJudgeCards.isEmpty())
+            return false;
+
+        // ---------- 询问是否发动 ----------
         bool invoked = false;
         if (player->isOnline()) {
-            // 人类玩家使用 askForChoice 弹窗
             QString choice = room->askForChoice(player, "zishang", "yes+no", QVariant());
             invoked = (choice == "yes");
-            if (!invoked) return false;
         } else {
-            // AI 玩家走原逻辑
-            if (!player->askForSkillInvoke(this)) return false;
+            invoked = player->askForSkillInvoke(this);
         }
-    
-        // 发动技能
+
+        if (!invoked)
+            return false;
+
+        // ---------- 发动技能 ----------
         room->broadcastSkillInvoke(objectName());
         room->setPlayerProperty(player, "maxhp", player->getMaxHp() - 1);
-    
-        QList<ServerPlayer *> targets;
-        foreach (ServerPlayer *p, room->getAlivePlayers()) {
-            if (!p->getPile("judge").isEmpty())
-                targets << p;
+
+        // ---------- 弃置一张判定牌（直接列出所有判定牌） ----------
+        // 使用 AG 界面让玩家选择一张判定牌
+        room->fillAG(allJudgeCards, player, QList<int>(), player, "zishang");
+        int cardId = room->askForAG(player, allJudgeCards, true, "zishang");
+        room->clearAG(player);
+
+        if (cardId != -1 && cardOwner.contains(cardId)) {
+            ServerPlayer *owner = cardOwner[cardId];
+            room->throwCard(cardId, owner, player);
         }
-    
-        if (targets.isEmpty())
-            return true;
-    
-        ServerPlayer *target = room->askForPlayerChosen(player, targets, objectName(), "@zishang-choose-target", true, true);
-        if (!target)
-            return true;
-    
-        QList<int> judgeCards = target->getPile("judge");
-        if (judgeCards.isEmpty())
-            return true;
-    
-        int cardId = room->askForCardChosen(player, target, "j", objectName(), false, Card::MethodDiscard);
-        if (cardId < 0)
-            return true;
-    
-        room->throwCard(cardId, target, player);
+
         return true;
     }
 };
