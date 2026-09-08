@@ -5,10 +5,10 @@
 #include "standard-cards.h"
 #include "maneuvering.h"
 #include "clientplayer.h"
+#include "structs.h"
 #include <QDebug>
 
 // ================== 小A 技能 ==================
-// 勇略（锁定技）
 class NuoQi : public ProhibitSkill
 {
 public:
@@ -205,55 +205,50 @@ public:
 };
 
 // ================== 小施 技能 ==================
-// 怒怨
 class NuYuan : public TriggerSkill
 {
 public:
     NuYuan() : TriggerSkill("nuyuan")
     {
-        events << DamageInflicted;
-    }
-
-    virtual bool triggerable(const ServerPlayer *target) const
-    {
-        return target && target->isAlive();
+        events << DamageDone;
+        frequency = Frequent;
     }
 
     virtual bool trigger(TriggerEvent, Room *room, ServerPlayer *player, QVariant &data) const
     {
         DamageStruct damage = data.value<DamageStruct>();
-        if (damage.from && damage.from->hasSkill(objectName()) && damage.from != player && damage.damage == 0) {
-            // 伤害被防止（damage.damage 为 0）
-            if (damage.from->askForSkillInvoke(this, QVariant::fromValue(player))) {
-                room->broadcastSkillInvoke(objectName());
-                // 弃置受伤角色两张牌
-                int n = qMin(2, player->getCardCount(true));
-                if (n > 0) {
-                    QList<int> to_discard;
-                    for (int i = 0; i < n; ++i) {
-                        int id = room->askForCardChosen(damage.from, player, "he", objectName(), false, Card::MethodDiscard, to_discard);
-                        if (id < 0) break;
-                        to_discard << id;
-                    }
-                    if (!to_discard.isEmpty()) {
-                        DummyCard dummy(to_discard);
-                        room->throwCard(&dummy, player, damage.from);
-                    }
+        if (damage.from != player || damage.to == player || damage.damage == 0 || !damage.prevented)
+            return false;
+
+        if (player->askForSkillInvoke(this, QVariant::fromValue(damage.to))) {
+            room->broadcastSkillInvoke(objectName());
+            ServerPlayer *target = damage.to;
+            int maxCards = qMin(2, target->getCardCount(true));
+            if (maxCards > 0) {
+                QList<int> to_discard;
+                for (int i = 0; i < maxCards; ++i) {
+                    int id = room->askForCardChosen(player, target, "he", objectName(), false, Card::MethodDiscard, to_discard);
+                    if (id < 0) break;
+                    to_discard << id;
                 }
-                return true;
+                if (!to_discard.isEmpty()) {
+                    DummyCard dummy(to_discard);
+                    room->throwCard(&dummy, target, player);
+                }
             }
+            return true;
         }
         return false;
     }
 };
 
-// 天聪
+// 天聪：只监听受伤事件
 class TianCong : public TriggerSkill
 {
 public:
     TianCong() : TriggerSkill("tiancong")
     {
-        events << Damaged << HpLost;
+        events << Damaged;
         frequency = Frequent;
     }
 
@@ -264,51 +259,47 @@ public:
 
     virtual bool trigger(TriggerEvent, Room *room, ServerPlayer *player, QVariant &data) const
     {
-        // 伤害或体力流失量（无论1点还是多点，触发一次）
-        if (!player->askForSkillInvoke(this))
-            return false;
+        DamageStruct damage = data.value<DamageStruct>();
+        int times = damage.damage;
 
-        room->broadcastSkillInvoke(objectName());
+        for (int i = 0; i < times; ++i) {
+            if (player->isDead()) break;
+            if (!player->askForSkillInvoke(this))
+                continue;
 
-        // 选择至多两名角色
-        QList<ServerPlayer *> targets = room->getAlivePlayers();
-        targets.removeOne(player); // 通常不包括自己
-        if (targets.isEmpty()) return false;
+            room->broadcastSkillInvoke(objectName());
 
-        QList<ServerPlayer *> selected = room->askForPlayersChosen(player, targets, objectName(), 0, 2, "@tiancong-choose");
-        if (selected.isEmpty()) return false;
+            QList<ServerPlayer *> targets = room->getOtherPlayers(player);
+            QList<ServerPlayer *> selected = room->askForPlayersChosen(player, targets, objectName(), 0, 2, "@tiancong-choose");
+            if (selected.isEmpty()) continue;
 
-        // 收集所有选中的手牌
-        QList<int> all_hand;
-        foreach (ServerPlayer *p, selected) {
-            all_hand << p->handCards();
-        }
+            QList<int> all_hand;
+            foreach (ServerPlayer *p, selected)
+                all_hand << p->handCards();
 
-        if (all_hand.isEmpty()) return false;
+            if (all_hand.isEmpty()) continue;
 
-        // 从所有手牌中选择两张获得（如果不足两张则获得全部）
-        int want = qMin(2, all_hand.length());
-        QList<int> to_get;
-        while (to_get.length() < want) {
-            // 让玩家选择一张手牌
+            int want = qMin(2, all_hand.length());
+            QList<int> to_get;
             room->fillAG(all_hand, player, QList<int>(), player, objectName());
-            int id = room->askForAG(player, all_hand, true, objectName());
+            for (int j = 0; j < want; ++j) {
+                int id = room->askForAG(player, all_hand, (j > 0), objectName());
+                if (id == -1) break;
+                all_hand.removeOne(id);
+                to_get << id;
+            }
             room->clearAG(player);
-            if (id < 0) break; // 取消
-            all_hand.removeOne(id);
-            to_get << id;
-        }
 
-        if (!to_get.isEmpty()) {
-            DummyCard dummy(to_get);
-            player->obtainCard(&dummy);
+            if (!to_get.isEmpty()) {
+                DummyCard dummy(to_get);
+                player->obtainCard(&dummy);
+            }
         }
-
         return false;
     }
 };
 
-// 麒麟（延时锦囊无效 & 红色锦囊多目标）
+// 麒麟
 class QiLinProhibit : public ProhibitSkill
 {
 public:
@@ -319,6 +310,7 @@ public:
 
     virtual bool isProhibited(const Player *from, const Player *to, const Card *card, const QList<const Player *> &) const
     {
+        Q_UNUSED(from);
         if (to && to->hasSkill("qilin") && card->isKindOf("DelayedTrick"))
             return true;
         return false;
@@ -333,7 +325,7 @@ public:
         frequency = NotFrequent;
     }
 
-    int getExtraTargetNum(const Player *from, const Card *card) const
+    virtual int getExtraTargetNum(const Player *from, const Card *card) const
     {
         if (from->hasSkill("qilin") && card->isRed() && card->getTypeId() == Card::TypeTrick && !card->isKindOf("DelayedTrick"))
             return 1;
@@ -342,7 +334,8 @@ public:
 };
 
 // ================== 小红 技能 ==================
-// 扩军
+
+// 扩军：仅增加体力上限，不回复体力
 class KuoJun : public TriggerSkill
 {
 public:
@@ -352,84 +345,111 @@ public:
         frequency = Compulsory;
     }
 
-    virtual bool triggerable(const ServerPlayer *target) const
-    {
-        return target && target->isAlive() && target->hasSkill(objectName());
-    }
-
     virtual bool trigger(TriggerEvent, Room *room, ServerPlayer *player, QVariant &data) const
     {
         DamageStruct damage = data.value<DamageStruct>();
         if (damage.damage > 0) {
             int maxHp = player->getMaxHp();
             if (maxHp < 5) {
-                room->changeMaxHpForAwakenSkill(player, 1, objectName());
-                room->broadcastSkillInvoke(objectName());
                 room->sendCompulsoryTriggerLog(player, objectName());
+                room->broadcastSkillInvoke(objectName());
+                room->setPlayerProperty(player, "maxhp", maxHp + 1);
+                // 不回复体力
             }
         }
         return false;
     }
 };
 
-// 自伤
+// ===== 自伤（已按需求修改为回合开始时触发）=====
+// ===== 自伤（回合开始时触发）=====
 class ZiShang : public TriggerSkill
 {
 public:
     ZiShang() : TriggerSkill("zishang")
     {
-        events << DamageCaused;
-        frequency = NotCompulsory;
+        events << EventPhaseStart;
+        frequency = Frequent;
     }
 
     virtual bool triggerable(const ServerPlayer *target) const
     {
-        return target && target->isAlive() && target->hasSkill(objectName());
+        return target && target->isAlive() && target->hasSkill(objectName()) && target->getPhase() == Player::Start;
     }
 
-    virtual bool trigger(TriggerEvent, Room *room, ServerPlayer *player, QVariant &data) const
+    virtual bool trigger(TriggerEvent, Room *room, ServerPlayer *player, QVariant &) const
     {
-        DamageStruct damage = data.value<DamageStruct>();
-        if (damage.from != player || damage.to == player || damage.chain || damage.transfer)
+        if (player->getMaxHp() <= 1)
             return false;
-
-        if (player->askForSkillInvoke(this, data)) {
-            room->broadcastSkillInvoke(objectName());
-            // 失去1点体力
-            room->loseHp(HpLostStruct(player, 1, objectName(), player));
-            // 伤害+1
-            damage.damage++;
-            data = QVariant::fromValue(damage);
-            return true;
+    
+        bool invoked = false;
+        if (player->isOnline()) {
+            // 人类玩家使用 askForChoice 弹窗
+            QString choice = room->askForChoice(player, "zishang", "yes+no", QVariant());
+            invoked = (choice == "yes");
+            if (!invoked) return false;
+        } else {
+            // AI 玩家走原逻辑
+            if (!player->askForSkillInvoke(this)) return false;
         }
-        return false;
+    
+        // 发动技能
+        room->broadcastSkillInvoke(objectName());
+        room->setPlayerProperty(player, "maxhp", player->getMaxHp() - 1);
+    
+        QList<ServerPlayer *> targets;
+        foreach (ServerPlayer *p, room->getAlivePlayers()) {
+            if (!p->getPile("judge").isEmpty())
+                targets << p;
+        }
+    
+        if (targets.isEmpty())
+            return true;
+    
+        ServerPlayer *target = room->askForPlayerChosen(player, targets, objectName(), "@zishang-choose-target", true, true);
+        if (!target)
+            return true;
+    
+        QList<int> judgeCards = target->getPile("judge");
+        if (judgeCards.isEmpty())
+            return true;
+    
+        int cardId = room->askForCardChosen(player, target, "j", objectName(), false, Card::MethodDiscard);
+        if (cardId < 0)
+            return true;
+    
+        room->throwCard(cardId, target, player);
+        return true;
     }
 };
-
-// 管教
+// 管教：限定技
 class GuanJiao : public TriggerSkill
 {
 public:
     GuanJiao() : TriggerSkill("guanjiao")
     {
-        events << DamageInflicted;
-        frequency = NotCompulsory;
+        events << DamageDone;
+        frequency = Limited;
+        limit_mark = "@guanjiao";
     }
 
     virtual bool triggerable(const ServerPlayer *target) const
     {
-        return target && target->isAlive();
+        return target && target->isAlive() && target->hasSkill(objectName()) && target->getMark(limit_mark) > 0;
     }
 
     virtual bool trigger(TriggerEvent, Room *room, ServerPlayer *player, QVariant &data) const
     {
         DamageStruct damage = data.value<DamageStruct>();
-        if (damage.from && damage.from->hasSkill(objectName()) && damage.from != player && damage.damage == 0) {
-            if (damage.from->askForSkillInvoke(this, QVariant::fromValue(player))) {
-                room->broadcastSkillInvoke(objectName());
-                damage.from->drawCards(2, objectName());
-                return true;
-            }
+        if (damage.from != player || !damage.prevented || damage.damage == 0)
+            return false;
+
+        if (player->askForSkillInvoke(this, data)) {
+            room->broadcastSkillInvoke(objectName());
+            room->removePlayerMark(player, limit_mark);
+            player->drawCards(2, objectName());
+            room->sendCompulsoryTriggerLog(player, objectName());
+            return true;
         }
         return false;
     }
@@ -455,14 +475,13 @@ ShixiaohongPackage::ShixiaohongPackage()
     xiao_shi->addSkill(new TianCong);
     xiao_shi->addSkill(new QiLinProhibit);
     xiao_shi->addSkill(new QiLinTargetMod);
-    // 关联麒麟的两个子技能
     related_skills.insert("qilin", "#qilin-prohibit");
     related_skills.insert("qilin", "#qilin-target");
 
     // ---- 小红 ----
     General *xiao_hong = new General(this, "xiao_hong", "shu", 3, false);
     xiao_hong->addSkill(new KuoJun);
-    xiao_hong->addSkill(new ZiShang);
+    xiao_hong->addSkill(new ZiShang);      // 使用更新后的自伤技能
     xiao_hong->addSkill(new GuanJiao);
 }
 
