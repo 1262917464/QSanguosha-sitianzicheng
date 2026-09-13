@@ -1,9 +1,43 @@
+-- ==================== 施小红扩展包 AI ====================
+-- 覆盖小A、小施、小红三个武将
+-- 兼容单将/双将模式，所有 handCards():first() 访问前均做空表检查
+
 -- ==================== 小A 技能 AI ====================
 
--- 血溢 (huasheng) 的技能卡使用：出牌阶段对自己或受伤队友使用
+-- 血溢：AI 出牌阶段主动使用（通过 ai_fill_skill 挂钩）
+sgs.ai_fill_skill.huasheng = function(self, inclusive)
+    if self.player:getMark("huasheng_count") >= 3 then return nil end
+    if self.player:getMark("huasheng_used_this_round") > 0 then return nil end
+    if self.player:isKongcheng() then return nil end
+
+    -- 判断是否真有必要发动（自己或队友受伤严重）
+    local need_heal = false
+    if self.player:isWounded() and (self:isWeak() or self.player:getLostHp() >= 2) then
+        need_heal = true
+    end
+    if not need_heal then
+        for _, friend in ipairs(self.friends) do
+            if friend:isWounded() and self:isWeak(friend) then
+                need_heal = true
+                break
+            end
+        end
+    end
+    if not need_heal then return nil end
+
+    -- 选价值最低的手牌作为消耗
+    local handcards = sgs.QList2Table(self.player:getHandcards())
+    if #handcards == 0 then return nil end
+    self:sortByKeepValue(handcards)
+    return sgs.Card_Parse("@HuashengCard=" .. handcards[1]:getEffectiveId())
+end
+
+-- 血溢：技能卡的使用函数（决定目标）
 sgs.ai_skill_use_func["#HuashengCard"] = function(card, use, self)
+    if self.player:isKongcheng() then return end
+
     local target = nil
-    -- 优先选择受伤且血量较低的队友
+    -- 优先给受伤的弱队友
     local wounded_friends = {}
     for _, friend in ipairs(self.friends) do
         if friend:isWounded() and friend ~= self.player then
@@ -14,7 +48,7 @@ sgs.ai_skill_use_func["#HuashengCard"] = function(card, use, self)
         self:sort(wounded_friends, "hp")
         target = wounded_friends[1]
     end
-    -- 如果没有受伤队友，考虑自己是否受伤
+    -- 否则给自己（如果受伤）
     if not target and self.player:isWounded() then
         target = self.player
     end
@@ -24,78 +58,59 @@ sgs.ai_skill_use_func["#HuashengCard"] = function(card, use, self)
     end
 end
 
--- 血溢：出牌阶段是否发动回血
-sgs.ai_skill_invoke.huasheng = function(self, data)
+-- 血溢：响应濒死时的出牌（当作桃使用）
+sgs.ai_skill_cardask.huasheng = function(self, data, pattern, target)
     local player = self.player
-    if player:getMark("huasheng_count") >= 3 then
-        return false
-    end
-    if player:getMark("huasheng_used_this_round") > 0 then
-        return false
-    end
-    -- 如果自己或队友受伤严重，发动
-    if player:isWounded() and self:isWeak() then
-        return true
-    end
-    for _, friend in ipairs(self.friends) do
-        if friend:isWounded() and self:isWeak(friend) then
-            return true
-        end
-    end
-    -- 如果手牌溢出，也可以发动
-    if self:getOverflow() > 0 then
-        return true
-    end
-    return false
+    if player:getMark("huasheng_count") >= 3 then return "." end
+    if player:getMark("huasheng_used_this_round") > 0 then return "." end
+    if not target or target:isDead() then return "." end
+    -- 只救自己或友方
+    if target ~= player and not self:isFriend(target) then return "." end
+    -- 有真桃优先用真桃
+    if self:getCard("Peach") then return "." end
+    -- 只在关键目标濒死时才用血溢替代
+    local worth = (target == player) or isLord(target) or self:isWeak(target)
+    if not worth then return "." end
+    -- 安全取第一张手牌
+    local handcards = player:handCards()
+    if handcards:isEmpty() then return "." end
+    local cards = sgs.QList2Table(handcards)
+    self:sortByKeepValue(cards)
+    if #cards == 0 then return "." end
+    return "@HuashengCard=" .. cards[1]:getEffectiveId()
 end
 
--- 血溢：作为桃响应濒死
-sgs.ai_skill_cardask["huasheng"] = function(self, data, pattern, target)
-    local player = self.player
-    if player:getMark("huasheng_count") >= 3 then
-        return "."
-    end
-    if player:getMark("huasheng_used_this_round") > 0 then
-        return "."
-    end
-    if not target or target:isDead() then
-        return "."
-    end
-    -- 只救自己和友方
-    if target ~= player and not self:isFriend(target) then
-        return "."
-    end
-    -- 如果自己有真正的桃，优先用桃
-    local peach = self:getCard("Peach")
-    if peach then
-        return "."
-    end
-    -- 判断是否值得救：如果是自己或主公，尽量救
-    if target == player or isLord(target) then
-        return "@HuashengCard=" .. self.player:handCards():first():getEffectiveId()
-    end
-    -- 如果是弱队友，救
-    if self:isWeak(target) then
-        return "@HuashengCard=" .. self.player:handCards():first():getEffectiveId()
-    end
-    return "."
-end
-
--- 血溢：选择要消耗的手牌（弃掉价值最低的牌）
+-- 血溢：选牌丢弃（AI 需要消耗一张手牌时）
 sgs.ai_skill_cardchosen.huasheng = function(self, who, flags)
     local cards = sgs.QList2Table(who:getHandcards())
+    if #cards == 0 then return -1 end
     self:sortByKeepValue(cards)
-    if #cards > 0 then
-        return cards[1]:getEffectiveId()
-    end
-    return -1
+    return cards[1]:getEffectiveId()
 end
 
--- 决断 (aoqi)：限定技，受到伤害时令伤害为0
+-- 血溢：使用价值 / 优先级（出牌阶段的估值）
+sgs.ai_use_value["HuashengCard"] = function(self, card)
+    local value = 6
+    if self.player:isWounded() then value = value + 4 end
+    if self:isWeak() then value = value + 6 end
+    if self.player:getHandcardNum() > 3 then value = value - 2 end
+    return value
+end
+
+sgs.ai_use_priority["HuashengCard"] = function(self, card)
+    -- 濒死时优先级拉满
+    if self.room:getCurrentDyingPlayer() then
+        return 10
+    end
+    return 1.0
+end
+
+-- 决断：限定技，受到致命伤害或敌方重击时发动
 sgs.ai_skill_invoke.aoqi = function(self, data)
-    local player = self.player
     local damage = data:toDamage()
-    -- 如果此伤害会致命，且手牌中桃不足以自救，必定发动
+    local player = self.player
+
+    -- 致命伤害且桃不够救 -> 必定发动
     local need_peach = damage.damage - player:getHp()
     if need_peach > 0 then
         local peach_num = self:getAllPeachNum()
@@ -103,68 +118,52 @@ sgs.ai_skill_invoke.aoqi = function(self, data)
             return true
         end
     end
-    -- 如果伤害来源是敌人，且自身虚弱，发动
+
+    -- 敌方重击
     if damage.from and self:isEnemy(damage.from) then
-        if self:isWeak() then
-            return true
-        end
-        -- 如果伤害有加成（酒杀等），发动
-        if self:hasHeavyDamage(damage.from, damage.card, player) then
-            return true
-        end
+        if self:isWeak() then return true end
+        if self:hasHeavyDamage(damage.from, damage.card, player) then return true end
     end
-    -- 如果自己是主公且处于危险，发动
-    if isLord(player) and self:isWeak() then
-        return true
-    end
+
+    -- 主公危险
+    if isLord(player) and self:isWeak() then return true end
+
     return false
 end
+
 
 -- ==================== 小施 技能 AI ====================
 
--- 怒怨 (nuyuan)：造成伤害后，弃置目标最多2张牌
+-- 怒怨：造成伤害后，弃置目标最多2张牌
 sgs.ai_skill_invoke.nuyuan = function(self, data)
     local damage = data:toDamage()
-    if not damage.to or damage.to:isDead() then
-        return false
-    end
-    if damage.to == self.player then
-        return false
-    end
-    if not self:isEnemy(damage.to) then
-        return false
-    end
-    -- 如果目标手牌/装备有威胁，发动
+    if not damage.to or damage.to:isDead() then return false end
+    if damage.to == self.player then return false end
+    if not self:isEnemy(damage.to) then return false end
+
+    -- 有威胁牌 / 手牌少 / 目标虚弱 -> 值得发动
     if self:getDangerousCard(damage.to) or self:getValuableCard(damage.to) then
         return true
     end
-    -- 如果目标手牌不多，弃牌收益大
-    if damage.to:getHandcardNum() <= 2 then
-        return true
-    end
-    -- 如果目标是虚弱状态，发动
-    if self:isWeak(damage.to) then
-        return true
-    end
+    if damage.to:getHandcardNum() <= 2 then return true end
+    if self:isWeak(damage.to) then return true end
     return false
 end
 
--- 怒怨：选择弃牌目标（已被玩家选择，此处为确定弃哪些牌）
+-- 怒怨：选弃牌（优先桃/闪/无懈）
 sgs.ai_skill_cardchosen.nuyuan = function(self, who, flags)
-    -- 优先弃手牌（特别是桃、闪等关键牌）
+    -- 优先弃手牌中的关键牌
     if who:getHandcardNum() > 0 then
         local cards = sgs.QList2Table(who:getHandcards())
-        -- 优先弃已知的桃、闪、无懈
         for _, c in ipairs(cards) do
             if isCard("Peach", c, who) or isCard("Jink", c, who) or isCard("Nullification", c, who) then
                 return c:getEffectiveId()
             end
         end
-        -- 弃价值最低的手牌
         self:sortByKeepValue(cards)
         return cards[1]:getEffectiveId()
     end
-    -- 如果没有手牌，弃装备
+    -- 没手牌则弃装备
     if who:getEquips():length() > 0 then
         local equips = sgs.QList2Table(who:getEquips())
         self:sortByKeepValue(equips)
@@ -173,41 +172,36 @@ sgs.ai_skill_cardchosen.nuyuan = function(self, who, flags)
     return -1
 end
 
--- 天聪 (tiancong)：受伤时，选1-2名角色，各拿其最多2张手牌
+-- 天聪：受伤后选人拿牌
 sgs.ai_skill_invoke.tiancong = function(self, data)
     local damage = data:toDamage()
-    -- 如果伤害来源是敌人，且自己不是太虚弱，发动拿牌
+    -- 敌人打你 -> 拿敌人的牌
     if damage.from and self:isEnemy(damage.from) then
         if self:isWeak() then
-            -- 如果敌人手牌很多，值得冒险
-            if damage.from:getHandcardNum() >= 3 then
-                return true
-            end
-            return false
+            -- 自身虚弱时只在敌人牌多时搏一把
+            return damage.from:getHandcardNum() >= 3
         end
         return true
     end
-    -- 如果伤害来源是友方，不发动（避免拿队友牌）
+    -- 友方打你 -> 不拿队友的牌
     if damage.from and self:isFriend(damage.from) then
         return false
     end
-    -- 中立目标，如果有手牌且自己需要牌，发动
+    -- 中立来源：需要牌且对方有牌 -> 发动
     if damage.from and damage.from:getHandcardNum() > 0 and self:getOverflow() < 0 then
         return true
     end
     return false
 end
 
--- 天聪：选择目标（从敌人手牌多的优先）
+-- 天聪：选目标（优先敌人）
 sgs.ai_skill_playerchosen.tiancong = function(self, targets)
     local target_list = sgs.QList2Table(targets)
-    -- 优先选敌人
+    -- 优先敌人
     for _, p in ipairs(target_list) do
-        if self:isEnemy(p) and p:getHandcardNum() > 0 then
-            return p
-        end
+        if self:isEnemy(p) and p:getHandcardNum() > 0 then return p end
     end
-    -- 其次选手牌多的友方（但如果友方需要手牌，则跳过）
+    -- 其次手牌多的友方（前提是友方不需要留牌）
     self:sort(target_list, "handcard", true)
     for _, p in ipairs(target_list) do
         if self:isFriend(p) and not self:needKongcheng(p, true) and p:getHandcardNum() >= 2 then
@@ -217,57 +211,53 @@ sgs.ai_skill_playerchosen.tiancong = function(self, targets)
     return nil
 end
 
--- 天聪：选择要拿的牌（选价值高的）
+-- 天聪：选牌（优先桃/闪/无懈等高价值牌）
 sgs.ai_skill_askforag.tiancong = function(self, card_ids)
     local cards = {}
     for _, id in ipairs(card_ids) do
         table.insert(cards, sgs.Sanguosha:getCard(id))
     end
-    self:sortByKeepValue(cards, true)
-    -- 优先拿桃、闪、无懈
+    if #cards == 0 then return -1 end
+    -- 优先关键牌
     for _, c in ipairs(cards) do
         if isCard("Peach", c, self.player) or isCard("Jink", c, self.player) or isCard("Nullification", c, self.player) then
             return c:getEffectiveId()
         end
     end
-    if #cards > 0 then
-        return cards[1]:getEffectiveId()
-    end
-    return -1
+    -- 否则取价值最高的
+    self:sortByKeepValue(cards, true)
+    return cards[1]:getEffectiveId()
 end
 
--- 麒麟 (qilin)：红锦囊额外指定目标，延时锦囊无效（被动），此处只需注册额外目标选择
+-- 麒麟：红锦囊额外目标选择
 sgs.ai_skill_playerchosen.qilin = function(self, targets)
     local target_list = sgs.QList2Table(targets)
-    -- 优先选敌人作为额外目标
+    -- 优先敌人
     for _, p in ipairs(target_list) do
-        if self:isEnemy(p) then
-            return p
-        end
+        if self:isEnemy(p) then return p end
     end
-    -- 其次选中立或弱友方（如果是增益锦囊）
+    -- 其次中立的弱者
     for _, p in ipairs(target_list) do
-        if not self:isFriend(p) and self:isWeak(p) then
-            return p
-        end
+        if not self:isFriend(p) and self:isWeak(p) then return p end
     end
-    -- 选防御最低的
+    if #target_list == 0 then return nil end
+    -- 最后选防御最差的
     self:sort(target_list, "defense")
     return target_list[1]
 end
 
+
 -- ==================== 小红 技能 AI ====================
 
--- 扩军 (kuojun)：受伤后体力上限+1（被动，自动触发，无需AI）
+-- 扩军（kuojun）为被动技能，无需 AI 逻辑
 
--- 自伤 (zishang)：回合开始时，弃置一张判定牌，体力上限-1
+-- 自伤：回合开始弃判定牌、减体力上限
 sgs.ai_skill_invoke.zishang = function(self, data)
     local player = self.player
-    -- 如果体力上限已经很低（<=2），不发动
-    if player:getMaxHp() <= 2 then
-        return false
-    end
-    -- 检查场上是否有负面判定牌
+    -- 体力上限已经很低，不再发动
+    if player:getMaxHp() <= 2 then return false end
+
+    -- 检查场上是否有负面判定牌（自己或友方）
     local has_bad_judge = false
     for _, p in sgs.qlist(self.room:getAlivePlayers()) do
         for _, judge in sgs.qlist(p:getJudgingArea()) do
@@ -282,27 +272,23 @@ sgs.ai_skill_invoke.zishang = function(self, data)
                 break
             end
         end
-        if has_bad_judge then
-            break
-        end
+        if has_bad_judge then break end
     end
-    if not has_bad_judge then
-        return false
-    end
-    -- 如果自己血量健康（>2）且场上确实有负面判定，发动
-    if player:getHp() > 2 then
-        return true
-    end
-    -- 如果自己血量低但有桃保命，也可发动
-    if self:getCardsNum("Peach") > 0 and player:getHp() > 1 then
-        return true
-    end
+    if not has_bad_judge then return false end
+
+    -- 血量健康 -> 放心发动
+    if player:getHp() > 2 then return true end
+    -- 血量低但有桃保命 -> 也可发动
+    if self:getCardsNum("Peach") > 0 and player:getHp() > 1 then return true end
+
     return false
 end
 
--- 自伤：选择要弃置的判定牌（优先弃敌方的乐/兵）
+-- 自伤：选择弃哪张判定牌
 sgs.ai_skill_cardchosen.zishang = function(self, who, flags)
     local priority = {"Indulgence", "SupplyShortage", "Lightning"}
+
+    -- 优先弃敌方的兵/乐/闪电
     for _, type_name in ipairs(priority) do
         for _, judge in sgs.qlist(who:getJudgingArea()) do
             if judge:isKindOf(type_name) and self:isEnemy(who) then
@@ -310,7 +296,7 @@ sgs.ai_skill_cardchosen.zishang = function(self, who, flags)
             end
         end
     end
-    -- 如果是友方的判定牌，弃乐（对自己不利的）
+    -- 再弃友方的（如自己或友方身上的乐/兵）
     for _, type_name in ipairs(priority) do
         for _, judge in sgs.qlist(who:getJudgingArea()) do
             if judge:isKindOf(type_name) and self:isFriend(who) then
@@ -318,89 +304,43 @@ sgs.ai_skill_cardchosen.zishang = function(self, who, flags)
             end
         end
     end
-    -- 默认弃第一张判定牌
+    -- 兜底：取第一张
     if who:getJudgingArea():length() > 0 then
         return who:getJudgingArea():at(0):getEffectiveId()
     end
     return -1
 end
 
--- 管教 (guanjiao)：限定技，伤害被取消时摸2
-sgs.ai_skill_invoke.guanjiao = function(self, data)
-    local damage = data:toDamage()
-    if not damage.to or damage.to:isDead() then
-        return false
-    end
-    -- 如果伤害来源是敌人且自己受伤，发动
-    if damage.from and self:isEnemy(damage.from) then
-        if self:isWeak() or damage.damage >= 2 then
-            return true
+-- 自伤：AI 走 askForChoice 分支时的选择（真人客户端一般不需要，但保留兜底）
+sgs.ai_skill_choice.zishang = function(self, choices, data)
+    if self.player:getMaxHp() <= 2 then return "no" end
+    for _, p in sgs.qlist(self.room:getAlivePlayers()) do
+        if self:isFriend(p) then
+            for _, judge in sgs.qlist(p:getJudgingArea()) do
+                if judge:isKindOf("Indulgence") or judge:isKindOf("SupplyShortage") then
+                    return "yes"
+                end
+                if judge:isKindOf("Lightning") and (p == self.player or self:isWeak(p)) then
+                    return "yes"
+                end
+            end
         end
     end
-    -- 如果是自己被伤害取消（如通过其他技能），且自己需要牌，发动
+    return "no"
+end
+
+-- 管教：限定技（伤害被取消时摸2）
+sgs.ai_skill_invoke.guanjiao = function(self, data)
+    local damage = data:toDamage()
+    if not damage.to or damage.to:isDead() then return false end
+
+    -- 敌人被取消伤害且自己虚弱/重击时，抓机会摸牌
+    if damage.from and self:isEnemy(damage.from) then
+        if self:isWeak() or damage.damage >= 2 then return true end
+    end
+    -- 自己被取消伤害且手牌溢出，摸牌收益大
     if damage.to == self.player and self:getOverflow() < 0 then
         return true
     end
     return false
-end
-
--- ==================== 使用优先级配置 ====================
-
-sgs.ai_use_priority["HuashengCard"] = function(self, card)
-    -- 濒死时高优先级，出牌阶段中等
-    if self.room:getCurrentDyingPlayer() then
-        return 10
-    end
-    return 1.0
-end
-
-sgs.ai_use_value["HuashengCard"] = function(self, card)
-    local value = 6
-    if self.player:isWounded() then
-        value = value + 4
-    end
-    if self:isWeak() then
-        value = value + 6
-    end
-    if self.player:getHandcardNum() > 3 then
-        value = value - 2
-    end
-    return value
-end
-
--- ==================== 血溢：AI 出牌阶段主动使用 ====================
-sgs.ai_fill_skill.huasheng = function(self, inclusive)
-    if self.player:getMark("huasheng_count") >= 3 then
-        return nil
-    end
-    if self.player:getMark("huasheng_used_this_round") > 0 then
-        return nil
-    end
-    if self.player:isKongcheng() then
-        return nil
-    end
-    -- 判断是否有必要发动（自己或队友受伤）
-    local need_heal = false
-    if self.player:isWounded() and (self:isWeak() or self.player:getLostHp() >= 2) then
-        need_heal = true
-    end
-    if not need_heal then
-        for _, friend in ipairs(self.friends) do
-            if friend:isWounded() and self:isWeak(friend) then
-                need_heal = true
-                break
-            end
-        end
-    end
-    if not need_heal then
-        return nil
-    end
-    -- 选择一张价值最低的手牌作为消耗
-    local handcards = sgs.QList2Table(self.player:getHandcards())
-    self:sortByKeepValue(handcards)
-    if #handcards > 0 then
-        local card = handcards[1]
-        return sgs.Card_Parse("@HuashengCard=" .. card:getEffectiveId())
-    end
-    return nil
 end

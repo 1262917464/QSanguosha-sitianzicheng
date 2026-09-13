@@ -152,6 +152,7 @@ public:
     }
 };
 
+// ⚠️ 关键修复：加上 hasSkill 检查，避免双将模式下对所有玩家的 Start 阶段误触发
 class HuashengReset : public TriggerSkill
 {
 public:
@@ -163,7 +164,9 @@ public:
 
     virtual bool triggerable(const ServerPlayer *target) const
     {
-        return target && target->isAlive() && target->getPhase() == Player::Start;
+        return target && target->isAlive()
+            && target->hasSkill(objectName())
+            && target->getPhase() == Player::Start;
     }
 
     virtual bool trigger(TriggerEvent, Room *, ServerPlayer *player, QVariant &) const
@@ -361,8 +364,7 @@ public:
     }
 };
 
-// ===== 自伤（已按需求修改为回合开始时触发）=====
-// ===== 自伤（回合开始时触发，可弃置任意判定牌）=====
+// 自伤（回合开始时触发，可弃置任意判定牌）
 class ZiShang : public TriggerSkill
 {
 public:
@@ -392,13 +394,13 @@ public:
             }
         }
 
-        // 若场上没有判定牌，则不询问（技能无法发动）
         if (allJudgeCards.isEmpty())
             return false;
 
         // ---------- 询问是否发动 ----------
         bool invoked = false;
-        if (player->isOnline()) {
+        // 使用 getState()=="online" 判断真人玩家（比 isOnline() 更通用、更安全）
+        if (player->getState() == "online") {
             QString choice = room->askForChoice(player, "zishang", "yes+no", QVariant());
             invoked = (choice == "yes");
         } else {
@@ -412,8 +414,7 @@ public:
         room->broadcastSkillInvoke(objectName());
         room->setPlayerProperty(player, "maxhp", player->getMaxHp() - 1);
 
-        // ---------- 弃置一张判定牌（直接列出所有判定牌） ----------
-        // 使用 AG 界面让玩家选择一张判定牌
+        // ---------- 弃置一张判定牌 ----------
         room->fillAG(allJudgeCards, player, QList<int>(), player, "zishang");
         int cardId = room->askForAG(player, allJudgeCards, true, "zishang");
         room->clearAG(player);
@@ -426,6 +427,7 @@ public:
         return true;
     }
 };
+
 // 管教：限定技
 class GuanJiao : public TriggerSkill
 {
@@ -472,6 +474,8 @@ ShixiaohongPackage::ShixiaohongPackage()
     xiao_a->addSkill(new HuashengReset);
     xiao_a->addSkill(new AoQi);
     addMetaObject<HuashengCard>();
+    // ⚠️ 关键修复：注册隐藏技能关联，确保双将/多将模式下 #huasheng_reset 能被正确触发
+    related_skills.insert("huasheng", "#huasheng_reset");
 
     // ---- 小施 ----
     General *xiao_shi = new General(this, "xiao_shi", "wei", 4);
@@ -483,9 +487,10 @@ ShixiaohongPackage::ShixiaohongPackage()
     related_skills.insert("qilin", "#qilin-target");
 
     // ---- 小红 ----
-    General *xiao_hong = new General(this, "xiao_hong", "shu", 3, false);
+    // 修正性别：小红为女性（true）
+    General *xiao_hong = new General(this, "xiao_hong", "shu", 3, true);
     xiao_hong->addSkill(new KuoJun);
-    xiao_hong->addSkill(new ZiShang);      // 使用更新后的自伤技能
+    xiao_hong->addSkill(new ZiShang);
     xiao_hong->addSkill(new GuanJiao);
 }
 
