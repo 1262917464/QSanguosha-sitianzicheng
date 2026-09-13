@@ -88,6 +88,21 @@ static QString scaleScrollBarQss(const QString &qss, double mag)
 	return result;
 }
 
+// 安全获取武将 brief name。
+// 暗将模式 / 发牌阶段:某些玩家可能还没有分配武将(ClientPlayer::getGeneral() 返回
+// nullptr),直接解引用 ->getBriefName() 会 SIGSEGV。这里做空检查,退化时用玩家
+// 屏幕名(或 objectName)兜底,既保 UI 稳定又不影响正常路径。
+static QString safeGeneralBriefName(const ClientPlayer *p, const QString &fallback = QString())
+{
+	if (!p) return fallback;
+	const General *g = p->getGeneral();
+	if (!g) {
+		QString screen = p->screenName();
+		if (!screen.isEmpty()) return screen;
+		return fallback.isEmpty() ? p->objectName() : fallback;
+	}
+	return g->getBriefName();
+}
 
 RoomScene::RoomScene(QMainWindow*main_window)
 	: main_window(main_window),m_tableBgPixmap(1,1),m_tableBgPixmapOrig(1,1),game_started(false)
@@ -2489,6 +2504,8 @@ void RoomScene::loseCards(int moveId,QList<CardsMoveStruct> card_moves)
 	}
 }
 
+// 使用 safeGeneralBriefName 兜底:暗将/发牌期 getGeneral() 可能是 nullptr,
+// 原来直接解引用 ->getBriefName() 会 SIGSEGV(双将+暗将模式实测必崩)。
 QString RoomScene::_translateMovement(const CardsMoveStruct&move)
 {
 	if(move.reason.m_reason==CardMoveReason::S_REASON_UNKNOWN) return "";
@@ -2496,17 +2513,17 @@ QString RoomScene::_translateMovement(const CardsMoveStruct&move)
 	QString playerName,targetName;
 
 	if(move.reason.m_playerId==Self->objectName())
-		playerName = QString("%1(%2)").arg(Self->getGeneral()->getBriefName()).arg(Sanguosha->translate("yourself"));
+		playerName = QString("%1(%2)").arg(safeGeneralBriefName(Self)).arg(Sanguosha->translate("yourself"));
 	else{
 		Photo*srcPhoto = name2photo[move.reason.m_playerId];
-		if(srcPhoto) playerName = srcPhoto->getPlayer()->getGeneral()->getBriefName();
+		if(srcPhoto) playerName = safeGeneralBriefName(srcPhoto->getPlayer(), move.reason.m_playerId);
 	}
 
 	if(move.reason.m_targetId==Self->objectName())
-		targetName = QString("%1%2(%3)").arg(Sanguosha->translate("use upon")).arg(Self->getGeneral()->getBriefName()).arg(Sanguosha->translate("yourself"));
+		targetName = QString("%1%2(%3)").arg(Sanguosha->translate("use upon")).arg(safeGeneralBriefName(Self)).arg(Sanguosha->translate("yourself"));
 	else{
 		Photo*dstPhoto = name2photo[move.reason.m_targetId];
-		if(dstPhoto) targetName = Sanguosha->translate("use upon").append(dstPhoto->getPlayer()->getGeneral()->getBriefName());
+		if(dstPhoto) targetName = Sanguosha->translate("use upon").append(safeGeneralBriefName(dstPhoto->getPlayer(), move.reason.m_targetId));
 	}
 
 	QString result(playerName+targetName);
@@ -6012,6 +6029,3 @@ void RoomScene::addHeroSkinContainer(ClientPlayer *player,
         }
     }
 }
-
-
-
