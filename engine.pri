@@ -78,6 +78,7 @@ ENGINE_SOURCES = \
 	src/package/yinhu.cpp \
 	src/package/maotu.cpp \
 	src/package/dream.cpp \
+	src/package/shixiaohong.cpp \
 	src/scenario/boss-mode-scenario.cpp \
 	src/scenario/couple-scenario.cpp \
 	src/scenario/guandu-scenario.cpp \
@@ -183,6 +184,7 @@ ENGINE_HEADERS = \
 	src/package/yinhu.h \
 	src/package/maotu.h \
 	src/package/dream.h \
+	src/package/shixiaohong.h \
 	src/scenario/boss-mode-scenario.h \
 	src/scenario/couple-scenario.h \
 	src/scenario/guandu-scenario.h \

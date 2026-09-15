@@ -177,6 +177,23 @@ int main(int argc, char *argv[])
     CrashHandler::setVersion(Sanguosha->getVersionNumber().toUtf8().constData());
 
     Config.init();
+    // 若为服务器模式，则直接启动服务器并返回，跳过 GUI 初始化
+    if (qApp->arguments().contains("-server")) {
+        ServerLog::init();  // 日志系统可能仍需要
+        Server *server = new Server(qApp);
+        printf("Server is starting on port %u\n", Config.ServerPort);
+        if (server->listen())
+            printf("Starting successfully\n");
+        else {
+            delete server;
+            printf("Starting failed!\n");
+        }
+        int ret = qApp->exec();
+        CrashHandler::beginShutdown();
+        ServerLog::shutdown();
+        return ret;
+    }
+
     applyColorScheme(Config.ColorScheme);
     qApp->setFont(Config.AppFont);
     BanPair::loadBanPairs();
@@ -185,22 +202,22 @@ int main(int argc, char *argv[])
     // banner 段需要 Engine 版本号 + Settings 配置摘要,二者都已就绪。
     ServerLog::init();
 
-    if (qApp->arguments().contains("-server")) {
-        Server *server = new Server(qApp);
-        printf("Server is starting on port %u\n", Config.ServerPort);
-
-        if (server->listen())
-            printf("Starting successfully\n");
-        else {
-            delete server;
-            printf("Starting failed!\n");
-        }
-
-        int ret = qApp->exec();
-        CrashHandler::beginShutdown(); // 进入正常关闭流程,退出清理阶段的崩溃不再上报
-        ServerLog::shutdown();
-        return ret;
-    }
+//    if (qApp->arguments().contains("-server")) {
+//        Server *server = new Server(qApp);
+//        printf("Server is starting on port %u\n", Config.ServerPort);
+//
+//        if (server->listen())
+//            printf("Starting successfully\n");
+//        else {
+//            delete server;
+//            printf("Starting failed!\n");
+//        }
+//
+//        int ret = qApp->exec();
+//        CrashHandler::beginShutdown(); // 进入正常关闭流程,退出清理阶段的崩溃不再上报
+//        ServerLog::shutdown();
+//        return ret;
+//    }
 
     QFile file("qss/sanguosha.qss");
     if (file.open(QIODevice::ReadOnly)) {

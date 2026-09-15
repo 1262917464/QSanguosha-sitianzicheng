@@ -10,6 +10,9 @@
 ----------
 
 三国杀是现行比较流行的棋牌游戏，也是网络游戏，而本项目尝试克隆网络版三国杀。整个项目用C++编写，使用Qt图形框架作为游戏引擎。我们曾经尝试过其他开源游戏引擎，如SDL，HGE，Clanlib等，但这些引擎缺乏一些重要功能。虽然Qt是一个应用程序框架而不是游戏引擎，但是它的图形框架适合开发这个游戏。
+本仓库创建目的主要有以下几个
+1. 适配Linux环境编译和运行（已完成）
+2. 支持Windows和Linux环境下无图形界面的服务器启动，QSanguosha -server参数即可（已完成）
 
 特征
 ----------
@@ -123,6 +126,41 @@ mkdir build_qt6_x64; cd build_qt6_x64
 qmake ..\QSanguosha.pro -spec win32-g++ "CONFIG+=release"
 mingw32-make -j$env:NUMBER_OF_PROCESSORS -f Makefile.Release
 ```
+构建(Linux Qt6 x64)
+----------
+1.Download and install the libraries and Qt Creator from Qt offical website or software sources, make sure the version of Qt libraries is 6.11.x
+
+2.Install SWIG(Linux) from your Linux distribution software center
+
+3.Open a terminal and type
+   cd swig
+   swig -c++ -lua sanguosha.i
+   cd ../lib/linux
+   (x86)cd x86 (or) (x64)cd x64
+   sudo cp libfmodex*.so /usr/lib (root password required)
+   sudo ldconfig
+
+4.以上来自原始仓库https://github.com/Mogara/QSanguosha中的how to build Linux部分
+
+5.更新项目文件QSanguosha.pro，增加以下
+	src/util/fpscounter.cpp
+	src/util/crashhandler.cpp
+
+	src/util/crashhandler.h
+
+6,更新 src/core/filehandler.cpp，将#include "FileHandler.h"改为#include "filehandler.h"
+
+7.更改src/main.cpp文件以可以让服务器运行在无gui模式下（./QSanguosha -server）
+
+8.以上所有源码更改请看仓库，https://gitee.com/wheetlyshi/QSanguosha-v2
+
+9.从https://gitee.com/wdlwx/shensha-v2-main-body 拷贝必要的文件文件夹到源码目录，主要以下几个目录
+	font, images, imageformats,audio
+
+10.从https://gitee.com/wdlwx/shensha-v2-main-body 拷贝config.ini到~/.config/QSanguosha.org/QSanguosha.conf，也是为了在无gui模式下运行server
+
+11.用Qt6打开项目文件QSanguosha.pro编译
+
 
 Qt6 与 Lua 5.4 升级须知
 ----------

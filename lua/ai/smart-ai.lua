@@ -1893,8 +1893,10 @@ function SmartAI:filterEvent(event,player,data)
 	end
 	if sgs.aiHandCardVisible and sgs.turncount>0 then
 		local file = io.open("lua/ai/cstringEvent", "w")
-		file:write("event-"..event.."|"..player:getLogName().."|"..data:toString())
-		file:close()
+		if file then
+		    file:write("event-"..event.."|"..player:getLogName().."|"..data:toString())
+		    file:close()
+		end
 	end
 	if event==sgs.Death then
 		local de = data:toDeath()
@@ -2125,10 +2127,14 @@ function SmartAI:filterEvent(event,player,data)
 				--self.room:writeToConsole(cstring)
 				local file = io.open("lua/ai/cstring", "r")
 				local _file = file:read("*all")
-				file:close()
+                                if file then
+				    file:close()
+                                end
 				file = io.open("lua/ai/cstring", "w")
-				file:write(_file.."\n"..cstring)
-				file:close()
+                                if file then
+				    file:write(_file.."\n"..cstring)
+				    file:close()
+                                end
 			end
 			cstring = move.reason.m_skillName
 			if cstring~="" then sgs.drawData[cstring] = (sgs.drawData[cstring] or 0)+move.card_ids:length() end
@@ -2171,8 +2177,10 @@ function SmartAI:filterEvent(event,player,data)
 				self.room:setTag("humanCount",ToData(hc))
 				if sgs.aiHandCardVisible then
 					local file = io.open("lua/ai/cstring", "w")
-					file:write("humanCount:"..hc)
-					file:close()
+                                        if file then
+					    file:write("humanCount:"..hc)
+					    file:close()
+                                        end 
 				end
 			end
 			sgs.aiData = GetAiData() or sgs.aiData
@@ -2217,8 +2225,10 @@ end
 
 function SetAiData(td)
 	local file = io.open("lua/ai/data/AiData","w")
-	file:write(json.encode(td))
-	file:close()
+        if file then
+	    file:write(json.encode(td))
+	    file:close()
+        end
 end
 
 function GetAiData()
@@ -3749,11 +3759,15 @@ function SmartAI:getTurnUse()
 			if sgs.aiHandCardVisible then
 				local file = io.open("lua/ai/cstring", "r")
 				local _file = file:read("*all")
-				file:close()
+                                if file then
+				    file:close()
+                                end
 				file = io.open("lua/ai/cstring", "w")
-				if card:isVirtualCard() then file:write(_file.."\n"..card:toString())
-				else file:write(_file.."\n"..card:getFullName(true)) end
-				file:close()
+                                if file then
+				    if card:isVirtualCard() then file:write(_file.."\n"..card:toString())
+				    else file:write(_file.."\n"..card:getFullName(true)) end
+				    file:close()
+                                end
 				--self.room:writeToConsole(card:getFullName(true))
 			end
 			local dummy = self:aiUseCard(card,dummy(false))
@@ -3777,10 +3791,14 @@ function SmartAI:activate(use)
 	if sgs.aiHandCardVisible then
 		local file = io.open("lua/ai/cstring", "r")
 		local _file = file:read("*all")
-		file:close()
+                if file then
+		    file:close()
+                end
 		file = io.open("lua/ai/cstring", "w")
-		file:write(_file.."\nTurnUse：")
-		file:close()
+                if file then
+		    file:write(_file.."\nTurnUse：")
+		    file:close()
+                end
 		--self.room:writeToConsole("TurnUse：")
 	end
 	for _,card in ipairs(self:getTurnUse())do
@@ -6643,6 +6661,111 @@ function SmartAI:canCanmou(to,use)
 	return true
 end
 
+-- ================= 小A（施小红）技能 AI =================
+
+-- 血溢（Huasheng）出牌阶段使用
+function SmartAI:useCardHuashengCard(card, use)
+    -- 如果是濒死响应，目标是濒死者；否则是自己
+    local target = self.room:getCurrentDyingPlayer()
+    if not target or not target:isAlive() then
+        target = self.player
+    end
+    if target and target:isAlive() and target:isWounded() then
+        use.card = card
+        use.to:append(target)
+    end
+end
+
+-- 血溢（Huasheng）响应桃时使用
+local old_peach = sgs.ai_skill_cardask.peach
+function sgs.ai_skill_cardask.peach(self, data, pattern, target)
+    local player = self.player
+    -- 1. 优先使用真正的桃牌
+    local peach_cards = self:getCard("Peach", true)
+    if #peach_cards > 0 then
+        return peach_cards[1]:toString()
+    end
+
+    -- 2. 尝试使用血溢（Huasheng）
+    if target and (self:isFriend(target) or target == player) then
+        if player:hasSkill("huasheng") and player:getMark("huasheng_count") < 3 then
+            if player:getMark("huasheng_used_this_round") == 0 then
+                if not player:isKongcheng() then
+                    -- 选择一张价值最低的手牌作为子牌
+                    local handcards = self:sortByKeepValue(player:getHandcards())
+                    local chosen = handcards[1]
+                    if chosen then
+                        return "@HuashengCard=" .. chosen:getEffectiveId()
+                    end
+                end
+            end
+        end
+    end
+
+    -- 3. 回退到原有逻辑（如果存在）
+    if old_peach then
+        return old_peach(self, data, pattern, target)
+    end
+    return "."
+end
+
+-- 注册 HuashengCard 的使用函数
+sgs.ai_skill_use_func["#HuashengCard"] = function(card, use, self)
+    self:useCardHuashengCard(card, use)
+end
+
+-- 设置 HuashengCard 的 UseValue 和 UsePriority（用于出牌阶段评估）
+sgs.ai_use_value["HuashengCard"] = function(self, card)
+    local value = 6
+    if self.player:isWounded() then
+        value = value + 4
+    end
+    if self:isWeak() then
+        value = value + 6
+    end
+    -- 如果还有很多手牌，价值降低（避免过度使用）
+    if self.player:getHandcardNum() > 3 then
+        value = value - 2
+    end
+    return value
+end
+sgs.ai_use_priority["HuashengCard"] = function(self, card)
+    return 1.0
+end
+
+-- 决断（AoQi）限定技 AI
+function sgs.ai_skill_invoke.aoqi(self, data)
+    local damage = data:toDamage()
+    local player = self.player
+    -- 如果此伤害会使自己死亡，且手牌中的桃不足以救治，则必定发动
+    local need_peach = damage.damage - player:getHp()
+    if need_peach > 0 then
+        local peach_num = self:getAllPeachNum()
+        if peach_num < need_peach then
+            return true
+        end
+    end
+
+    -- 如果伤害来源是敌人
+    if self:isEnemy(damage.from) then
+        -- 自身虚弱时发动
+        if self:isWeak() then
+            return true
+        end
+        -- 该伤害具有额外伤害加成（如酒杀、属性加成等）
+        if self:hasHeavyDamage(damage.from, damage.card, player) then
+            return true
+        end
+    end
+
+    -- 如果自己是主公且处于危险，发动
+    if isLord(player) and self:isWeak() then
+        return true
+    end
+
+    -- 默认不发动（保留技能）
+    return false
+end
 do
 sgs.ai_use_revises.god_sword = function(self,card,use)
 	if card:isKindOf("Slash") then
@@ -7678,7 +7801,66 @@ end
 dofile"lua/ai/sp-ai.lua"
 dofile"lua/ai/special1v1-ai.lua"
 dofile"lua/ai/special3v3-ai.lua"
+-- ================= 自伤 (zishang) 技能 AI =================
+-- 人类玩家拦截：强制返回 false，让 C++ 弹窗
+sgs.ai_skill_invoke.zishang = function(self, data)
+    local player = self.player
+    -- 如果玩家状态是 online（真人），绝对不发动 AI 逻辑，让 C++ 弹窗
+    if player:getState() == "online" then
+        return false
+    end
 
+    -- 以下仅对真正的 AI（robot）生效
+    if player:getMaxHp() <= 2 then return false end
+
+    -- 检查己方是否有负面判定牌（乐、兵、闪电）
+    for _, p in sgs.qlist(self.room:getAlivePlayers()) do
+        if self:isFriend(p) then
+            for _, judge in sgs.qlist(p:getJudgingArea()) do
+                if judge:isKindOf("Indulgence") or judge:isKindOf("SupplyShortage") then
+                    return true
+                end
+                if judge:isKindOf("Lightning") and (p == player or self:isWeak(p)) then
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
+
+-- 以下两个函数供 AI 选择目标和牌（仅在 AI 发动时使用）
+sgs.ai_skill_playerchosen.zishang = function(self, targets)
+    for _, p in sgs.list(targets) do
+        if p == self.player then return p end
+    end
+    for _, p in sgs.list(targets) do
+        if self:isFriend(p) then
+            for _, judge in sgs.qlist(p:getJudgingArea()) do
+                if judge:isKindOf("Indulgence") or judge:isKindOf("SupplyShortage") or
+                   (judge:isKindOf("Lightning") and self:isWeak(p)) then
+                    return p
+                end
+            end
+        end
+    end
+    return targets[1]
+end
+
+sgs.ai_skill_cardchosen.zishang = function(self, who, flags, method)
+    local priority = {"Indulgence", "SupplyShortage", "Lightning"}
+    for _, type_name in ipairs(priority) do
+        for _, judge in sgs.qlist(who:getJudgingArea()) do
+            if judge:isKindOf(type_name) then
+                return judge:getEffectiveId()
+            end
+        end
+    end
+    if who:getJudgingArea():length() > 0 then
+        return who:getJudgingArea():at(0):getEffectiveId()
+    end
+    return -1
+end
 for _,ascenario in ipairs(sgs.Sanguosha:getModScenarioNames())do
 	if loaded:match(ascenario) then continue end
 	for _,ai_file in ipairs(ai_files)do

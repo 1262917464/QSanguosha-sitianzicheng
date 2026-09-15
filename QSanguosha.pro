@@ -16,6 +16,7 @@ TEMPLATE = app
 CONFIG += audio
 CONFIG += lua
 CONFIG -= flat
+#CONFIG += debug
 
 # debug 版本默认不再附带控制台窗口:引擎初始化会刷大量警告,同步写控制台会拖慢游戏。
 # 需要看 qDebug/qWarning 输出时,用 build-and-deploy.ps1 -Gdb 在调试器里跑,或取消下面这行注释。
@@ -310,6 +311,8 @@ linux{
 		ANDROID_VERSION_CODE = 1
 	} else {
 		DEFINES += LINUX
+		SOURCES += src/util/crashhandler.cpp
+		HEADERS += src/util/crashhandler.h
 		contains(QMAKE_HOST.arch, x86_64) {
 			LIBS += -L"$$_PRO_FILE_PWD_/lib/linux/x64"
 			QMAKE_LFLAGS += -Wl,--rpath=lib/linux/x64
