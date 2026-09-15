@@ -801,29 +801,25 @@ public:
             use.from->setFlags("-ZenhuiUser_" + use.card->toString());
             return false;
         }
-        if (!TriggerSkill::triggerable(player) || player->getPhase() != Player::Play || player->hasFlag(objectName()))
+        if (!TriggerSkill::triggerable(player) || player->getPhase() != Player::Play || player->getMark("ZenhuiUser-PlayClear")>0)
             return false;
 
         if (use.to.length() == 1 && !use.card->targetFixed()
             && (use.card->isKindOf("Slash") || (use.card->isNDTrick() && use.card->isBlack()))) {
             QList<ServerPlayer *> targets;
-            foreach (ServerPlayer *p, room->getAlivePlayers()) {
-                if (p != player && p != use.to.first() && !room->isProhibited(player, p, use.card) && use.card->targetFilter(QList<const Player *>(), p, player))
+            foreach (ServerPlayer *p, room->getOtherPlayers(player)) {
+                if (p != use.to.first() && use.card->targetFilter(QList<const Player *>(), p, player))
                     targets << p;
             }
-            if (targets.isEmpty()) return false;
             use.from->tag["zenhui"] = data;
             ServerPlayer *target = room->askForPlayerChosen(player, targets, objectName(), "zenhui-invoke:" + use.to.first()->objectName(), true, true);
-            use.from->tag.remove("zenhui");
             if (target) {
-                player->setFlags(objectName());
+                player->addMark("ZenhuiUser-PlayClear");
                 room->broadcastSkillInvoke(objectName());
 
-                bool extra_target = true;
                 if (!target->isNude()) {
                     const Card *card = room->askForCard(target, "..", "@zenhui-give:" + player->objectName(), data, Card::MethodNone);
                     if (card) {
-                        extra_target = false;
                         player->obtainCard(card);
 
                         if (target->isAlive()) {
@@ -837,20 +833,18 @@ public:
                             use.from = target;
                             data = QVariant::fromValue(use);
                         }
+						return false;
                     }
                 }
-                if (extra_target) {
-                    LogMessage log;
-                    log.type = "#BecomeTarget";
-                    log.from = target;
-                    log.card_str = use.card->toString();
-                    room->sendLog(log);
+				LogMessage log;
+				log.type = "#BecomeTarget";
+				log.from = target;
+				log.card_str = use.card->toString();
+				room->sendLog(log);
 
-                    room->doAnimate(QSanProtocol::S_ANIMATE_INDICATE, player->objectName(), target->objectName());
-                    use.to.append(target);
-                    room->sortByActionOrder(use.to);
-                    data = QVariant::fromValue(use);
-                }
+				use.to.append(target);
+				room->sortByActionOrder(use.to);
+				data = QVariant::fromValue(use);
             }
         }
         return false;

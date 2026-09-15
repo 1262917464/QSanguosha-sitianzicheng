@@ -2619,7 +2619,7 @@ public:
 			use.from->setFlags("-TenyearZenhuiUser_" + use.card->toString());
 			return false;
 		}
-		if (!TriggerSkill::triggerable(player) || player->hasFlag(objectName()))
+		if (!TriggerSkill::triggerable(player) || player->getMark("TenyearZenhuiBan-Clear")>0)
 			return false;
 
 		if (use.to.length() == 1 && (use.card->isKindOf("Slash") || use.card->isNDTrick())) {
@@ -2630,11 +2630,8 @@ public:
 			if (target) {
 				room->broadcastSkillInvoke(objectName());
 
-				bool canbeextra = true;
-				if (room->isProhibited(player, target, use.card) || !use.card->targetFilter(QList<const Player *>(), target, player))
-					canbeextra = false;
+				bool canbeextra = use.card->targetFilter(QList<const Player *>(), target, player);
 				if (target->isNude() && !canbeextra) return false;
-				bool extra_target = true;
 				if (!target->isNude()) {
 					QString pattern = "..";
 					QString prompt = "tenyearzenhui-give:" + player->objectName();
@@ -2647,7 +2644,6 @@ public:
 						card = target->getCards("he").at(qrand() % target->getCards("he").length());
 					}
 					if (card) {
-						extra_target = false;
 						CardMoveReason reason(CardMoveReason::S_REASON_GIVE, target->objectName(), player->objectName(), "tenyearzenhui", "");
 						room->obtainCard(player, card, reason, false);
 
@@ -2662,22 +2658,19 @@ public:
 							use.from = target;
 							data = QVariant::fromValue(use);
 						}
+						return false;
 					}
 				}
-				if (extra_target) {
-					player->setFlags(objectName());
-					LogMessage log;
-					log.type = "#BecomeTarget";
-					log.from = target;
-					log.card_str = use.card->toString();
-					room->sendLog(log);
+				player->addMark("TenyearZenhuiBan-Clear");
+				LogMessage log;
+				log.type = "#BecomeTarget";
+				log.from = target;
+				log.card_str = use.card->toString();
+				room->sendLog(log);
 
-					room->doAnimate(QSanProtocol::S_ANIMATE_INDICATE, player->objectName(), target->objectName());
-
-					use.to.append(target);
-					room->sortByActionOrder(use.to);
-					data = QVariant::fromValue(use);
-				}
+				use.to.append(target);
+				room->sortByActionOrder(use.to);
+				data = QVariant::fromValue(use);
 			}
 		}
 		return false;
@@ -7425,6 +7418,28 @@ public:
 	}
 };
 
+class ThMiji : public TriggerSkill
+{
+public:
+    ThMiji() : TriggerSkill("thmiji")
+    {
+        events << EventPhaseStart;
+    }
+
+    bool trigger(TriggerEvent, Room *room, ServerPlayer *target, QVariant &) const
+    {
+        if (target->getPhase() == Player::Finish && target->isWounded()
+			&& target->askForSkillInvoke(this)) {
+            room->broadcastSkillInvoke(objectName());
+            int num = target->getLostHp();
+            target->drawCards(num, objectName());
+			QList<int> ids = target->handCards();
+			target->assignmentCards(ids,objectName(),room->getOtherPlayers(target),num,-1);
+        }
+        return false;
+    }
+};
+
 TenyearStStandardPackage::TenyearStStandardPackage()
 	: Package("tenyear_st_standard")
 {
@@ -7671,7 +7686,7 @@ TenyearStYJ2012Package::TenyearStYJ2012Package()
 
 	General *tenyear_wangyi = new General(this, "tenyear_wangyi", "wei", 4, false);
 	tenyear_wangyi->addSkill("zhenlie");
-	tenyear_wangyi->addSkill("secondmiji");
+	tenyear_wangyi->addSkill(new ThMiji);
 
 	General *tenyear_caozhang = new General(this, "tenyear_caozhang", "wei", 4);
 	tenyear_caozhang->addSkill(new TenyearJiangchi);

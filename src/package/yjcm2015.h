@@ -175,6 +175,18 @@ public:
     void use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &) const;
 };
 
+class OLZhenshanCard : public SkillCard
+{
+    Q_OBJECT 
+
+public:
+    Q_INVOKABLE OLZhenshanCard();
+    bool targetFixed() const;
+    bool targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const;
+    bool targetsFeasible(const QList<const Player *> &targets, const Player *Self) const;
+    const Card *validate(CardUseStruct &cardUse) const;
+    const Card *validateInResponse(ServerPlayer *user) const;
+};
 
 
 

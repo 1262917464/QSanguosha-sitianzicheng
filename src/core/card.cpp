@@ -595,12 +595,12 @@ bool Card::targetFixed() const
 
 bool Card::targetsFeasible(const QList<const Player*> &targets, const Player*) const
 {
-	return target_fixed || !targets.isEmpty();
+	return targetFixed() || !targets.isEmpty();
 }
 
 bool Card::targetFilter(const QList<const Player*> &targets, const Player*to_select, const Player*Self) const
 {
-	return targets.isEmpty() && (target_fixed || to_select != Self)
+	return targets.isEmpty() && (targetFixed() || to_select != Self)
 		&& !Self->isProhibited(to_select, this, targets);
 }
 
@@ -730,7 +730,7 @@ void Card::clearSubcards()
 
 bool Card::isAvailable(const Player*player) const
 {
-	return (can_recast&&!player->isCardLimited(this,MethodRecast))||!player->isCardLimited(this,handling_method);
+	return (canRecast()&&!player->isCardLimited(this,MethodRecast))||!player->isCardLimited(this,handling_method);
 }
 
 const Card*Card::validate(CardUseStruct &) const

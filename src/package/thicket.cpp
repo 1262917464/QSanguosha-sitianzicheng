@@ -957,19 +957,14 @@ public:
 		Room *room = shencc->getRoom();
 		int n = shencc->getMark(objectName() + "Times"); // mark for AI
 		shencc->setMark(objectName() + "Times", 0);
-		QVariant data = QVariant::fromValue(damage);
 		QList<ServerPlayer *> players = room->getOtherPlayers(shencc);
 		try {
 			for (int i = 0; i < damage.damage; i++) {
 				shencc->addMark(objectName() + "Times");
-				if (shencc->askForSkillInvoke(this, data)) {
+				if (shencc->askForSkillInvoke(this, QVariant::fromValue(damage))) {
 					room->broadcastSkillInvoke(objectName());
 	
 					shencc->setFlags(objectName() + "Using");
-					/*
-					if (players.length() >= 4 && (shencc->getGeneralName() == "shencaocao" || shencc->getGeneral2Name() == "shencaocao"))
-					room->doLightbox("$GuixinAnimate");
-					*/
 					foreach (ServerPlayer *player, players){
 						room->doAnimate(QSanProtocol::S_ANIMATE_INDICATE, shencc->objectName(), player->objectName());
 					}
@@ -977,14 +972,13 @@ public:
 	
 					foreach (ServerPlayer *player, players) {
 						if (player->isAlive() && !player->isAllNude()) {
-							CardMoveReason reason(CardMoveReason::S_REASON_EXTRACTION, shencc->objectName());
 							int card_id = -1;
 							if (objectName() == "guixin")
 								card_id = room->askForCardChosen(shencc, player, "hej", objectName());
 							else if (objectName() == "newguixin")
 								card_id = player->getCards("hej").at(qrand() % player->getCards("hej").length())->getEffectiveId();
-							if (card_id > 0)
-								room->obtainCard(shencc, Sanguosha->getCard(card_id), reason, room->getCardPlace(card_id) != Player::PlaceHand);
+							if (card_id >= 0)
+                                room->obtainCard(shencc, card_id, false);
 	
 							if (shencc->isDead()) {
 								shencc->setFlags("-" + objectName() + "Using");
@@ -1288,6 +1282,163 @@ public:
     }
 };
 
+class MobileWumou : public FilterSkill
+{
+public:
+	MobileWumou() : FilterSkill("mobilewumou")
+	{
+	}
+
+	bool viewFilter(const Card *to_select) const
+	{
+		return to_select->isNDTrick()
+		&& Sanguosha->getCardPlace(to_select->getEffectiveId())==Player::PlaceHand;
+	}
+
+	const Card *viewAs(const Card *originalCard) const
+	{
+		Slash *slash = new Slash(originalCard->getSuit(), originalCard->getNumber());
+		slash->setSkillName(objectName());/*
+		WrappedCard *card = Sanguosha->getWrappedCard(originalCard->getId());
+		card->takeOver(slash);*/
+		return slash;
+	}
+};
+
+class MobileWumoubf : public TargetModSkill
+{
+public:
+    MobileWumoubf() : TargetModSkill("#MobileWumoubf")
+    {
+    }
+    int getResidueNum(const Player *from, const Card *, const Player *) const
+    {
+        int n = 0;
+		if (from->hasSkill("mobilewuqian")){
+			foreach (const Player*p, from->getAliveSiblings(true)) {
+				if(from->getMark("mobilewuqianTo"+p->objectName())) n++;
+			}
+		}
+        return n;
+    }
+
+	int getExtraTargetNum(const Player *from, const Card *card) const
+    {
+        if (card->getSkillName()=="mobilewumou"&&from->hasSkill("mobilewumou")){
+            const Card*c = Sanguosha->getEngineCard(card->getEffectiveId());
+			int n = -1;
+			if(c->targetFixed()){
+				if(c->isKindOf("AOE")||c->isKindOf("GlobalEffect")){
+					foreach (const Player*p, from->getAliveSiblings(true)) {
+						if(c->targetFilter(QList<const Player*>(),p,from)) n++;
+					}
+                }else if(c->isAvailable(from))
+					n++;
+			}else{
+				foreach (const Player*p, from->getAliveSiblings(true)) {
+					if(c->targetFilter(QList<const Player*>(),p,from)) n++;
+				}
+			}
+			return n;
+		}
+        return 0;
+    }
+};
+
+MobileWuqianCard::MobileWuqianCard()
+{
+}
+
+bool MobileWuqianCard::targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const
+{
+    return targets.isEmpty() && to_select != Self;
+}
+
+void MobileWuqianCard::onEffect(CardEffectStruct &effect) const
+{
+    Room *room = effect.to->getRoom();
+
+    effect.from->loseMark("&wrath", 2);
+    room->addPlayerMark(effect.from,"mobilewuqianTo"+effect.to->objectName());
+    room->addPlayerMark(effect.to, "Armor_Nullified");
+    room->acquireSkill(effect.from, "wushuang");
+}
+
+class MobileWuqianViewAsSkill : public ZeroCardViewAsSkill
+{
+public:
+    MobileWuqianViewAsSkill() : ZeroCardViewAsSkill("mobilewuqian")
+    {
+    }
+
+    bool isEnabledAtPlay(const Player *player) const
+    {
+        return player->getMark("&wrath") >= 2;
+    }
+
+    const Card *viewAs() const
+    {
+        return new MobileWuqianCard;
+    }
+};
+
+class MobileWuqian : public TriggerSkill
+{
+public:
+    MobileWuqian() : TriggerSkill("mobilewuqian")
+    {
+        events << CardFinished << EventPhaseStart;
+        view_as_skill = new MobileWuqianViewAsSkill;
+    }
+
+    bool triggerable(const ServerPlayer *target) const
+    {
+        return target && target->isAlive();
+    }
+
+    bool trigger(TriggerEvent triggerEvent, Room *room, ServerPlayer *player, QVariant &data) const
+    {
+        if (triggerEvent == CardFinished) {
+            CardUseStruct use = data.value<CardUseStruct>();
+            if (use.card->isDamageCard()&&!use.card->hasFlag("DamageDone")){
+				foreach (ServerPlayer*p, room->getAllPlayers()) {
+					int n = p->getMark("mobilewuqianTo"+player->objectName());
+					if(n<1) continue;
+					room->setPlayerMark(p,"mobilewuqianTo"+player->objectName(),0);
+					room->removePlayerMark(player,"Armor_Nullified",n);
+					room->detachSkillFromPlayer(p,"wushuang");
+				}
+			}
+        }else{
+			if(player->getPhase()==Player::Finish&&player->hasSkill(objectName())){
+				foreach (const Card*h, player->getHandcards()) {
+					if(h->isDamageCard()) return false;
+				}
+				room->sendCompulsoryTriggerLog(player,objectName());
+				foreach (int id, room->getDrawPile()) {
+					if(Sanguosha->getCard(id)->isDamageCard()){
+						room->obtainCard(player,id);
+						return false;
+					}
+				}
+				foreach (int id, room->getDiscardPile()) {
+					if(Sanguosha->getCard(id)->isDamageCard()){
+						room->obtainCard(player,id);
+						return false;
+					}
+				}
+			}
+		}
+
+        return false;
+    }
+};
+
+
+
+
+
+
 ThicketPackage::ThicketPackage()
     : Package("thicket")
 {
@@ -1368,4 +1519,12 @@ void RegisterNewShencaocao(Package *pkg)
     General *new_shencaocao = new General(pkg, "new_shencaocao", "god", 3);
     new_shencaocao->addSkill(new NewGuixin);
     new_shencaocao->addSkill("feiying");
+
+    General *mobile_shenlvbu = new General(pkg, "mobile_shenlvbu", "god", 5);
+    mobile_shenlvbu->addSkill("kuangbao");
+    mobile_shenlvbu->addSkill(new MobileWumou);
+    mobile_shenlvbu->addSkill(new MobileWumoubf);
+    mobile_shenlvbu->addSkill(new MobileWuqian);
+    mobile_shenlvbu->addSkill("shenfen");
+
 }

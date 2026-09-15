@@ -224,7 +224,6 @@ QString General::getSkillDescription(bool include_name) const
 				relateds << sk;
 			}
 		}
-	
 		foreach (QString skill_name, relateds) {
 			if(hasSkill(skill_name)) continue;
 			const Skill *skill = Sanguosha->getSkill(skill_name);

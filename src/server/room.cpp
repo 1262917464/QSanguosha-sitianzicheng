@@ -5986,7 +5986,7 @@ Card*Room::askForDiscard(ServerPlayer*player, const QString&reason, int discard_
 				log.card_str = ListI2S(jilei_list).join("+");
 				sendLog(log);
 				JsonArray gongxinArgs;
-				gongxinArgs << player->objectName() << false << JsonUtils::toJsonArray(jilei_list);
+				gongxinArgs << player->objectName() << false << JsonUtils::toJsonArray(jilei_list) << reason;
 				doBroadcastNotify(S_COMMAND_SHOW_ALL_CARDS, gongxinArgs);
 				QVariant data = log.card_str;
 				thread->trigger(ShowCards, this, player, data);
@@ -7181,16 +7181,11 @@ void Room::addSlashMubiao(ServerPlayer*player, int num, bool one_turn)
 
 void Room::addSlashBuff(ServerPlayer*player, const QString&flags, int num, bool one_turn)
 {
-	if (num == 0) return;
-	QString buff = flags;
-	if (buff.isEmpty())
-		buff = "cjm";  //c means cishu, j means juli, m means mubiao
-
-	if (buff.contains("c"))
+	if (flags.contains("c"))
 		addSlashCishu(player, num, one_turn);
-	if (buff.contains("j"))
+	if (flags.contains("j"))
 		addSlashJuli(player, num, one_turn);
-	if (buff.contains("m"))
+	if (flags.contains("m"))
 		addSlashMubiao(player, num, one_turn);
 }
 
@@ -7410,7 +7405,7 @@ QList<int> Room::showDrawPile(ServerPlayer*player, int num, const QString&skill_
 		moveCardsAtomic(move, true);
 	} else {
 		JsonArray arg;
-		arg << "." << false << JsonUtils::toJsonArray(ids);
+		arg << "." << false << JsonUtils::toJsonArray(ids) << skill_name;
 		doBroadcastNotify(QSanProtocol::S_COMMAND_SHOW_ALL_CARDS, arg);
 		foreach(int id, ids)
 			setCardFlag(id,"visible");

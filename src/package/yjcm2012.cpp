@@ -1532,8 +1532,12 @@ public:
 
     bool trigger(TriggerEvent triggerEvent, Room *room, ServerPlayer *target, QVariant &data) const
     {
-        if (TriggerSkill::triggerable(target) && triggerEvent == EventPhaseStart
-            && target->getPhase() == Player::Finish && target->isWounded() && target->askForSkillInvoke(this)) {
+        if (triggerEvent == ChoiceMade) {
+            QString str = data.toString();
+            if (str.startsWith("Yiji:" + objectName()))
+                target->addMark(objectName(), str.split(":").last().split("+").length());
+        }else if (TriggerSkill::triggerable(target) && target->getPhase() == Player::Finish
+			&& target->isWounded() && target->askForSkillInvoke(this)) {
             room->broadcastSkillInvoke(objectName());
             QStringList draw_num;
             for (int i = 1; i <= target->getLostHp(); draw_num << QString::number(i++)){}
@@ -1541,10 +1545,6 @@ public:
             target->drawCards(num, objectName());
 			QList<int> ids = target->handCards();
 			target->assignmentCards(ids,objectName(),room->getOtherPlayers(target),num,-1);
-        } else if (triggerEvent == ChoiceMade) {
-            QString str = data.toString();
-            if (str.startsWith("Yiji:" + objectName()))
-                target->addMark(objectName(), str.split(":").last().split("+").length());
         }
         return false;
     }

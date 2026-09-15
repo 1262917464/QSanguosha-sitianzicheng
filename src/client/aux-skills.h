@@ -21,10 +21,8 @@ public:
 
 private:
     DummyCard *card;
-    int num;
-    int minnum;
-    bool include_equip;
-    bool is_discard;
+    int num = 0,minnum = 0;
+    bool include_equip = false,is_discard = true;
     QString pattern;
 };
 
@@ -77,8 +75,8 @@ public:
 
 private:
     NosYijiCard *card;
-    QList<int> ids;
-    int max_num;
+    QStringList ids;
+    int max_num = 0;
 };
 
 class ChoosePlayerCard;

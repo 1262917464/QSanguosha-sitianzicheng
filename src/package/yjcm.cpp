@@ -1285,7 +1285,7 @@ class OLSanyao : public OneCardViewAsSkill
 public:
     OLSanyao() : OneCardViewAsSkill("olsanyao")
     {
-        setDialogInfo("tiansuan", "");
+        setDialogInfo("tiansuan", "hp,hand");
         filter_pattern = ".!";
     }
 

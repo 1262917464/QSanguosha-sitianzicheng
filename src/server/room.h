@@ -492,7 +492,7 @@ public:
     void addSlashCishu(ServerPlayer*player, int num, bool one_turn = true);
     void addSlashJuli(ServerPlayer*player, int num, bool one_turn = true);
     void addSlashMubiao(ServerPlayer*player, int num, bool one_turn = true);
-    void addSlashBuff(ServerPlayer*player, const QString&flags, int num, bool one_turn = true);
+    void addSlashBuff(ServerPlayer*player, const QString&flags = "cjm", int num = 1, bool one_turn = true);
     void addDistance(ServerPlayer*player, int num, bool player_isfrom = true, bool one_turn = true);
     QList<int> getAvailableCardList(ServerPlayer*player, const QString&flags = "basic", const QString&skill_name = "", const Card*card = nullptr,
                                     bool except_delayedtrick = true);

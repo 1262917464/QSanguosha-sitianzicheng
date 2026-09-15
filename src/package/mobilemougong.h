@@ -215,7 +215,25 @@ public:
     const Card *validate(CardUseStruct &use) const;
 };
 
+class MobileMouZhenweiCard : public SkillCard
+{
+    Q_OBJECT
 
+public:
+    Q_INVOKABLE MobileMouZhenweiCard();
+    bool targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const;
+    void use(Room *, ServerPlayer *source, QList<ServerPlayer *> &) const;
+};
+
+class MobileMouHeyuanCard : public SkillCard
+{
+    Q_OBJECT
+
+public:
+    Q_INVOKABLE MobileMouHeyuanCard();
+    bool targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const;
+    void use(Room *, ServerPlayer *source, QList<ServerPlayer *> &) const;
+};
 
 
 

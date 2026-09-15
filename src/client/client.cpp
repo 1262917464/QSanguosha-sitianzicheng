@@ -348,14 +348,10 @@ void Client::addPlayer(const QVariant &player_info)
 	if (info.size() < 3)
 		return;
 
-	QString name = info[0].toString();
-	QString screen_name = QString::fromUtf8(QByteArray::fromBase64(info[1].toString().toUtf8()));
-	QString avatar = info[2].toString();
-
 	ClientPlayer*player = new ClientPlayer(this);
-	player->setObjectName(name);
-	player->setScreenName(screen_name);
-	player->setProperty("avatar", avatar);
+	player->setObjectName(info[0].toString());
+	player->setScreenName(QString::fromUtf8(QByteArray::fromBase64(info[1].toString().toUtf8())));
+	player->setProperty("avatar", info[2].toString());
 
 	m_players << player;
 	//alive_count++;
@@ -718,7 +714,7 @@ void Client::setStatus(Status status)
 {
 	Status old_status = this->status;
 	this->status = status;
-	if (status == Client::Playing)
+	if (status == Playing)
 		_m_roomState.setCurrentCardUseReason(CardUseStruct::CARD_USE_REASON_PLAY);
 	else if (status == Responding)
 		_m_roomState.setCurrentCardUseReason(CardUseStruct::CARD_USE_REASON_RESPONSE);
@@ -1327,8 +1323,7 @@ void Client::gameOver(const QVariant &arg)
 	setStatus(Client::NotActive);
 
 	JsonArray args = arg.value<JsonArray>();
-	if (args.size() < 2)
-		return;
+	if (args.size() < 2) return;
 
 	QString winner = args[0].toString();
 	QStringList roles, winners = winner.split("+");
@@ -1377,16 +1372,11 @@ void Client::revivePlayer(const QVariant &player_arg)
 
 void Client::warn(const QVariant &reason_var)
 {
-	QString reason = reason_var.toString();
-	QString msg;
-	if (reason == "GAME_OVER")
-		msg = tr("Game is over now");
-	else if (reason == "INVALID_FORMAT")
-		msg = tr("Invalid signup string");
-	else if (reason == "LEVEL_LIMITATION")
-		msg = tr("Your level is not enough");
-	else
-		msg = tr("Unknown warning: %1").arg(reason);
+	QString msg,reason = reason_var.toString();
+	if (reason == "GAME_OVER") msg = tr("Game is over now");
+	else if (reason == "INVALID_FORMAT") msg = tr("Invalid signup string");
+	else if (reason == "LEVEL_LIMITATION") msg = tr("Your level is not enough");
+	else msg = tr("Unknown warning: %1").arg(reason);
 
 	disconnectFromHost();
 	qWarning("%s", qPrintable(msg));

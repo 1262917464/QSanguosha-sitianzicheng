@@ -315,9 +315,7 @@ FireAttack::FireAttack(Card::Suit suit, int number)
 
 bool FireAttack::isAvailable(const Player *player) const
 {
-    QList<const Player *> targets = player->getAliveSiblings();
-	targets << player;
-	foreach (const Player *p, targets) {
+	foreach (const Player *p, player->getAliveSiblings(true)) {
 		if(targetFilter(QList<const Player *>(), p, player))
 			return SingleTargetTrick::isAvailable(player);
 	}

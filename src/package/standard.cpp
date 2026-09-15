@@ -229,9 +229,7 @@ void GlobalEffect::onUse(Room *room, CardUseStruct &card_use) const
 
 bool GlobalEffect::isAvailable(const Player *player) const
 {
-    QList<const Player *> players = player->getAliveSiblings();
-    players << player;
-    foreach (const Player *p, players) {
+    foreach (const Player *p, player->getAliveSiblings(true)) {
         if (player->isProhibited(p, this)) continue;
 		return TrickCard::isAvailable(player);
     }
@@ -254,7 +252,7 @@ bool AOE::isAvailable(const Player *player) const
 
 bool AOE::targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const
 {
-    return !Self->isProhibited(to_select, this, targets);
+    return Self!=to_select&&!Self->isProhibited(to_select, this, targets);
 }
 
 void AOE::onUse(Room *room, CardUseStruct &card_use) const

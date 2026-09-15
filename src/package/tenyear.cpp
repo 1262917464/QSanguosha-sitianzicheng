@@ -4698,8 +4698,176 @@ public:
 	}
 };
 
+class Shenyuvs : public ZeroCardViewAsSkill
+{
+public:
+	Shenyuvs() : ZeroCardViewAsSkill("shenyu")
+	{
+        response_pattern = "@@shenyu";
+	}
+	const Card *viewAs() const
+	{
+		Card*dc = Sanguosha->cloneCard("slash");
+		dc->setSkillName("shenyu");
+		return dc;
+	}
+};
 
+class Shenyu : public TriggerSkill
+{
+public:
+	Shenyu() : TriggerSkill("shenyu")
+	{
+		events << CardFinished << EventPhaseStart << Damage;
+		view_as_skill = new Shenyuvs;
+	}
+	bool triggerable(const ServerPlayer *target) const
+	{
+		return target&&target->isAlive();
+	}
+    bool trigger(TriggerEvent event,Room*room,ServerPlayer*player,QVariant&data) const
+	{
+		if(event==CardFinished){
+			CardUseStruct use = data.value<CardUseStruct>();
+			if(use.card->isDamageCard()){
+				player->addMark("shenyuCard-Clear");
+			}
+			if(use.card->getSkillNames().contains(objectName())&&use.to.length()==1&&use.to.last()->isAlive()){
+				foreach (int id, Sanguosha->getRandomCards(true)) {
+					Card*c = Sanguosha->getCard(id);
+					if(c->objectName()!="chixieren"||player->isProhibited(use.to.last(),c)) continue;
+					room->installEquip(use.to.last(),id);
+					player->setMark("shenyuId",id);
+					break;
+				}
+			}
+		}else if(event==Damage){
+			player->addMark("shenyuDamage-Clear");
+		}else if(event==EventPhaseStart){
+			if(player->getPhase()==Player::Finish){
+				foreach (ServerPlayer*p, room->getAllPlayers()) {
+					if(p->hasSkill(objectName())){
+						if(p->getMark("shenyuDamage-Clear")>0||p->getMark("shenyuCard-Clear")>1){
+							int id = p->getMark("shenyuId");
+							ServerPlayer*t = room->getCardOwner(id);
+							if(t!=p&&room->getCardPlace(id)==Player::PlaceEquip
+							&&p->askForSkillInvoke(objectName()+"$-1")){
+								QList<ServerPlayer*>tps1,tps2;
+								ServerPlayer*q = p->getNextAlive();
+								while(true){
+									tps1 << q;
+									if(q==t) break;
+									q = q->getNextAlive();
+								}
+								q = t->getNextAlive();
+								tps2 << t;
+								while(true){
+									if(q==p) break;
+									tps2 << q;
+									q = q->getNextAlive();
+								}
+								if(tps1.length()>tps2.length()){
+									tps1 = tps2;
+								}else if(tps1.length()<tps2.length()){
+									
+								}else if(tps1.length()>1){
+									if(room->askForChoice(p,objectName(),"1+2")=="2")
+										tps1 = tps2;
+								}
+								foreach (ServerPlayer*q, tps1) {
+									QList<const Card *>cs = q->getCards("he");
+									if(cs.isEmpty()||p->isDead()) continue;
+									qShuffle(cs);
+									p->obtainCard(cs.last(),false);
+								}
+								
+							}
+						}
+					}
+				}
+			}else if(player->getPhase()==Player::Play&&player->hasSkill(objectName())){
+				room->askForUseCard(player,"@@shenyu","shenyu0");
+			}
+		}
+		return false;
+	}
+};
 
+HuarenCard::HuarenCard()
+{
+	will_throw = false;
+}
+
+bool HuarenCard::targetFixed() const
+{
+	return subcards.length()>0;
+}
+
+bool HuarenCard::targetFilter(const QList<const Player *> &targets, const Player *tp, const Player *Self) const
+{
+	return targets.isEmpty()&&tp!=Self&&tp->getWeapon()!=nullptr;
+}
+
+void HuarenCard::use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &targets) const
+{
+	int id = getEffectiveId();
+	foreach(ServerPlayer*tp,targets){
+		if(tp->getWeapon())
+			id = tp->getWeapon()->getEffectiveId();
+	}
+	room->breakCard(id,source);
+	
+}
+
+class Huarenvs : public ViewAsSkill
+{
+public:
+	Huarenvs() : ViewAsSkill("huaren")
+	{
+	}
+
+	bool isEnabledAtPlay(const Player *player) const
+	{
+		return player->getMark("@huaren")>0;
+	}
+
+	bool viewFilter(const QList<const Card *> &cards, const Card *to_select) const
+	{
+		return cards.isEmpty()&&to_select->isKindOf("Weapon");
+	}
+
+	const Card *viewAs(const QList<const Card *> &cards) const
+	{
+		HuarenCard *card = new HuarenCard;
+		card->addSubcards(cards);
+		return card;
+	}
+};
+
+class Huaren : public TriggerSkill
+{
+public:
+	Huaren() : TriggerSkill("huaren")
+	{
+		events << ChoiceMade;// << CardUsed << CardResponded;
+		view_as_skill = new Huarenvs;
+		frequency = Limited;
+		limit_mark = "@huaren";
+	}
+
+	bool triggerable(const ServerPlayer *target) const
+	{
+		return target && target->isAlive();
+	}
+
+	bool trigger(TriggerEvent event, Room *room, ServerPlayer *player, QVariant &data) const
+	{
+		if (event == ChoiceMade) {
+			
+		}
+		return false;
+	}
+};
 
 
 
@@ -6136,20 +6304,21 @@ public:
 			if(use.card->getTypeId()>0){
 				if(use.to.contains(player)){
 					room->sendCompulsoryTriggerLog(player,this);
-					room->gainMaxHp(player,1,objectName());
+					player->drawCards(1,objectName());
+					if(player->getMaxHp()<8)
+						room->gainMaxHp(player,1,objectName());
 					use.to.removeOne(player);
 				}
-				if(player->isAlive()&&use.to.length()>0){
-					room->sendCompulsoryTriggerLog(player,this);
-					room->loseMaxHp(player,1,objectName());
-					if(!player->isAlive()) return false;
-					ServerPlayer *tp = room->askForPlayerChosen(player,use.to,objectName(),"guangyong0");
+				foreach (ServerPlayer *p, use.to){
+					if(p->getCardCount()<1) use.to.removeOne(p);
+				}
+				if(player->isAlive()){
+					ServerPlayer*tp = room->askForPlayerChosen(player,use.to,objectName()+"$-1","guangyong0",false,true);
 					if(tp){
-						room->doAnimate(1,player->objectName(),tp->objectName());
-						if(tp->getHandcardNum()>0){
-							int id = room->askForCardChosen(player,tp,"h",objectName());
-							if(id>-1) room->obtainCard(player,id,false);
-						}
+						int id = room->askForCardChosen(player,tp,"he",objectName());
+						if(id>-1) room->obtainCard(player,id,false);
+						if(player->isWounded()&&player->getMaxHp()>1)
+							room->loseMaxHp(player,1,objectName());
 					}
 				}
 			}
@@ -6209,8 +6378,8 @@ public:
 			foreach (ServerPlayer *p, room->getAlivePlayers()){
 				QString choice = p->tag["juchuiChoice"].toString();
 				if(choice.isEmpty()) continue;
-				room->removePlayerCardLimitation(p,"use",choice+"$1");
 				p->tag.remove("juchuiChoice");
+				room->removePlayerCardLimitation(p,"use",choice+"$1");
 			}
 		}
 		return false;

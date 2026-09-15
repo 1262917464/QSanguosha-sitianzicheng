@@ -167,7 +167,7 @@ void ConfigDialog::saveConfig()
     Config.setValue("UseFullSkin", ui->fullSkinCheckBox->isChecked());
     Config.setValue("NoIndicator", ui->noIndicatorCheckBox->isChecked());
     Config.setValue("NoEquipAnim", ui->noEquipAnimCheckBox->isChecked());
-    Config.setValue("UIScale", ui->uiScaleSlider->value() / 20.0);
+	Config.setValue("UIScale", ui->uiScaleSlider->value() / 20.0);
 
     int newScheme = ui->themeLightRadio->isChecked() ? 1
                   : ui->themeDarkRadio->isChecked()  ? 2 : 0;

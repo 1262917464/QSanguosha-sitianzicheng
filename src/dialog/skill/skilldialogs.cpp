@@ -323,8 +323,7 @@ bool HuomoDialog::isButtonEnabled(const QString &button_name) const
     if (c->isKindOf("Slash"))
         classname = "Slash";
 
-    bool r = Self->getMark("Huomo_" + classname) == 0;
-    if (!r)
+    if (Self->getMark("Huomo_" + classname)>0)
         return false;
 
     return GuhuoDialog::isButtonEnabled(button_name);

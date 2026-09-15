@@ -1203,8 +1203,14 @@ bool Indulgence::targetFilter(const QList<const Player *> &targets, const Player
 
 void Indulgence::takeEffect(ServerPlayer *target) const
 {
-    target->clearHistory();
-    target->skip(Player::Play);
+    int n = target->tag["indulgence_skip"].toInt();
+	if(n<1){
+		target->clearHistory();
+		target->skip(Player::Play);
+	}else{
+		target->tag.remove("indulgence_skip");
+		target->skip((Player::Phase)n);
+	}
 }
 
 Disaster::Disaster(Card::Suit suit, int number)
@@ -1225,7 +1231,8 @@ bool Disaster::isAvailable(const Player *player) const
 	&&!player->containsTrick(objectName())&&!player->isProhibited(player,this);
 }
 
-Lightning::Lightning(Suit suit, int number) :Disaster(suit, number)
+Lightning::Lightning(Suit suit, int number)
+ :Disaster(suit, number)
 {
     setObjectName("lightning");
     damage_card = true;

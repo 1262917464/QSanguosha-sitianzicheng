@@ -1929,6 +1929,7 @@ class BinjiCard : public SkillCard
 public:
     Q_INVOKABLE BinjiCard();
     bool targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const;
+    bool targetsFeasible(const QList<const Player *> &targets, const Player *Self) const;
     void onUse(Room *room, CardUseStruct &use) const;
 };
 
@@ -2040,6 +2041,16 @@ public:
     void use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &targets) const;
 };
 
+class HuarenCard : public SkillCard
+{
+    Q_OBJECT
+
+public:
+    Q_INVOKABLE HuarenCard();
+    bool targetFixed() const;
+    bool targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const;
+    void use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &targets) const;
+};
 
 
 

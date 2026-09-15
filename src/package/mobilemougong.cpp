@@ -3282,6 +3282,186 @@ public:
 	}
 };
 
+MobileMouZhenweiCard::MobileMouZhenweiCard()
+{
+	will_throw = false;
+	handling_method = Card::MethodDiscard;
+}
+
+bool MobileMouZhenweiCard::targetFilter(const QList<const Player *> &targets, const Player *to, const Player *Self) const
+{
+	return targets.isEmpty()&&to!=Self;
+}
+
+void MobileMouZhenweiCard::use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &targets) const
+{
+	foreach (ServerPlayer *p, targets){
+		QStringList ids;
+		foreach (const Card *h, p->getHandcards()){
+			if(p->isJilei(h)) continue;
+			ids << h->toString();
+		}
+		QList<CardsMoveStruct> moves;
+		CardMoveReason reason(CardMoveReason::S_REASON_DISCARD, source->objectName(), "mobilemouzhenwei", "");
+		moves << CardsMoveStruct(subcards, nullptr, Player::DiscardPile, reason);
+		Card*dc = room->askForExchange(p,"mobilemouzhenwei",99,1,true,"mobilemouzhenwei0:"+source->objectName(),true,ids.join(","));
+		QList<int>subs = subcards;
+		foreach (ServerPlayer *q, room->getOtherPlayers(source)){
+			if(q==p||source->getMark("mobilemouheyuanBan"+q->objectName())<1) continue;
+			ids.clear();
+			foreach (const Card *h, q->getHandcards()){
+				if(p->isJilei(h)) continue;
+				ids << h->toString();
+			}
+			Card*dc1 = room->askForExchange(q,"mobilemouzhenwei",99,1,true,"mobilemouheyuan1:"+source->objectName(),true,ids.join(","));
+			if(dc1){
+				subs << dc1->getSubcards();
+				reason.m_playerId = q->objectName();
+				moves << CardsMoveStruct(dc1->getSubcards(), nullptr, Player::DiscardPile, reason);
+			}
+		}
+		QStringList suits,suits2;
+		foreach (int id, subs){
+			QString s = Sanguosha->getCard(id)->getSuitString();
+			if(suits.contains(s)) continue;
+			suits.append(s);
+		}
+		int n = subs.length();
+		room->setPlayerMark(source,"mobilemouzhenweiNum",n);
+		if(dc){
+			reason.m_playerId = p->objectName();
+			moves << CardsMoveStruct(dc->getSubcards(), nullptr, Player::DiscardPile, reason);
+			foreach (int id, dc->getSubcards()){
+				QString s = Sanguosha->getCard(id)->getSuitString();
+				n--;
+				if(suits2.contains(s)) continue;
+				suits2.append(s);
+			}
+		}
+		room->moveCardsAtomic(moves, true);
+		if(source->isDead()) continue;
+		int x = 0;
+		if(suits.length()>=suits2.length()) x++;
+		if(n>=0) x++;
+		suits.clear();
+		if(p->isAlive()) suits << "1="+p->objectName();
+		suits << "2" << "cancel";
+		for (int i = 0; i < x; i++) {
+			QString choice = room->askForChoice(source,"mobilemouzhenwei",suits.join("+"));
+			if(choice=="cancel") break;
+			suits.removeOne(choice);
+			source->tag["mobilemouzhenweiChoice"] = choice;
+			if(choice=="2"){
+				source->drawCards(3,"mobilemouzhenwei");
+			}else{
+				room->damage(DamageStruct("mobilemouzhenwei",source,p));
+			}
+			if(source->isDead()) break;
+		}
+	}
+}
+
+class MobileMouZhenwei : public ViewAsSkill
+{
+public:
+	MobileMouZhenwei() : ViewAsSkill("mobilemouzhenwei")
+	{
+		response_pattern = "@@mobilemouzhenwei";
+	}
+
+	bool viewFilter(const QList<const Card *> &, const Card *to_select) const
+	{
+		return !Self->isJilei(to_select);
+	}
+
+	const Card *viewAs(const QList<const Card *> &cards) const
+	{
+		Card *c = new MobileMouZhenweiCard;
+		c->addSubcards(cards);
+		return c;
+	}
+
+	bool isEnabledAtPlay(const Player *player) const
+	{
+		return player->usedTimes("MobileMouZhenweiCard")<1;
+	}
+};
+
+MobileMouHeyuanCard::MobileMouHeyuanCard()
+{
+	handling_method = Card::MethodDiscard;
+}
+
+bool MobileMouHeyuanCard::targetFilter(const QList<const Player *> &targets, const Player *to, const Player *Self) const
+{
+	return targets.isEmpty()&&to->isWounded()&&Self->getMark("mobilemouheyuanBan"+to->objectName())<1;
+}
+
+void MobileMouHeyuanCard::use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &targets) const
+{
+	foreach (ServerPlayer *p, targets){
+		QString choice = source->tag["mobilemouzhenweiChoice"].toString();
+		room->addPlayerMark(source,"mobilemouheyuanBan"+p->objectName());
+		if(choice=="2"){
+			p->drawCards(3,"mobilemouzhenwei");
+		}else{
+			foreach (ServerPlayer *q, room->getAlivePlayers()){
+				if(choice.endsWith(q->objectName()))
+					room->damage(DamageStruct("mobilemouzhenwei",p,q));
+			}
+		}
+	}
+}
+
+class MobileMouHeyuanvs : public ViewAsSkill
+{
+public:
+	MobileMouHeyuanvs() : ViewAsSkill("mobilemouheyuan")
+	{
+		response_pattern = "@@mobilemouheyuan";
+	}
+
+	bool viewFilter(const QList<const Card *> &, const Card *to_select) const
+	{
+		return !Self->isJilei(to_select);
+	}
+
+	const Card *viewAs(const QList<const Card *> &cards) const
+	{
+		if(cards.length()<Self->getMark("mobilemouzhenweiNum")) return nullptr;
+		Card *c = new MobileMouHeyuanCard;
+		c->addSubcards(cards);
+		return c;
+	}
+};
+
+class MobileMouHeyuan : public TriggerSkill
+{
+public:
+	MobileMouHeyuan() : TriggerSkill("mobilemouheyuan")
+	{
+		events << EventPhaseStart;
+		view_as_skill = new MobileMouHeyuanvs;
+	}
+
+	bool trigger(TriggerEvent, Room *room, ServerPlayer *player, QVariant &) const
+	{
+		if (player->getPhase()==Player::Finish) {
+            if(player->tag.contains("mobilemouzhenweiChoice")){
+				int n = player->getMark("mobilemouzhenweiNum");
+				room->askForUseCard(player,"@@mobilemouheyuan","mobilemouheyuan0:"+QString::number(n));
+			}
+		}
+		return false;
+	}
+};
+
+
+
+
+
+
+
 
 
 MobileMouTongPackage::MobileMouTongPackage()
@@ -3297,5 +3477,13 @@ MobileMouTongPackage::MobileMouTongPackage()
 	addMetaObject<MobileMouShensuCard>();
 
 	addMetaObject<MobileMouGangLieCard>();
+
+	General *mobilemou_zhuran = new General(this, "mobilemou_zhuran", "wu", 4);
+	mobilemou_zhuran->addSkill(new MobileMouZhenwei);
+	mobilemou_zhuran->addSkill(new MobileMouHeyuan);
+	addMetaObject<MobileMouZhenweiCard>();
+	addMetaObject<MobileMouHeyuanCard>();
+
+
 }
 ADD_PACKAGE(MobileMouTong)

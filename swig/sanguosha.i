@@ -1467,7 +1467,7 @@ public:
 	void returnToEndDrawPile(QList<int> cards);
 	int doGongxin(ServerPlayer*shenlvmeng, ServerPlayer*target, QList<int> enabled_ids = QList<int>(), const char*skill_name = "gongxin");
 	int drawCard(bool isTop = true);
-	void fillAG(const QList<int>&card_ids, ServerPlayer*who = nullptr, const QList<int>&disabled_ids = QList<int>());
+    void fillAG(const QList<int>&card_ids, ServerPlayer*who = nullptr, const QList<int>&disabled_ids = QList<int>(), ServerPlayer*source = nullptr, const char*reason = "");
 	void takeAG(ServerPlayer*player, int card_id, bool move_cards = true, QList<ServerPlayer*> to_notify = QList<ServerPlayer*>());
 	void clearAG(ServerPlayer*player = nullptr);
 	void provide(const Card*card);
@@ -1655,7 +1655,7 @@ public:
 	void addSlashCishu(ServerPlayer*player, int num, bool one_turn = true);
 	void addSlashJuli(ServerPlayer*player, int num, bool one_turn = true);
 	void addSlashMubiao(ServerPlayer*player, int num, bool one_turn = true);
-	void addSlashBuff(ServerPlayer*player, const char*flags, int num, bool one_turn = true);
+	void addSlashBuff(ServerPlayer*player, const char*flags = "cjm", int num = 1, bool one_turn = true);
 	void addDistance(ServerPlayer*player, int num, bool player_isfrom = true, bool one_turn = true);
 	QList<int> getAvailableCardList(ServerPlayer*player, const char*flags = "basic", const char*skill_name = nullptr, const Card*card = nullptr, bool except_delayedtrick = true);
 	QList<ServerPlayer*> getCardTargets(ServerPlayer*from, const Card*card, QList<ServerPlayer*> except_players = QList<ServerPlayer*>());

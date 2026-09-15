@@ -19425,29 +19425,27 @@ public:
 	{
 		if(event==EventPhaseChanging){
 			if(data.value<PhaseChangeStruct>().to==Player::NotActive){
-				if(!room->getTag("WumeiExtraTurn_" + player->objectName()).toBool())return false;
-				room->removeTag("WumeiExtraTurn_" + player->objectName());
-
+				if(!player->tag["WumeiExtraTurn"].toBool())return false;
+				player->tag.remove("WumeiExtraTurn");
 				foreach(ServerPlayer*p,room->getAllPlayers()){
 					int hp = p->getMark("wumeiHP-Clear");
-					hp = qMin(p->getMaxHp(),hp);
-					room->setPlayerProperty(p,"hp",hp);
+					room->setPlayerProperty(p,"hp",qMin(p->getMaxHp(),hp));
 				}
 			}
 		} else if(event==EventPhaseStart){
-			if(!room->getTag("WumeiExtraTurn_" + player->objectName()).toBool())return false;
-			if(player->getPhase()!= Player::RoundStart)return false;
-			foreach(ServerPlayer*p,room->getAllPlayers())
-				room->setPlayerMark(p,"wumeiHP-Clear",p->getHp());
+			if(!player->tag["WumeiExtraTurn"].toBool())return false;
+			if(player->getPhase() != Player::RoundStart)return false;
+			foreach(ServerPlayer*p,room->getAlivePlayers())
+				p->setMark("wumeiHP-Clear",p->getHp());
 		} else if(event==TurnStarted){
-			//尝试过载change.to==Player::RoundStart时询问技能，结果兵和乐出了bug：如果对自己用，两个回合对应的阶段都跳过了
 			if(player->isDead()|| !player->hasSkill(objectName())|| player->getMark("wumeiUsed_lun")> 0)return false;
-			ServerPlayer*t = room->askForPlayerChosen(player,room->getAllPlayers(),objectName(),"@wumei-target",true,true);
+			ServerPlayer*t = room->askForPlayerChosen(player,room->getAlivePlayers(),objectName(),"@wumei-target",true,true);
 			if(!t)return false;
 			player->peiyin(this);
 			room->addPlayerMark(player,"wumeiUsed_lun");
-			room->setTag("WumeiExtraTurn_" + t->objectName(),true);
+			t->tag["WumeiExtraTurn"] = true;
 			t->gainAnExtraTurn();
+			t->gainAnExtraTurn(QList<Player::Phase>(),false);
 		}
 		return false;
 	}
@@ -22933,7 +22931,7 @@ class Jiaoying : public TriggerSkill
 public:
 	Jiaoying(const QString&jiaoying): TriggerSkill(jiaoying),jiaoying(jiaoying)
 	{
-		events << EventPhaseChanging << CardUsed << CardResponded;
+		events << EventPhaseChanging << CardUsed << CardResponded << CardsMoveOneTime;
 		frequency = Compulsory;
 	}
 
@@ -22946,38 +22944,41 @@ public:
 	{
 		if(event==EventPhaseChanging){
 			if(data.value<PhaseChangeStruct>().to != Player::NotActive)return false;
-			QString property = jiaoying + "_targets";
-			foreach(ServerPlayer*fanyufeng,room->getAllPlayers()){
-				QStringList names = fanyufeng->property(property.toStdString().c_str()).toStringList();
-				room->setPlayerProperty(fanyufeng,property.toStdString().c_str(),QStringList());
-				if(fanyufeng->isDead()|| !fanyufeng->hasSkill(objectName()))continue;
+			foreach(ServerPlayer*fanyufeng,room->findPlayersBySkillName(jiaoying)){
 
-				QList<ServerPlayer*> targets;
-				foreach(QString name,names){
-					ServerPlayer*target = room->findChild<ServerPlayer*>(name);
-					if(!target || target->isDead()|| targets.contains(target))continue;
-					targets << target;
-				}
-				if(targets.isEmpty())continue;
-				room->sortByActionOrder(targets);
-
-				foreach(ServerPlayer*p,targets){
-					if(p->getMark(jiaoying + "_card-Clear")> 0)continue;
+				foreach(ServerPlayer*p,room->getOtherPlayers(fanyufeng)){
+					if(p->getMark(jiaoying + "_card-Clear")>0||fanyufeng->getMark(p->objectName()+jiaoying+"bf-Clear")<1)continue;
 					ServerPlayer*drawer = room->askForPlayerChosen(fanyufeng,room->getAlivePlayers(),objectName(),"@" + jiaoying  + "-invoke",false,true);
 					room->broadcastSkillInvoke(objectName());
 					int num = qMin(5,drawer->getMaxHp())- drawer->getHandcardNum();
-					if(jiaoying=="secondjiaoying")num = 5 - drawer->getHandcardNum();
-					if(num > 0)
-						drawer->drawCards(num,objectName());
+					if(jiaoying=="secondjiaoying") num = 5 - drawer->getHandcardNum();
+					if(num > 0) drawer->drawCards(num,objectName());
 				}
 			}
-			foreach(ServerPlayer*p,room->getAllPlayers(true)){
-				QString property = jiaoying + "_colors";
-				QStringList colors = p->property(property.toStdString().c_str()).toStringList();
-				room->setPlayerProperty(p,property.toStdString().c_str(),QStringList());
-				if(colors.isEmpty())continue;
-				foreach(QString color,colors)
-					room->removePlayerCardLimitation(p,"use,response",".|" + color + "|.|.$1");
+			foreach(ServerPlayer*p,room->getPlayers()){
+				QStringList colors = p->tag[jiaoying + "_colors"].toStringList();
+				if(colors.isEmpty()) continue;
+				p->tag.remove(jiaoying + "_colors");
+				foreach(QString c,colors)
+					room->removePlayerCardLimitation(p,"use,response",".|"+c+"$1");
+			}
+		} else if(event==CardsMoveOneTime){
+			CardsMoveOneTimeStruct move = data.value<CardsMoveOneTimeStruct>();
+			if(move.from==player&&move.from_places.contains(Player::PlaceHand)&&player->isAlive()
+			&&move.to_place==Player::PlaceHand&&player->hasSkill(objectName())){
+				room->sendCompulsoryTriggerLog(player,this);
+				player->addMark(move.to->objectName()+jiaoying+"bf-Clear");
+				move.to->setMark(jiaoying + "_card-Clear",0);
+				for(int i = 0; i < move.card_ids.length(); i++){
+					if(move.from_places.at(i)==Player::PlaceHand){
+						const Card*card = Sanguosha->getEngineCard(move.card_ids.at(i));
+						QStringList colors = move.to->tag[jiaoying + "_colors"].toStringList();
+						if(colors.contains(card->getColorString())) continue;
+						colors << card->getColorString();
+						move.to->tag[jiaoying + "_colors"] = colors;
+						room->setPlayerCardLimitation((ServerPlayer*)move.to,"use,response",".|" + colors.last(),true);
+					}
+				}
 			}
 		} else {
 			if(!room->hasCurrent())return false;
@@ -22987,54 +22988,7 @@ public:
 			else
 				card = data.value<CardResponseStruct>().m_card;
 			if(!card || card->isKindOf("SkillCard"))return false;
-			if(player->getMark(jiaoying + "_effect-Clear")<= 0)return false;
-			room->addPlayerMark(player,jiaoying + "_card-Clear");
-		}
-		return false;
-	}
-private:
-	QString jiaoying;
-};
-
-class JiaoyingMove : public TriggerSkill
-{
-public:
-	JiaoyingMove(const QString&jiaoying): TriggerSkill("#" + jiaoying + "-move"),jiaoying(jiaoying)
-	{
-		events << CardsMoveOneTime;
-		frequency = Compulsory;
-	}
-
-	bool trigger(TriggerEvent,Room*room,ServerPlayer*player,QVariant&data) const
-	{
-		CardsMoveOneTimeStruct move = data.value<CardsMoveOneTimeStruct>();
-		if(!move.to || !move.from || move.from != player || move.to==player || !move.from_places.contains(Player::PlaceHand)||
-				move.to_place != Player::PlaceHand)return false;
-
-		room->sendCompulsoryTriggerLog(player,jiaoying,true,true);
-
-		QString property_t = jiaoying + "_targets",property_c = jiaoying + "_colors";
-		QStringList names = player->property(property_t.toStdString().c_str()).toStringList();
-		if(!names.contains(move.to->objectName())){
-			names << move.to->objectName();
-			room->setPlayerProperty(player,property_t.toStdString().c_str(),names);
-			room->addPlayerMark((ServerPlayer*)move.to,jiaoying + "_effect-Clear");
-		}
-
-		for(int i = 0; i < move.card_ids.length(); i++){
-			const Card*card = Sanguosha->getCard(move.card_ids.at(i));
-			QString color;
-			if(card->isRed())
-				color = "red";
-			else if(card->isBlack())
-				color = "black";
-			else
-				continue;
-			QStringList colors = move.to->property(property_c.toStdString().c_str()).toStringList();
-			if(colors.contains(color))continue;
-			colors << color;
-			room->setPlayerProperty((ServerPlayer*)move.to,property_c.toStdString().c_str(),colors);
-			room->setPlayerCardLimitation((ServerPlayer*)move.to,"use,response",".|" + color + "|.|.",true);
+			player->addMark(jiaoying + "_card-Clear");
 		}
 		return false;
 	}
@@ -29388,9 +29342,9 @@ public:
 				QString choice = room->askForChoice(player,objectName(),choices.join("+"),data);
 				choices = choice.split("=");
 				player->addMark(choices.first()+"-Clear");
-				if(choice.contains("1"))
+				if(choice.contains("1q"))
 					player->drawCards(n,objectName());
-				else if(choice.contains("2"))
+				else if(choice.contains("2q"))
 					room->recover(player,RecoverStruct(objectName(),player,n));
 				else{
 					QList<int>ids;
@@ -29459,7 +29413,7 @@ public:
 						QStringList choices2;
 						choices = QString("A+2+3+4+5+6+7+8+9+10+J+Q+K").split("+");
 						for(int i = 0; i < 2; i++){
-							QString choice = room->askForChoice(player,objectName(),choices.join("+"));
+							QString choice = room->askForChoice(p,objectName(),choices.join("+"));
 							choices.removeOne(choice);
 							choices2 << choice;
 						}
@@ -29472,7 +29426,7 @@ public:
 								if(choices2.isEmpty())break;
 							}
 						}
-						player->obtainCard(dc);
+						p->obtainCard(dc);
 					}
 				}
 			}
@@ -31524,7 +31478,7 @@ public:
 	}
 	bool triggerable(const ServerPlayer*target) const
 	{
-		return target&&target->isAlive()&&target->getPhase()==Player::Play;
+		return target&&target->isAlive()&&target->getPhase()==Player::Play&&target->hasSkill(objectName());
 	}
 	bool trigger(TriggerEvent,Room*room,ServerPlayer*player,QVariant&) const
 	{
@@ -31924,6 +31878,11 @@ bool BinjiCard::targetFilter(const QList<const Player *> &targets, const Player 
 	return targets.length()<subcardsLength();
 }
 
+bool BinjiCard::targetsFeasible(const QList<const Player*>&targets,const Player*) const
+{
+	return targets.length()==subcardsLength();
+}
+
 void BinjiCard::onUse(Room*room,CardUseStruct&use) const
 {
 	for(int i = 0; i < subcardsLength(); i++){
@@ -31951,10 +31910,6 @@ public:
         SkillCard*sc = new BinjiCard;
 		sc->addSubcards(cards);
 		return sc;
-	}
-	bool isEnabledAtResponse(const Player*,const QString&pattern) const
-	{
-		return pattern.contains(response_pattern);
 	}
 };
 
@@ -34156,14 +34111,10 @@ TenyearHcPackage::TenyearHcPackage()
 	General*fanyufeng = new General(this,"fanyufeng","qun",3,false);
 	fanyufeng->addSkill(new Bazhan("bazhan"));
 	fanyufeng->addSkill(new Jiaoying("jiaoying"));
-	fanyufeng->addSkill(new JiaoyingMove("jiaoying"));
-	related_skills.insert("jiaoying","#jiaoying-move");
 
 	General*second_fanyufeng = new General(this,"second_fanyufeng","qun",3,false);
 	second_fanyufeng->addSkill(new Bazhan("secondbazhan"));
 	second_fanyufeng->addSkill(new Jiaoying("secondjiaoying"));
-	second_fanyufeng->addSkill(new JiaoyingMove("secondjiaoying"));
-	related_skills.insert("secondjiaoying","#secondjiaoying-move");
 	addMetaObject<BazhanCard>();
 	addMetaObject<SecondBazhanCard>();
 

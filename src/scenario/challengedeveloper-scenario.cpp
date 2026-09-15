@@ -468,28 +468,28 @@ class DevJianshiVS : public ViewAsSkill
 public:
     DevJianshiVS() : ViewAsSkill("dev_jianshi")
     {
-        //response_pattern = "nullification";
+        response_pattern = "nullification";
         expand_pile = "dev_jian";
     }
 
     bool viewFilter(const QList<const Card *> &selected, const Card *to_select) const
     {
-        return Self->getPile("dev_jian").contains(to_select->getEffectiveId()) && selected.length() < 2;
+        return selected.length() < 2 && Self->getPile("dev_jian").contains(to_select->getEffectiveId());
     }
 
     const Card *viewAs(const QList<const Card *> &cards) const
     {
         if (cards.length() != 2) return nullptr;
         Card *ncard = new Nullification(Card::SuitToBeDecided, -1);
-        ncard->addSubcards(cards);
         ncard->setSkillName(objectName());
+        ncard->addSubcards(cards);
         return ncard;
     }
 
     bool isEnabledAtResponse(const Player *player, const QString &pattern) const
     {
         return !player->hasFlag("CurrentPlayer")
-		&& pattern.split("+").contains("nullification")
+		&& pattern.contains("nullification")
 		&& player->getPile("dev_jian").length() > 1;
     }
 };

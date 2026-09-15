@@ -5,8 +5,7 @@
 //#include "util.h"
 
 DiscardSkill::DiscardSkill()
-    : ViewAsSkill("discard"), card(new DummyCard),
-    num(0), include_equip(false), is_discard(true)
+    : ViewAsSkill("discard"), card(new DummyCard)
 {
     card->setParent(this);
 }
@@ -144,12 +143,12 @@ void NosYijiViewAsSkill::setPlayerNames(const QStringList &names, int max_num, c
 {
     card->setPlayerNames(names);
     this->max_num = max_num;
-    ids = ListS2I(card_str.split("+"));
+    ids = card_str.split("+");
 }
 
 bool NosYijiViewAsSkill::viewFilter(const QList<const Card *> &selected, const Card *card) const
 {
-    return ids.contains(card->getId()) && selected.length() < max_num;
+    return ids.contains(card->toString()) && selected.length() < max_num;
 }
 
 const Card *NosYijiViewAsSkill::viewAs(const QList<const Card *> &cards) const
@@ -192,8 +191,7 @@ public:
 
 private:
     QStringList set;
-    int max;
-    int min;
+    int max,min;
 };
 
 ChoosePlayerSkill::ChoosePlayerSkill()

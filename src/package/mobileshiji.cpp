@@ -4657,40 +4657,39 @@ public:
     {
         if (!room->hasCurrent()) return false;
         CardUseStruct use = data.value<CardUseStruct>();
-        if (!use.card || !(use.card->isKindOf("Slash") || use.card->isKindOf("DelayedTrick"))) return false;
-
-        foreach (ServerPlayer*jw, room->getOtherPlayers(player)) {
-            if (!use.to.contains(player)) return false;
-            if (jw->isDead() || !jw->hasSkill(objectName()) || use.to.contains(jw)) continue;
-            if (!use.from || jw == use.from || !jw->inMyAttackRange(player) || jw->getMark("mobileyanzhenting_used-Clear") > 0) continue;
-            if (use.card->isKindOf("DelayedTrick") && jw->containsTrick(use.card->objectName())) continue;
-            if (!jw->askForSkillInvoke(this, "mobileyanzhenting_replace:" + player->objectName() + "::" + use.card->objectName())) continue;
-            room->addPlayerMark(jw, "mobileyanzhenting_used-Clear");
-            room->broadcastSkillInvoke(this);
-            use.to.removeOne(player);
-            use.to << jw;
-            room->sortByActionOrder(use.to);
-            data = QVariant::fromValue(use);
-
-            QStringList choices;
-            if (use.from->isAlive() && jw->canDiscard(use.from, "h"))
-                choices << "discard=" + use.from->objectName();
-            choices << "draw" << "cancel";
-
-            QString choice = room->askForChoice(jw, objectName(), choices.join("+"), QVariant::fromValue(use.from));
-            if (choice == "cancel") {
-                room->getThread()->trigger(TargetConfirming, room, jw, data);
-                continue;
-            }
-            if (choice == "draw")
-                jw->drawCards(1, objectName());
-            else {
-                if (!jw->canDiscard(use.from, "h")) continue;
-                int id = room->askForCardChosen(jw, use.from, "h", objectName(), false, Card::MethodDiscard);
-                room->throwCard(id, use.from, jw);
-            }
-            room->getThread()->trigger(TargetConfirming, room, jw, data);
-        }
+        if((use.card->isKindOf("Slash")||use.card->isKindOf("DelayedTrick"))&&use.from){
+			foreach (ServerPlayer*jw, room->getOtherPlayers(use.from)) {
+				if(jw->hasSkill(objectName())){
+					if(player==jw||jw->inMyAttackRange(player)){
+						if(jw->getMark(player->objectName()+"mobileyanzhentingUse-Clear")>0) continue;
+						jw->tag["mobileyanzhentingData"] = data;
+						if(jw->askForSkillInvoke(objectName()+"$-1",player)){
+							jw->addMark(player->objectName()+"mobileyanzhentingUse-Clear");
+							jw->addMark("mobileyanzhentingNum");
+							QStringList choices;
+							if(jw->canDiscard(use.from,"he"))
+								choices << "discard="+use.from->objectName();
+							choices << "draw";
+							if(choices.length()>1&&jw->getMark("mobileyanzhenting3Ban")<1)
+								choices << "beishui";
+							QString choice = room->askForChoice(jw,objectName(),choices.join("+"),data);
+							if(choice!="draw"){
+								int id = room->askForCardChosen(jw,use.from,"he",objectName(),false,Card::MethodDiscard);
+								if(id>=0) room->throwCard(id,objectName(),use.from,jw);
+							}
+							if(!choice.contains("discard"))
+								jw->drawCards(1,objectName());
+							if(choice=="beishui"){
+								use.to.removeOne(player);
+								use.to << jw;
+								room->sortByActionOrder(use.to);
+								data.setValue(use);
+							}
+						}
+					}
+				}
+			}
+		}
         return false;
     }
 };
@@ -4710,9 +4709,14 @@ void MobileYanJincuiCard::onEffect(CardEffectStruct &effect) const
     room->swapSeat(from, to);
 
     if (from->isDead()) return;
-    int hp = from->getHp();
+    int hp = from->getHp()-from->getMark("mobileyanzhentingNum");
     if (hp > 0)
         room->loseHp(HpLostStruct(from, hp, "mobileyanjincui", from));
+	else{
+		from->addMark("mobileyanzhenting3Ban");
+		room->gainMaxHp(from,1,"mobileyanjincui");
+		room->changeTranslation(from,"mobileyanzhenting",1);
+	}
 }
 
 class MobileYanJincui : public ZeroCardViewAsSkill

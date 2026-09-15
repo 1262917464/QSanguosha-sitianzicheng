@@ -2882,29 +2882,29 @@ public:
 					room->attachSkillToPlayer(p, "jinbolan_skill");
 				}
 			}
-		}else if(player->getPhase()!=Player::Play)
-			return false;
-		if (event == EventPhaseStart) {
-			foreach (ServerPlayer *p, room->getOtherPlayers(player)) {
-				if (p->hasSkill(objectName(),true)){
-					room->attachSkillToPlayer(player, "jinbolan_skill");
-					break;
+        }else if(player->getPhase()==Player::Play){
+			if (event == EventPhaseStart) {
+				foreach (ServerPlayer *p, room->getOtherPlayers(player)) {
+					if (p->hasSkill(objectName(),true)){
+						room->attachSkillToPlayer(player, "jinbolan_skill");
+						break;
+					}
 				}
+				if (player->hasSkill(objectName())&&player->askForSkillInvoke(objectName()+"$-1")){
+					QStringList skill_names = getSkills(player);
+					if (skill_names.isEmpty()) return false;
+					QString skill = room->askForChoice(player, objectName(), skill_names.join("+"));
+					player->tag["jinbolan_skill_get_skill"] = skill;
+					room->handleAcquireDetachSkills(player, skill);
+				}
+			} else {
+				if (player->hasSkill("jinbolan_skill",true))
+					room->detachSkillFromPlayer(player, "jinbolan_skill", true);
+				QString skill = player->tag["jinbolan_skill_get_skill"].toString();
+				player->tag.remove("jinbolan_skill_get_skill");
+				if (!skill.isEmpty())
+					room->detachSkillFromPlayer(player, skill);
 			}
-			if (player->hasSkill(objectName())&&player->askForSkillInvoke(objectName()+"$-1")){
-				QStringList skill_names = getSkills(player);
-				if (skill_names.isEmpty()) return false;
-				QString skill = room->askForChoice(player, objectName(), skill_names.join("+"));
-				player->tag["jinbolan_skill_get_skill"] = skill;
-				room->handleAcquireDetachSkills(player, skill);
-			}
-		} else {
-			if (player->hasSkill("jinbolan_skill",true))
-				room->detachSkillFromPlayer(player, "jinbolan_skill", true);
-			QString skill = player->tag["jinbolan_skill_get_skill"].toString();
-			player->tag.remove("jinbolan_skill_get_skill");
-			if (!skill.isEmpty())
-				room->detachSkillFromPlayer(player, skill);
 		}
 		return false;
 	}

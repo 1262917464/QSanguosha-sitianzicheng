@@ -1110,6 +1110,32 @@ public:
     void use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &targets) const;
 };
 
+class BsShizhiCard : public ShanjiaCard
+{
+    Q_OBJECT
+public:
+    Q_INVOKABLE BsShizhiCard();
+    void use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &targets) const;
+};
+
+class BsLiezhiCard : public SkillCard
+{
+    Q_OBJECT
+public:
+    Q_INVOKABLE BsLiezhiCard();
+    const Card *validate(CardUseStruct &use) const;
+    const Card *validateInResponse(ServerPlayer *player) const;
+};
+
+
+
+
+
+
+
+
+
+
 
 
 #endif
