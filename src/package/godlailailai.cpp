@@ -448,7 +448,8 @@ public:
 
 class Yaoshou: public DistanceSkill {
 public:
-    Yaoshou(): DistanceSkill("yaoshou") {
+    Yaoshou(): DistanceSkill("yaoshou")
+	{
     }
 
     int getCorrect(const Player *from, const Player *) const{

@@ -252,8 +252,7 @@ sgs.weapon_range.Wuxinghelingshan = 4
 sgs.weapon_range.Wutiesuolian = 3
 
 sgs.ai_target_revises.heiguangkai = function(to,card,self,use)
-	if use.to:length()>1
-	then
+	if use.to:length()>1 then
 		if card:isKindOf("GlobalEffect") and #self.friends<2
 		and to==self.player then use.card = nil return true
 		elseif card:isNDTrick() or card:isKindOf("Slash")
@@ -327,6 +326,58 @@ sgs.ai_skill_discard.yb_zhuzhan1 = function(self,discard_num,min_num,optional,in
 	return {}
 end
 
+sgs.ai_skill_cardask["yb_zhuzhan-discard"] = function(self,data)
+	local use = data:toCardUse()
+	if self:isFriend(use.from) then
+		if use.card:isKindOf("Drowning") and use.to:at(0):getEquips():length()<1
+		or use.card:isKindOf("Zhujinqiyuan") and use.to:at(0):getCardCount()<2
+		or self:isFriend(use.to:at(0)) then return "." end
+		local handcards = self.player:getCards("h")
+		handcards = self:sortByKeepValue(handcards,nil,true) -- 按保留值排序
+		for _,c in sgs.list(handcards)do
+			if c:getTypeId()==use.card:getTypeId() then
+				local ec = sgs.Sanguosha:getEngineCard(use.card:getId())
+				if ec:property("YingBianEffects"):toString()=="yb_zhuzhan2" then
+					if math.random()<0.6 and #self.enemies>0 then
+						ec = {
+							"可以+1",
+							"可以加个人的",
+							"扩展一下目标吧",
+							"有敌人可以",
+							"都应该拉下水",
+							"有难同当哦",
+							"该当诛连！！",
+							"此贼怀异，必有同党！",
+							"吾有余兵，可助君势！",
+							"我有牌助战"
+						}
+						self.player:speak(ec[math.random(1,#ec)])
+					end
+					for _,p in sgs.qlist(self.room:getOtherPlayers(use.from))do
+						if use.to:contains(p) then continue end
+						if use.from:canUse(use.card,p,true)
+						and self:canCanmou(p,use) then
+							if use.to:contains(use.from)
+							and self:isFriend(p) then return c:getEffectiveId()
+							elseif use.card:isDamageCard()
+							and not self:isFriend(use.to:at(0))
+							and self:isEnemy(p) then return c:getEffectiveId()
+							elseif not self:isFriend(p) then
+								for _,to in sgs.qlist(use.to)do
+									if self:isFriend(to) then return end
+								end
+								return c:getEffectiveId()
+							end
+						end
+					end
+					return
+				end
+				return c:getEffectiveId()
+			end
+		end
+	end
+end
+
 --助战->目标+1
 sgs.ai_skill_discard.yb_zhuzhan2 = function(self,discard_num,min_num,optional,include_equip)
 	local use = self.player:getTag("yb_zhuzhan2_data"):toCardUse()
@@ -338,22 +389,7 @@ sgs.ai_skill_discard.yb_zhuzhan2 = function(self,discard_num,min_num,optional,in
 			then ids = {c:getEffectiveId()} break end
 		end
 		if #ids<1 then return {} end
-		if math.random()<0.6 and #self.enemies>0 then
-			cards = {
-				"可以+1",
-				"可以加个人的",
-				"扩展一下目标吧",
-				"有敌人可以",
-				"都应该拉下水",
-				"有难同当哦",
-				"该当诛连！！",
-				"此贼怀异，必有同党！",
-				"吾有余兵，可助君势！",
-				"我有牌助战"
-				}
-			self.player:speak(cards[math.random(1,#cards)])
-		end
-		for _,p in sgs.list(self.room:getOtherPlayers(use.from))do
+		for _,p in sgs.qlist(self.room:getOtherPlayers(use.from))do
 			if use.to:contains(p) then continue end
 			if use.from:canUse(use.card,p,true)
 			and self:canCanmou(p,use) then
@@ -363,7 +399,7 @@ sgs.ai_skill_discard.yb_zhuzhan2 = function(self,discard_num,min_num,optional,in
 				and not self:isFriend(use.to:at(0))
 				and self:isEnemy(p) then return ids
 				elseif not self:isFriend(p) then
-					for _,to in sgs.list(use.to)do
+					for _,to in sgs.qlist(use.to)do
 						if self:isFriend(to)
 						then return {} end
 					end
@@ -377,7 +413,7 @@ end
 
 sgs.ai_skill_playerchosen.yb_zhuzhan2 = function(self,targets)
 	local use = self.player:getTag("yb_zhuzhan2_data"):toCardUse()
-	if type(use.card)~="userdata" then return nil end
+	if type(use.card)~="userdata" then return end
 	local tos = self:sort(targets,"hp")
 	local dummy_use = dummy(true,0,use.to)
 	if use.card:isKindOf("Peach") then

@@ -201,12 +201,12 @@ yj_chenhuodajie = sgs.CreateTrickCard{
 		local id = room:askForCardChosen(from,to,"h",self:objectName())
 		if id>=0 then
 			room:showCard(to,id)
+			if from:isDead() then return end
 			local c = sgs.Sanguosha:getCard(id)
 			local pt = "yj_chenhuodajie0:"..from:objectName()..":"..c:objectName()
 			if room:askForCard(to,c:toString(),pt,ToData(effect),sgs.Card_MethodNone)
 			then room:obtainCard(from,c) else room:damage(sgs.DamageStruct(self,from,to)) end
 		end
-		return false
 	end,
 }
 AddPresentCard(yj_chenhuodajie,0,12)
@@ -437,12 +437,11 @@ yj_xingeTr = sgs.CreateViewAsSkill{
 	end,
 	view_as = function(self,cards)
 	   	if #cards<1 then return end
-	    local pattern = sgs.Sanguosha:getCurrentCardUsePattern()
-		pattern = yj_xingecard:clone()
-	   	for _,cid in sgs.list(cards)do
-	   	    pattern:addSubcard(cid)
+	    local sc = yj_xingecard:clone()
+	   	for _,c in sgs.list(cards)do
+	   	    sc:addSubcard(c)
 	   	end
-		return pattern
+		return sc
 	end,
 	enabled_at_play = function(self,player)
 		return player:usedTimes("#yj_xingecard")<1
@@ -569,8 +568,7 @@ function CardIsPresent(id)
 	if type(id)~="number" then id = id:getId() end
 	if id>=0 then
 		local ec = sgs.Sanguosha:getEngineCard(id)
-		return ec:objectName()==sgs.Sanguosha:getCard(id):objectName()
-		and ec:isGift()--table.contains(ec:property("CharTag"):toStringList(),"present_card")
+		return ec:isGift() and ec:objectName()==sgs.Sanguosha:getCard(id):objectName()
 	end
 end
 
@@ -580,7 +578,9 @@ yj_zhengyuCard = sgs.CreateSkillCard{
 	handling_method = sgs.Card_MethodNone,
 	filter = function(self,targets,to_select,source)
 		if #targets>0 or to_select==source then return end
-		for _,id in sgs.list(self:getSubcards())do
+		if sgs.Sanguosha:getCurrentCardUsePattern()=="@@yj_zhengyu"
+		then return true end
+		for _,id in sgs.qlist(self:getSubcards())do
 			local c = sgs.Sanguosha:getCard(id)
 			if c:getTypeId()<3 then return true end
 			if to_select:hasEquipArea(c:getRealCard():toEquipCard():location())
@@ -589,6 +589,10 @@ yj_zhengyuCard = sgs.CreateSkillCard{
 	    return false
 	end,
 	about_to_use = function(self,room,use)
+		if sgs.Sanguosha:getCurrentCardUsePattern()=="@@yj_zhengyu" then
+			sgs.Sanguosha:getCard(self:getEffectiveId()):onUse(room,use)
+			return
+		end
 		room:broadcastSkillInvoke("yj_zhengyu",use.from:isMale(),1)
 		local moves = sgs.CardsMoveList()
 		for i,to in sgs.qlist(use.to)do
@@ -608,8 +612,8 @@ yj_zhengyuCard = sgs.CreateSkillCard{
 					end
 				end
 				moves:append(move1)
-				to:setTag("PresentFrom",ToData(use.from))
 				to:setTag("PresentCard",ToData(id))
+				to:setTag("PresentFrom",ToData(use.from))
 				to:addMark(id.."yj_zhengyuHas-PlayClear")
 			end
 		end
@@ -623,7 +627,11 @@ yj_zhengyuCard = sgs.CreateSkillCard{
 }
 yj_zhengyu = sgs.CreateOneCardViewAsSkill{
 	name = "yj_zhengyu&",
+	response_pattern = "@@yj_zhengyu",
 	view_filter = function(self,to_select)
+		if sgs.Sanguosha:getCurrentCardUsePattern()=="@@yj_zhengyu" then
+			return table.contains(sgs.Self:property("PoisonUse"):toString():split(","),to_select:toString())
+		end
 		return not to_select:isEquipped()
 		and CardIsPresent(to_select)
 	end,
@@ -668,7 +676,7 @@ yj_on_trigger = sgs.CreateTriggerSkill{
 				while #ids>0 and player:isAlive() do
 					local tids = table.concat(ids,",")
 					room:setPlayerProperty(player,"PoisonUse",ToData(tids))
-					local c = room:askForUseCard(player,tids,"yj_poison0:")
+					local c = room:askForUseCard(player,"@@yj_zhengyu","yj_poison0:")
 					if c then table.removeOne(ids,c:getEffectiveId())
 					else break end
 					for i=#ids,1,-1 do
@@ -925,7 +933,7 @@ zl_zhulutianxia = sgs.CreateTrickCard{
 			else room:moveCardTo(sgs.Sanguosha:getCard(id),nil,sgs.Player_PlaceTable) end
 			if ids:length()>=#targets then break end
 		end
-		room:fillAG(ids)
+		room:fillAG(ids,nil,sgs.IntList(),source,self:objectName())
 		room:setTag("ZhulutianxiaIds"..self:toString(),ToData(ids))
 		local use = room:getTag("UseHistory"..self:toString()):toCardUse()
 		for _,to in sgs.list(targets)do
@@ -1353,7 +1361,7 @@ zlCardOnTrigger = sgs.CreateTriggerSkill{
 				if hc then
 					can = "zl_caochuanjiejian"
 				else
-					for _,sk in sgs.list(effect.to:getSkillList(true,false))do
+					for _,sk in sgs.qlist(effect.to:getSkillList(true,false))do
 						hc = sgs.Sanguosha:getViewAsSkill(sk:objectName())
 						if hc and hc:isEnabledAtResponse(effect.to,"zl_caochuanjiejian") and effect.to:hasSkill(sk:objectName())
 						then can = "zl_caochuanjiejian" break end
@@ -1369,7 +1377,7 @@ zlCardOnTrigger = sgs.CreateTriggerSkill{
 		elseif event==sgs.CardFinished then
 	       	local use = data:toCardUse()
 	       	if use.card:getTypeId()>0 then
-				for _,to in sgs.list(use.to)do
+				for _,to in sgs.qlist(use.to)do
 					if to:getTag("Jiejian"..use.card:toString()):toBool() then
 						to:removeTag("Jiejian"..use.card:toString())
 						if to:isDead() or room:getCardOwner(use.card:getEffectiveId()) then continue end
@@ -1380,7 +1388,7 @@ zlCardOnTrigger = sgs.CreateTriggerSkill{
 			end
 		elseif event==sgs.EventPhaseProceeding then
 	       	if player:getPhase()==sgs.Player_Play and not player:hasSkill("yj_zhengyu",true) then
-				for _,id in sgs.list(player:handCards())do
+				for _,id in sgs.qlist(player:handCards())do
 					if CardIsPresent(id) then
 						room:attachSkillToPlayer(player,"yj_zhengyu")
 						break
@@ -1929,13 +1937,12 @@ zd_lanyinjiaTrVS = sgs.CreateViewAsSkill{
 	end,
 	view_as = function(self,cards)
 	   	if #cards<1 then return end
-	    local pattern = sgs.Sanguosha:getCurrentCardUsePattern()
-		pattern = sgs.Sanguosha:cloneCard("jink")
-		pattern:setSkillName("zd_lanyinjia")
-	   	for _,cid in sgs.list(cards)do
-	   	    pattern:addSubcard(cid)
+	    local dc = sgs.Sanguosha:cloneCard("jink")
+		dc:setSkillName("zd_lanyinjia")
+	   	for _,c in sgs.list(cards)do
+	   	    dc:addSubcard(c)
 	   	end
-		return pattern
+		return dc
 	end,
 	enabled_at_response = function(self,player,pattern)
 		return string.find(pattern,"jink")
@@ -2654,7 +2661,7 @@ wl_toulianghuanzhu = sgs.CreateTrickCard{
 		and not player:isProhibited(player,self)
 	end,
 	about_to_use = function(self,room,use)
-        local pattern = sgs.Sanguosha:getCurrentCardUsePattern()
+        --local pattern = sgs.Sanguosha:getCurrentCardUsePattern()
     	if use.to:isEmpty() then use.to:append(use.from) end
 	    self:cardOnUse(room,use)
 	end,

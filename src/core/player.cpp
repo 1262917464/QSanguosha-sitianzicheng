@@ -344,9 +344,7 @@ void Player::setGeneral(const General *new_general)
 
 void Player::setGeneralName(const QString &general_name)
 {
-    const General *new_general = Sanguosha->getGeneral(general_name);
-    //Q_ASSERT(general_name.isEmpty() || new_general);
-    if(new_general) setGeneral(new_general);
+    setGeneral(Sanguosha->getGeneral(general_name));
 }
 
 QString Player::getGeneralName() const
@@ -1540,17 +1538,18 @@ bool Player::isNostalGeneral(const Player *p, const QString &general_name)
         if (p->getGeneralName().contains(nostalName) || p->getGeneral2Name().contains(nostalName))
             return true;
     }
-
     return false;
 }
 
 bool Player::hasEquipArea(int i) const
 {
-    if (i == 0) return hasWeaponArea();
-    else if (i == 1) return hasArmorArea();
-    else if (i == 2) return hasDefensiveHorseArea();
-    else if (i == 3) return hasOffensiveHorseArea();
-    else if (i == 4) return hasTreasureArea();
+	if(equip_area.contains(i)){
+		if (i == 0) return weapon_area;
+		if (i == 1) return armor_area;
+		if (i == 2) return defensive_horse_area;
+		if (i == 3) return offensive_horse_area;
+		if (i == 4) return treasure_area;
+	}
     return false;
 }
 
@@ -1565,7 +1564,7 @@ bool Player::hasEquipArea() const
 
 bool Player::hasWeaponArea() const
 {
-    return equip_area.contains(0)&&weapon_area;
+    return hasEquipArea(0);
 }
 
 void Player::setWeaponArea(bool flag)
@@ -1575,7 +1574,7 @@ void Player::setWeaponArea(bool flag)
 
 bool Player::hasArmorArea() const
 {
-    return equip_area.contains(1)&&armor_area;
+    return hasEquipArea(1);
 }
 
 void Player::setArmorArea(bool flag)
@@ -1585,7 +1584,7 @@ void Player::setArmorArea(bool flag)
 
 bool Player::hasDefensiveHorseArea() const
 {
-    return equip_area.contains(2)&&defensive_horse_area;
+    return hasEquipArea(2);
 }
 
 void Player::setDefensiveHorseArea(bool flag)
@@ -1595,7 +1594,7 @@ void Player::setDefensiveHorseArea(bool flag)
 
 bool Player::hasOffensiveHorseArea() const
 {
-    return equip_area.contains(3)&&offensive_horse_area;
+    return hasEquipArea(3);
 }
 
 void Player::setOffensiveHorseArea(bool flag)
@@ -1605,7 +1604,7 @@ void Player::setOffensiveHorseArea(bool flag)
 
 bool Player::hasTreasureArea() const
 {
-    return equip_area.contains(4)&&treasure_area;
+    return hasEquipArea(4);
 }
 
 void Player::setTreasureArea(bool flag)

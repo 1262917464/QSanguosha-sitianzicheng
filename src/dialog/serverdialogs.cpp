@@ -564,22 +564,16 @@ void ServerDialog::updateButtonEnablility(QAbstractButton *button)
 	} else
 		basara_checkbox->setEnabled(true);
 
-	if (button->objectName().contains("mini")
-		||button->objectName()=="02_1v1"
+	if (button->objectName()=="02_1v1"
 		||button->objectName()=="06_3v3"
 		||button->objectName()=="06_XMode"
 		||button->objectName()=="04_1v3") {
-		mini_scene_button->setEnabled(true);
 		second_general_checkbox->setChecked(false);
 		second_general_checkbox->setEnabled(false);
-	} else {
+	} else
 		second_general_checkbox->setEnabled(true);
-		mini_scene_button->setEnabled(false);
-	}
-	if (button->objectName() == "04_boss")
-		boss_mode_button->setEnabled(true);
-	else
-		boss_mode_button->setEnabled(false);
+	mini_scene_button->setEnabled(button->objectName().contains("mini"));
+	boss_mode_button->setEnabled(button->objectName() == "04_boss");
 }
 
 void BanlistDialog::switchTo(int item)
@@ -1025,9 +1019,7 @@ QGroupBox *ServerDialog::createGameModeBox()
 	mini_scene_button = new QPushButton(tr("Custom Mini Scene"));
 	connect(mini_scene_button, SIGNAL(clicked()), this, SLOT(doCustomAssign()));
 
-	mini_scene_button->setEnabled(mode_group->checkedButton() ?
-		mode_group->checkedButton()->objectName() == "mini" :
-		false);
+	mini_scene_button->setEnabled(mode_group->checkedButton()&&mode_group->checkedButton()->objectName()=="mini");
 
 	item_list << HLay(scenario_button, scenario_ComboBox);
 	item_list << HLay(mini_scenes, mini_scene_ComboBox);

@@ -1150,3 +1150,9 @@ end
 sgs.ai_skill_invoke.dev_jiying = function(self,data)
 	return self:canDraw()
 end
+
+
+sgs.ai_skill_invoke.dev_koujiao = function(self,data)
+	local tp = data:toPlayer()
+	return self:canDraw(tp) and self:isFriend(tp)
+end

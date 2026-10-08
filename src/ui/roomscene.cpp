@@ -94,14 +94,12 @@ static QString scaleScrollBarQss(const QString &qss, double mag)
 // 屏幕名(或 objectName)兜底,既保 UI 稳定又不影响正常路径。
 static QString safeGeneralBriefName(const ClientPlayer *p, const QString &fallback = QString())
 {
-	if (!p) return fallback;
-	const General *g = p->getGeneral();
-	if (!g) {
-		QString screen = p->screenName();
-		if (!screen.isEmpty()) return screen;
-		return fallback.isEmpty() ? p->objectName() : fallback;
+	if(p){
+		const General *g = p->getGeneral();
+		if(g) return g->getBriefName();
+		if(fallback.isEmpty()) return p->objectName();
 	}
-	return g->getBriefName();
+	return fallback;
 }
 
 RoomScene::RoomScene(QMainWindow*main_window)
@@ -4524,9 +4522,9 @@ void RoomScene::speak()
 		QString text = chat_edit->text();
 		if(text==".StartBgMusic"){
 			broadcast = false;
+			_m_bgEnabled = true;
 			//Config.EnableBgMusic = true;
 			//Config.setValue("EnableBgMusic",true);
-			_m_bgEnabled = true;
 			_m_bgMusicPath = Config.value("BackgroundMusic","audio/system/background.ogg").toString();
 #ifdef AUDIO_SUPPORT
 			Audio::stopBGM();
@@ -4536,14 +4534,14 @@ void RoomScene::speak()
 			}
 		} else if(text.startsWith(".StartBgMusic=")){
 			broadcast = false;
+			_m_bgEnabled = true;
 			//Config.EnableBgMusic = true;
 			//Config.setValue("EnableBgMusic",true);
-			_m_bgEnabled = true;
 			QString path = text.mid(14);
 			if(path.startsWith("|")){
 				path = path.mid(1);
-				Config.setValue("BackgroundMusic",path);
 				_m_bgMusicPath = path;
+				Config.setValue("BackgroundMusic",path);
 			}
 			Audio::stopBGM();
 			if(Config.BGMVolume>0){
@@ -4554,9 +4552,9 @@ void RoomScene::speak()
 			Audio::stopBGM();
 #endif
 			broadcast = false;
+			_m_bgEnabled = false;
 			//Config.EnableBgMusic = false;
 			//Config.setValue("EnableBgMusic",false);
-			_m_bgEnabled = false;
 		}
 		if(broadcast)
 			ClientInstance->speakToServer(text);
@@ -4582,7 +4580,7 @@ void RoomScene::fillCards(const QList<int>&card_ids,const QList<int>&disabled_id
 	card_container->fillCards(card_ids,disabled_ids);
 	// 带发起者信息时,在 AG 框顶部显示主标题。
 	QString title;
-	if(!source.isEmpty()){
+	if(source!="."){
 		QString who = ClientInstance->getPlayerName(source);
 		QString what = Sanguosha->translate(reason);
 		// reason 是技能名(如固政)→「X 发动了 Y」;是卡名(如五谷丰登)→「X 使用的 Y」。
@@ -4595,18 +4593,18 @@ void RoomScene::fillCards(const QList<int>&card_ids,const QList<int>&disabled_id
 	card_container->show();
 }
 
-void RoomScene::doGongxin(const QList<int>&card_ids,bool enable_heart,QList<int> enabled_ids,
-                          const QString&shower,const QString&reason)
+void RoomScene::doGongxin(QList<int>&card_ids,bool enable_heart,QList<int>enabled_ids,
+							const QString&shower,const QString&reason)
 {
 	fillCards(card_ids);
 	// 框顶标题:攻心类(enable_heart,发动者查看他人手牌)显示「X 发动了某技能」;
 	// 展示所有手牌类显示「X 因某技能展示了所有手牌」。shower 为空则不加标题。
 	QString title;
-	if(!shower.isEmpty()){
+	if(shower!="."){
 		QString who = ClientInstance->getPlayerName(shower);
 		if(enable_heart)
 			title = tr("%1 invokes %2").arg(who).arg(Sanguosha->translate(reason));
-		else if(!reason.isEmpty())
+		else if(reason!="")
 			title = tr("%1 reveals all hand cards by %2").arg(who).arg(Sanguosha->translate(reason));
 		else
 			title = tr("%1 reveals all hand cards").arg(who);
@@ -4775,7 +4773,8 @@ void RoomScene::onGameStart()
 		}
 	}
 	// end
-	if(Config.BGMVolume>0){
+	_m_bgEnabled = Config.BGMVolume>0;
+	if(_m_bgEnabled){
 		// start playing background music
 		_m_bgMusicPath = Config.value("BackgroundMusic","audio/system/background.ogg").toString();
 #ifdef AUDIO_SUPPORT
@@ -4783,9 +4782,7 @@ void RoomScene::onGameStart()
 		Audio::playBGM(_m_bgMusicPath);
 		Audio::setBGMVolume(Config.BGMVolume);
 #endif
-		_m_bgEnabled = true;
-	} else
-		_m_bgEnabled = false;
+	}
 }
 
 void RoomScene::freeze()
@@ -4998,8 +4995,7 @@ void RoomScene::doLightboxAnimation(const QString&,const QStringList&args)
 			pma->moveBy(-sceneRect().width()*_m_roomLayout->m_infoPlaneWidthPercentage/2,0);
 			connect(pma,SIGNAL(finished()),this,SLOT(removeLightBox()));
 		}
-	}
-    else if(word.startsWith("skill=")){  // 重新启用技能特效，使用同步方式
+	} else if(word.startsWith("skill=")){  // 重新启用技能特效，使用同步方式
         const QString hero = word.mid(6);
         const QString skill = args.value(1,QString());
 
@@ -5067,8 +5063,7 @@ void RoomScene::doLightboxAnimation(const QString&,const QStringList&args)
 
         if(!success)
 			embeddedLoader->deleteLater();
-    }
-    else if(word.startsWith("ghost=")){
+    } else if(word.startsWith("ghost=")){
         const QString hero = word.mid(6);
         const QString skill = args.value(1,QString());
 
@@ -5135,8 +5130,7 @@ void RoomScene::doLightboxAnimation(const QString&,const QStringList&args)
 
         if(!success)
             embeddedLoader->deleteLater();
-    }
-	else {
+    } else {
 		QFont font = Config.BigFont;
 		if(pixelSize > 0) font.setPixelSize(pixelSize);
 		QGraphicsTextItem*line = addText(word,font);
@@ -5389,6 +5383,7 @@ void RoomScene::takeGeneral(const QString&who,const QString&name,const QString&r
 		self_taken = Self->getRole().startsWith("l");
 	else
 		self_taken = Self->getRole().startsWith("r");
+
 	QList<CardItem*>*to_add = self_taken ?&down_generals :&up_generals;
 
 	CardItem*general_item = nullptr;
@@ -5991,7 +5986,7 @@ HeroSkinContainer *RoomScene::findHeroSkinContainer(const QString &generalName) 
         }
     }
 
-    return NULL;
+    return nullptr;
 }
 
 void RoomScene::addHeroSkinContainer(ClientPlayer *player,

@@ -2,6 +2,7 @@
 
 return {
 	["happy2v2"] = "欢乐成双",
+	["Happy2v2"] = "欢乐成双",
 	
 	["leitong"] = "雷铜",
 	["#leitong"] = "石铠之鼋",

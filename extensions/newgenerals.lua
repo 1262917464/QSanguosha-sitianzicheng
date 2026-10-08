@@ -3644,29 +3644,21 @@ keolfudao = sgs.CreateTriggerSkill{
 			local change = data:toPhaseChange()
 			if (change.to == sgs.Player_NotActive) then
 				for _,dsw in sgs.qlist(room:findPlayersBySkillName(self:objectName()))do
-					for _,p in sgs.qlist(room:getOtherPlayers(dsw))do
-						if p:getHandcardNum() == dsw:getMark("&keolfudao")
-						and p:getMark("&keolfudao+#"..dsw:objectName())>0
-						and dsw:askForSkillInvoke(self,ToData(p)) then
-							room:broadcastSkillInvoke(self:objectName())
-							local aps = SPlayerList(p,dsw)
-							room:sortByActionOrder(aps)
-							room:drawCards(aps,1,self:objectName())
-						end
+					if player:getHandcardNum() == dsw:getMark("&keolfudao")
+					and dsw:askForSkillInvoke(self,ToData(p)) then
+						room:broadcastSkillInvoke(self:objectName())
+						local aps = SPlayerList(player,dsw)
+						room:drawCards(aps,1,self:objectName())
 					end
 				end
 			end
-		end
-		if event == sgs.GameStart
+		elseif event == sgs.GameStart
 		and player:hasSkill(self) then
-			room:broadcastSkillInvoke(self:objectName())
+			room:sendCompulsoryTriggerLog(player,self)
 			player:drawCards(3,self:objectName())
-			local to = room:askForYiji(player,player:handCards(),self:objectName(),true,false,true,3,room:getOtherPlayers(player))
-			if to then
-				room:setPlayerMark(to,"&keolfudao+#"..player:objectName(),1)
-				room:askForDiscard(player,"keolfudaodis",999,1,true,false,"keolfudao-discard")
-				room:setPlayerMark(player,"&keolfudao",player:getHandcardNum())
-			end
+			room:askForYiji(player,player:handCards(),self:objectName(),true,false,true,3,room:getOtherPlayers(player))
+			room:askForDiscard(player,"keolfudaodis",999,1,true,false,"keolfudao-discard")
+			room:setPlayerMark(player,"&keolfudao",player:getHandcardNum())
 		end
 	end,
 	can_trigger = function(self,target)
@@ -4344,7 +4336,7 @@ keolsaoguVS = sgs.CreateViewAsSkill{
 	view_filter = function(self,selected,to_select)
 		local pattern = sgs.Sanguosha:getCurrentCardUsePattern()
 		if pattern=="@@keolsaogu" then
-		    return #selected < 1 and sgs.Self:isJilei(to_select)
+		    return #selected < 1 and not sgs.Self:isJilei(to_select)
 		end
 		if sgs.Self:getChangeSkillState("keolsaogu") == 1 then
 		    return not sgs.Self:isJilei(to_select)
@@ -4383,9 +4375,8 @@ keolsaogu = sgs.CreateTriggerSkill{
 		return target and target:isAlive()
 	end,
 	on_trigger = function(self,event,player,data,room)
-		--结束阶段
 		if event == sgs.EventPhaseStart and player:getPhase() == sgs.Player_Finish
-		and player:getCardCount()>0 and player:hasSkill(self) then
+		and player:getCardCount()>0 and player:hasSkill(self) then--结束阶段
 			room:askForUseCard(player,"@@keolsaogu","keolsaogus_ask:")
 		elseif event == sgs.CardsMoveOneTime then
 			local move = data:toMoveOneTime()
@@ -6310,9 +6301,8 @@ keolbotu = sgs.CreateTriggerSkill{
 		local room = player:getRoom()
 		if (event == sgs.CardsMoveOneTime) then
 			local move = data:toMoveOneTime()
-			if move.to_place == sgs.Player_DiscardPile
-			and player:hasSkill(self:objectName(),true)
-			and player:hasFlag("CurrentPlayer") then
+			if move.to_place == sgs.Player_DiscardPile and player:hasFlag("CurrentPlayer")
+			and player:hasSkill(self:objectName(),true) then
 				for _,id in sgs.qlist(move.card_ids)do
 					local str = sgs.Sanguosha:getCard(id):getSuitString().."_char"
 					if player:getMark(str.."keolbotu-Clear")<1 then
@@ -6325,8 +6315,8 @@ keolbotu = sgs.CreateTriggerSkill{
 			local num = 0
 			for _,m in sgs.list(player:getMarkNames())do
 				if m:startsWith("&keolbotu+") and player:getMark(m)>0 then
-					num = #m:split("+")-1
 					room:setPlayerMark(player,m,0)
+					num = #m:split("+")-1
 				end
 			end
 			if num >= 4 and player:hasSkill(self)
@@ -8526,7 +8516,7 @@ juemou = sgs.CreateTriggerSkill{
 				if use.card:getTypeId()~=2 then return end
 			end
 			if player:getChangeSkillState(self:objectName()) == 1 then
-				if player:askForSkillInvoke(self:objectName()+"$-1",data) then
+				if player:askForSkillInvoke(self:objectName().."$-1",data) then
 					room:setChangeSkillState(player,self:objectName(), 2)
 					if player:getGeneralName():endsWith("jiangwei") then
 						player:setAvatarIcon("thmou_jiangwei2")
@@ -11588,7 +11578,7 @@ mouhongyan_vsc = sgs.CreateFilterSkill{
 	name = "#mouhongyan_vsc",
 	view_filter = function(self,to_select)
 		return to_select:getSuit()==0
-		and sgs.Sanguosha:getCardPlace(to_select:getId())==sgs.Player_PlaceHand
+		and sgs.Sanguosha:getCardPlace(to_select:getId())~=sgs.Player_PlaceEquip
 	end,
 	view_as = function(self,card)
 		local new_card = sgs.Sanguosha:cloneCard(card:objectName(),sgs.Card_Heart,card:getNumber())
@@ -19881,6 +19871,7 @@ ofsifenCard = sgs.CreateSkillCard{
 			if dc then
 				room:setPlayerMark(player,"ofsifenRed-PlayClear",dc:subcardsLength())
 				room:addPlayerMark(player,p:objectName().."ofsifenDuel-PlayClear")
+				player:drawCards(2,"ofsifen")
 			end
 		end
 	end
@@ -19888,17 +19879,16 @@ ofsifenCard = sgs.CreateSkillCard{
 ofsifen = sgs.CreateViewAsSkill{
 	name = "ofsifen",
 	n = 999,
-	response_pattern = "@@ofsifen!",
 	response_or_use = true,
+	response_pattern = "@@ofsifen!",
 	view_filter = function(self,selected,to_select)
-		local pattern = sgs.Sanguosha:getCurrentCardUseReason()
-		if pattern=="@@ofsifen!" then return not to_select:isEquipped() end
+		if sgs.Sanguosha:getCurrentCardUsePattern()=="@@ofsifen!"
+		then return not to_select:isEquipped() end
 		local n = sgs.Self:getMark("ofsifenRed-PlayClear")
 		return n>0 and to_select:isRed() and #selected<n
 	end,
 	view_as = function(self,cards)
-		local pattern = sgs.Sanguosha:getCurrentCardUseReason()
-		if pattern=="@@ofsifen!" then
+		if sgs.Sanguosha:getCurrentCardUsePattern()=="@@ofsifen!" then
 			if #cards<1 then return end
 			local dc = sgs.Sanguosha:cloneCard("duel")
 			dc:setSkillName("_ofsifen")
@@ -20307,13 +20297,13 @@ ofjixu = sgs.CreateViewAsSkill{
 	n = 3,
 	expand_pile = "#ofjixu",
 	view_filter = function(self,selected,to_select)
-		local pattern = sgs.Sanguosha:getCurrentCardUseReason()
+		local pattern = sgs.Sanguosha:getCurrentCardUsePattern()
 		if pattern=="@@ofjixu!" then
 			return sgs.Self:getPileName(to_select:getEffectiveId())=="#ofjixu"
 		end
 	end,
 	view_as = function(self,cards)
-		local pattern = sgs.Sanguosha:getCurrentCardUseReason()
+		local pattern = sgs.Sanguosha:getCurrentCardUsePattern()
 		if pattern=="@@ofjixu!" then
 			if #cards<3 then return end
 			local dc = ofjixuCard:clone()

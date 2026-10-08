@@ -547,6 +547,7 @@ void Engine::addPackage(Package*package)
         cards << card;
 		if(name2cards.contains(card->objectName())) continue;
 		name2cards.insert(card->objectName(), card);
+		name2cards.insert(card->getName(), card);
 		if(card->objectName()=="slash") name2cards.insert("normal_slash", card);
 		if(name2cards.contains(card->getClassName())) continue;
 		name2cards.insert(card->getClassName(), card);/*
@@ -652,6 +653,7 @@ void Engine::setPackage(Package*package)
         cards << card;
 		if(name2cards.contains(card->objectName())) continue;
 		name2cards.insert(card->objectName(), card);
+		name2cards.insert(card->getName(), card);
 		if(name2cards.contains(card->getClassName())) continue;
 		name2cards.insert(card->getClassName(), card);/*
         if (card->inherits("LuaBasicCard")) {
@@ -780,8 +782,7 @@ bool Engine::matchExpPattern(const QString &pattern, const Player*player, const 
 		exp_patterns.insert(pattern, ptn);
 	}
 	return ptn->match(player, card);
-	/*
-	ExpPattern p(pattern);
+	/*ExpPattern p(pattern);
     return p.match(player, card);*/
 }
 
@@ -918,21 +919,25 @@ RoomState*Engine::currentRoomState()
 const Player*Engine::getCardOwner(int card_id)
 {
     QObject*roomObject = currentRoomObject();
-    if (!roomObject) return nullptr;
-    Room*room = qobject_cast<Room*>(roomObject);
-    if (room) return room->getCardOwner(card_id);
-	Client*client = qobject_cast<Client*>(roomObject);
-	return client->getCardOwner(card_id);
+	if(roomObject){
+		if(roomObject->inherits("Room"))
+			return qobject_cast<Room*>(roomObject)->getCardOwner(card_id);
+		else if(roomObject->inherits("Client"))
+			return qobject_cast<Client*>(roomObject)->getCardOwner(card_id);
+	}
+	return nullptr;
 }
 
 Player::Place Engine::getCardPlace(int card_id)
 {
     QObject*roomObject = currentRoomObject();
-    if (!roomObject) return Player::PlaceUnknown;
-    Room*room = qobject_cast<Room*>(roomObject);
-    if (room) return room->getCardPlace(card_id);
-	Client*client = qobject_cast<Client*>(roomObject);
-	return client->getCardPlace(card_id);
+	if(roomObject){
+		if(roomObject->inherits("Room"))
+			return qobject_cast<Room*>(roomObject)->getCardPlace(card_id);
+		else if(roomObject->inherits("Client"))
+			return qobject_cast<Client*>(roomObject)->getCardPlace(card_id);
+	}
+	return Player::PlaceUnknown;
 }
 
 QString Engine::getCurrentCardUsePattern()
@@ -971,7 +976,7 @@ WrappedCard*Engine::getWrappedCard(int cardId)
 
 Card*Engine::getCard(int cardId, bool)
 {
-	/*QObject*room = currentRoomObject();
+	QObject*room = currentRoomObject();/*
     Q_ASSERT(room || !need_Q_ASSERT);
     if (!room && !need_Q_ASSERT) return nullptr;
     Room*serverRoom = qobject_cast<Room*>(room);
@@ -987,16 +992,13 @@ Card*Engine::getCard(int cardId, bool)
     Q_ASSERT(card || !need_Q_ASSERT);
     if (!need_Q_ASSERT && !card) return nullptr;
     return card;*/
-    QObject*room = currentRoomObject();
-	if(!room) return nullptr;
-    Card*card = nullptr;
-	Room*serverRoom = qobject_cast<Room*>(room);
-	if(serverRoom) card = serverRoom->getCard(cardId);
-	if(card==nullptr){
-		Client*clientRoom = qobject_cast<Client*>(room);
-		if(clientRoom) card = clientRoom->getCard(cardId);
+	if(room){
+		if(room->inherits("Room"))
+			return qobject_cast<Room*>(room)->getCard(cardId);
+		else if(room->inherits("Client"))
+			return qobject_cast<Client*>(room)->getCard(cardId);
 	}
-	return card;//currentRoomState()->getCard(cardId);
+	return nullptr;
 }
 
 const Card*Engine::getEngineCard(int cardId) const
@@ -1522,10 +1524,9 @@ bool Engine::sameNameWith(const QString &name1, const QString &name2) const
 QStringList Engine::getRandomGenerals(int count, const QSet<QString> &ban_set, const QString &kingdom) const
 {
     QStringList general_list, all_generals = getLimitedGeneralNames(kingdom);
-    if (all_generals.count() <= count) {
+    if (all_generals.count() < count) {
         qWarning("getRandomGenerals: requested %d but only %lld available (kingdom='%s'), clamping",
                  count, (long long)all_generals.count(), qPrintable(kingdom));
-        count = qMax(0, int(all_generals.count() - 1));
     }
 
     godLottery(all_generals);

@@ -1238,44 +1238,39 @@ sgs.ai_skill_choice.mobileyanyanjiao = function(self,choices)
 end
 
 sgs.ai_skill_invoke.mobileyanzhenting = function(self,data)
-	local items = data:toString():split(":")
-    local target = self.room:findPlayerByObjectName(items[2])
-	if self:isFriend(target)
-	then
-		if string.find(items[4],"slash")
-		then
+	local use = self.player:getTag("mobileyanzhentingData"):toCardUse()
+    local target = data:toPlayer()
+	if self:isFriend(target) then
+		if string.find(use.card:objectName(),"slash") then
 	    	return self:isWeak(target)
 			or self:getCardsNum("Jink","h")>0
 			or self.player:getArmor()
-		elseif string.find(items[4],"indulgence")
+		elseif string.find(use.card:objectName(),"indulgence")
 		then return target:getHandcardNum()>3
-		elseif string.find(items[4],"supply_shortage")
-		then return target:getHandcardNum()<3
-		end
+		elseif string.find(use.card:objectName(),"supply_shortage")
+		then return target:getHandcardNum()<3 end
 	end
 end
 
 addAiSkills("mobileyanjincui").getTurnUseCard = function(self)
 	if #self.friends_noself>0
-	and self:isWeak()
-	then
+	and self:isWeak() then
 		return sgs.Card_Parse("@MobileYanJincuiCard=.")
 	end
 end
 
 sgs.ai_skill_use_func["@MobileYanJincuiCard"] = function(card,use,self)
-	for _,p in sgs.list(self.room:getOtherPlayers(self.player))do
+	for _,p in sgs.qlist(self.room:getOtherPlayers(self.player))do
 		local n = 0
 		for i=1,#self.friends_noself do
-			i = p:getNextAlive(i)
-			if self:isFriend(i)
-			and i~=self.player
+			local t = p:getNextAlive(i)
+			if self:isFriend(t)
+			and t~=self.player
 			then n = n+1
 			else break end
 		end
 		if #self.friends_noself-n<2
-		and not self:isFriend(p)
-		then
+		and not self:isFriend(p) then
 			use.card = card
 			use.to:append(p)
 			return

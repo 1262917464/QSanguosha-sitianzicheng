@@ -32574,7 +32574,7 @@ public:
 		if(event==EventPhaseChanging){
 			PhaseChangeStruct change = data.value<PhaseChangeStruct>();
 			if(change.from==Player::NotActive&&player->getMark(objectName())<1
-			&&player->tag["mogui_choices"].toStringList().length()>2){
+			&&(player->tag["mogui_choices"].toStringList().length()>2||player->canWake(objectName()))){
 				room->sendCompulsoryTriggerLog(player,this);
 				room->changeMaxHpForAwakenSkill(player,0,objectName());
 				room->recover(player,RecoverStruct(objectName(),player));
@@ -32587,6 +32587,9 @@ public:
 					player->drawCards(2,objectName());
 					player->tag.remove("mogui_choices");
 					room->changeTranslation(player,"mogui",0);
+					foreach(QString m,player->getMarkNames()){
+						if(m.contains("moguiBan")) player->setMark(m,0);
+					}
 				}
 			}
 		}

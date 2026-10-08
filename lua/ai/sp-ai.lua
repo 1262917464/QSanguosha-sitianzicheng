@@ -6593,7 +6593,7 @@ sgs.ai_skill_use["@@qinguo"] = function(self,prompt,method)
 		for _,p in sgs.qlist(dummy_use.to)do
 			table.insert(tos,p:objectName())
 		end
-		return "@QinguoCard=.->"..table.concat(tos,"+")
+		return slash:toString().."->"..table.concat(tos,"+")
 	end
 	return "."
 end

@@ -4527,6 +4527,11 @@ sgs.ai_skill_cardask["@mieji-discard"] = function(self,data,pattern,target)
 	return d:toString()
 end
 
+sgs.ai_skill_invoke.thmiji = function(self,data)
+    if self:canDraw() then
+		return #self.friends>1
+	end
+end
 
 
 

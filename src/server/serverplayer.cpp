@@ -1668,10 +1668,10 @@ void ServerPlayer::breakYinniState()
 	QStringList names;
 	if (getGeneralName() == "yinni_hide") {
 		QString generalname = property("yinni_general").toString();
-		if (!generalname.isEmpty()) names << generalname;
+		if (generalname!="") names << generalname;
 	}
 	QString general2name = property("yinni_general2").toString();
-	if (!general2name.isEmpty()&&getGeneral2Name() == "yinni_hide")
+	if (general2name!=""&&getGeneral2Name() == "yinni_hide")
 		names << general2name;
 	if (names.isEmpty()) return;
 	room->setPlayerProperty(this, "yinni_general", "");

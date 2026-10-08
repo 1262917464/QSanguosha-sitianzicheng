@@ -524,8 +524,8 @@ void ZhibaCard::onUse(Room *room, CardUseStruct &card_use) const
 					dummy->addSubcard(to_card_id);
 				// askForSkillInvoke + "ask:<from>" prompt 走 dashboard 的确定/取消按钮,
 				// 不再弹窗打断节奏;%src 由 setPromptList 替成对方名字。
-				QString prompt = QString("ask:%1").arg(card_use.from->objectName());
-				if (dummy->subcardsLength()>0 && room->askForSkillInvoke(pindian->to, "zhiba_pindian_obtain", prompt))
+				QString prompt = QString("obtainPindianCards:%1").arg(card_use.from->objectName());
+				if (dummy->subcardsLength()>0 && pindian->to->askForSkillInvoke("zhiba_pindian_obtain", prompt,false))
 					pindian->to->obtainCard(dummy);
 				delete dummy;
 			}

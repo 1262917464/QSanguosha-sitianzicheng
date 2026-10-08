@@ -158,7 +158,7 @@ return {
 	[":shude"] = "结束阶段，你可以将手牌补至体力上限。",
 
 	["#diy_liuxie"] = "汉献帝",
-	["diy_liuxie"] = "刘协-贴纸",
+	["diy_liuxie"] = "刘协[贴纸]",
 	["&diy_liuxie"] = "刘协",
 	["illustrator:diy_liuxie"] = "XXX",
 	["designer:diy_liuxie"] = "姚以轩",
@@ -178,7 +178,7 @@ return {
 	["~jijiang"] = "选择【杀】的目标角色→点击确定",
 
 	["#diy_gongsunzan"] = "白马将军",
-	["diy_gongsunzan"] = "公孙瓒-贴纸",
+	["diy_gongsunzan"] = "公孙瓒[贴纸]",
 	["&diy_gongsunzan"] = "公孙瓒",
 	["illustrator:diy_gongsunzan"] = "XXX",
 	["designer:diy_gongsunzan"] = "爱放泡的鱼",

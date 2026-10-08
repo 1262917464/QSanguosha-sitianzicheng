@@ -32,8 +32,7 @@ bool ServerInfoStruct::parse(const QString &_str)
 
         QStringList str = _str.split(":");
 
-        QString server_name = str.at(0);
-        Name = QString::fromUtf8(QByteArray::fromBase64(server_name.toLatin1()));
+        Name = QString::fromUtf8(QByteArray::fromBase64(str.at(0).toLatin1()));
 
         GameMode = str.at(1);
         if (GameMode.startsWith("02_1v1") || GameMode.startsWith("06_3v3")) {
@@ -76,5 +75,4 @@ bool ServerInfoStruct::parse(const QString &_str)
 
     return true;
 }
-
 

@@ -282,8 +282,7 @@ ServerPlayer*Room::getCurrentDyingPlayer() const
 
 ServerPlayer*Room::getCardUser(const Card*card) const
 {
-	CardUseStruct card_use = getTag("UseHistory"+card->toString()).value<CardUseStruct>();
-	return card_use.from;
+	return getTag("UseHistory"+card->toString()).value<CardUseStruct>().from;
 }
 
 void Room::revivePlayer(ServerPlayer*player, bool sendlog, bool throw_mark, bool visible_only)
@@ -2087,9 +2086,7 @@ bool Room::isFinished() const
 
 bool Room::canPause(ServerPlayer*player) const
 {
-	if (!player)
-		return false;
-	if (player->isOwner()&&isFull()){
+	if (player&&player->isOwner()&&isFull()){
 		foreach(ServerPlayer*p, m_alivePlayers){
 			if (p!=player&&p->getState()!="robot")
 				return true;
@@ -3261,7 +3258,7 @@ void Room::chooseGenerals(QList<ServerPlayer*> players)
 					names.append(player->property("yinni_general").toString());
 				}
 				player->setGeneralName("anjiang");
-				notifyProperty(player, player, "general");
+				broadcastProperty(player, "general");
 			}
 			if (player->getGeneral2()){
 				names.append(player->getGeneral2Name());
@@ -3270,7 +3267,7 @@ void Room::chooseGenerals(QList<ServerPlayer*> players)
 					names.append(player->property("yinni_genera2").toString());
 				}
 				player->setGeneral2Name("anjiang");
-				notifyProperty(player, player, "general2");
+				broadcastProperty(player, "general2");
 			}
 			player->setProperty("basara_generals", names.join("+"));
 			notifyProperty(player, player, "basara_generals");
@@ -3622,7 +3619,7 @@ void Room::assignRoles()
 
 	for (int i = 0; i < m_players.count(); i++){
 		m_players[i]->setRole(roles[i]);
-		if (mode.contains("_") || (roles[i] == "lord" && !ServerInfo.EnableHegemony))
+		if (mode.contains("_") || (roles[i] == "lord" && !Config.EnableHegemony))
 			//|| mode == "06_ol"|| mode == "05_ol" || mode == "04_1v3" || mode == "04_boss" || mode == "08_defense" || mode == "03_1v2" || mode == "04_2v2")
 			broadcastProperty(m_players[i], "role");
 		else
@@ -4235,7 +4232,7 @@ bool Room::cardEffect(CardEffectStruct&effect)
 		} else
 			cancel = true;
 		effect = data.value<CardEffectStruct>();
-		effect.to->removeQinggangTag(effect.card);
+		//effect.to->removeQinggangTag(effect.card);
 	}
 	thread->trigger(PostCardEffected, this, effect.to, data);
 	return cancel;
@@ -4291,7 +4288,7 @@ void Room::damage(DamageStruct damage)
 				doAnimate(1,damage.from->objectName(),damage.to->objectName());
 				addPlayerMark(damage.from, "damage_point_round", damage.damage);
 				if (damage.from!=damage.to) addPlayerMark(damage.from, "damage_point_turn-Clear", damage.damage);
-				if (damage.from->getPhase() == Player::Play) addPlayerMark(damage.from, "damage_point_play_phase", damage.damage);
+				if (damage.from->getPhase()==Player::Play) addPlayerMark(damage.from, "damage_point_play_phase", damage.damage);
 			}else
 				doAnimate(1,"tablePile",damage.to->objectName());
 

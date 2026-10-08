@@ -320,7 +320,7 @@ ny_10th_xianshuCard = sgs.CreateSkillCard
         room:obtainCard(effect.to, id, true)
         local card = sgs.Sanguosha:getCard(id)
         if card:isRed() and effect.to:getHp() <= effect.from:getHp() then
-            room:recover(effect.to, sgs.RecoverStruct(effect.from, nil, 1))
+            room:recover(effect.to, sgs.RecoverStruct("ny_10th_xianshu",effect.from))
         elseif card:isBlack() and effect.to:getHp() >= effect.from:getHp() then
             room:loseHp(effect.to, 1)
         end
@@ -879,7 +879,7 @@ ny_10th_humeiCard = sgs.CreateSkillCard
             room:obtainCard(effect.from, obtain, false)
         end
         if choice == "recover" then
-            room:recover(effect.to, sgs.RecoverStruct(effect.from, self, 1))
+            room:recover(effect.to, sgs.RecoverStruct("ny_10th_humei",effect.from))
         end
     end
 }
@@ -1441,7 +1441,7 @@ ny_10th_huiling = sgs.CreateTriggerSkill{
         if red > black then
             if player:isWounded() then
                 room:sendCompulsoryTriggerLog(player, self:objectName(), true, true)
-                room:recover(player, sgs.RecoverStruct(player, nil, 1))
+                room:recover(player, sgs.RecoverStruct("ny_10th_huiling",player))
             end
             if card:isBlack() then
                 room:addPlayerMark(player, "&ny_10th_huiling_ling", 1)
@@ -1563,7 +1563,7 @@ ny_10th_taji = sgs.CreateTriggerSkill{
                 end
                 if p == "discard" then
                     if player:isWounded() then
-                        room:recover(player, sgs.RecoverStruct(player, nil, 1))
+                        room:recover(player, sgs.RecoverStruct("ny_10th_huiling",player))
                     end
                 end
                 if p == "other" then
@@ -1778,7 +1778,7 @@ ny_10th_jiuxian_buff = sgs.CreateTriggerSkill{
                     "@ny_10th_jiuxian:"..damage.to:getGeneralName(), true, true)
                     if target then
                         room:broadcastSkillInvoke("ny_10th_jiuxian")
-                        room:recover(target, sgs.RecoverStruct(player, nil, 1))
+                        room:recover(target, sgs.RecoverStruct("ny_10th_jiuxian",player))
                     end
                 end
             end
@@ -1890,7 +1890,7 @@ ny_10th_fumou = sgs.CreateTriggerSkill{
 
                     local reason = sgs.CardMoveReason(sgs.CardMoveReason_S_REASON_DISCARD, target:objectName(), self:objectName(), "")
                     room:moveCardTo(equips, nil, nil, sgs.Player_DiscardPile, reason)
-                    room:recover(target, sgs.RecoverStruct(player, nil, 1))
+                    room:recover(target, sgs.RecoverStruct("ny_10th_fumou",player))
                 end
             end
         end         
@@ -2240,7 +2240,7 @@ ny_10th_fangdu = sgs.CreateTriggerSkill{
             if player:getMark("ny_10th_fangdu_normal-Clear") == 0 then
                 room:sendCompulsoryTriggerLog(player, self:objectName(), true, true)
                 room:setPlayerMark(player, "ny_10th_fangdu_normal-Clear", 1)
-                room:recover(player, sgs.RecoverStruct(player, nil, 1))
+                room:recover(player, sgs.RecoverStruct(self:objectName(),player))
             end
         else
             if player:getMark("ny_10th_fangdu_unnormal-Clear") == 0 then
@@ -2901,17 +2901,20 @@ ny_10th_zili = sgs.CreateTriggerSkill{
     frequency = sgs.Skill_Wake,
     waked_skills = "ny_10th_paiyi",
     on_trigger = function(self, event, player, data)
-        local room = player:getRoom()
+        if player:canWake(self:objectName()) or player:getPile("ny_10th_quan"):length() >= 3 then
+		else
+			return
+		end
+		local room = player:getRoom()
         room:sendCompulsoryTriggerLog(player, self)
         room:setPlayerMark(player, "ny_10th_zili", 1)
-        room:recover(player, sgs.RecoverStruct(player, self:objectName(), 1))
+        room:recover(player, sgs.RecoverStruct(self:objectName(), player))
         player:drawCards(2, self:objectName())
         room:loseMaxHp(player, 1)
         room:acquireSkill(player, "ny_10th_paiyi")
     end,
-    can_wake = function(self, event, player, data, room)
-        return player:getMark("ny_10th_zili") == 0 and player:getPhase() == sgs.Player_Start
-        and (player:canWake(self:objectName()) or player:getPile("ny_10th_quan"):length() >= 3)
+    can_trigger = function(self, player)
+        return player:getMark("ny_10th_zili") == 0 and player:getPhase() == sgs.Player_Start and player:hasSkill(self)
     end,
 }
 
@@ -3339,18 +3342,23 @@ ny_10th_ligong = sgs.CreateTriggerSkill{
     frequency = sgs.Skill_Wake,
     events = {sgs.EventPhaseStart},
     on_trigger = function(self, event, player, data)
-        local room = player:getRoom()
+        if player:canWake(self:objectName())
+		or player:getMark("SkillDescriptionArg1_ny_tenth_huishu")>4
+		or player:getMark("SkillDescriptionArg2_ny_tenth_huishu")>4
+		or player:getMark("SkillDescriptionArg3_ny_tenth_huishu")>4 then
+		else return false end
+		local room = player:getRoom()
         room:sendCompulsoryTriggerLog(player, self)
         room:setPlayerMark(player, "ny_10th_ligong", 1)
         room:gainMaxHp(player, 1, self:objectName())
-        room:recover(player, sgs.RecoverStruct(player, self:objectName(), 1))
+        room:recover(player, sgs.RecoverStruct(self:objectName(), player))
         room:detachSkillFromPlayer(player, "ny_10th_yishu")
         local names = {}
         for _,name in ipairs(sgs.Sanguosha:getLimitedGeneralNames("wu"))do
             if sgs.Sanguosha:getGeneral(name):isFemale() then
                 local get = true
                 for _,p in sgs.qlist(room:getAlivePlayers()) do
-                    if player:getGeneralName()==name or player:getGeneral2Name()==name then
+                    if p:getGeneralName()==name or p:getGeneral2Name()==name then
                         get = false
                         break
                     end
@@ -3385,14 +3393,9 @@ ny_10th_ligong = sgs.CreateTriggerSkill{
             end
         end
     end,
-    can_wake = function(self, event, player, data, room)
-        if player:getMark("ny_10th_ligong") == 0
-        and player:getPhase() == sgs.Player_Start then
-			return player:canWake(self:objectName())
-			or player:getMark("SkillDescriptionArg1_ny_tenth_huishu")>4
-			or player:getMark("SkillDescriptionArg2_ny_tenth_huishu")>4
-			or player:getMark("SkillDescriptionArg3_ny_tenth_huishu")>4
-		end
+    can_trigger = function(self, player)
+		return player:getMark("ny_10th_ligong") == 0 and player:hasSkill(self)
+        and player:getPhase() == sgs.Player_Start
     end,
 }
 
@@ -8741,7 +8744,7 @@ ny_10th_xianshu_secondCard = sgs.CreateSkillCard
         if effect.to:isDead() then return false end
         local card = sgs.Sanguosha:getCard(id)
         if card:isRed() and effect.to:getHp() <= effect.from:getHp() and effect.to:isWounded() then
-            room:recover(effect.to, sgs.RecoverStruct(effect.from, nil, 1))
+            room:recover(effect.to, sgs.RecoverStruct("ny_10th_xianshu",effect.from, 1))
         elseif card:isBlack() and effect.to:getHp() >= effect.from:getHp() then
             room:loseHp(effect.to, 1)
         end
@@ -9069,7 +9072,7 @@ ny_10th_humei_secondCard = sgs.CreateSkillCard
             room:obtainCard(effect.from, obtain, false)
         end
         if choice == "recover" then
-            room:recover(effect.to, sgs.RecoverStruct(effect.from, self, 1))
+            room:recover(effect.to, sgs.RecoverStruct("ny_10th_humei",effect.from, 1))
         end
     end
 }
@@ -12125,13 +12128,17 @@ ny_10th_fanshi = sgs.CreateTriggerSkill{
     frequency = sgs.Skill_Wake,
     waked_skills = "ny_10th_fudou",
     on_trigger = function(self, event, player, data)
+        local items = player:getTag("ny_10th_jianzhuan"):toString():split("+")
+		if player:canWake(self:objectName()) or #items <= 1 and player:getMark("ny_10th_jianzhuan_first") > 0 then
+		else
+			return
+		end
         local room = player:getRoom()
         local item
-        local items = player:getTag("ny_10th_jianzhuan"):toString():split("+")
-        if ((not items) or (#items == 0)) and player:getMark("ny_10th_jianzhuan_first") == 0 then
+        if (#items == 0) and player:getMark("ny_10th_jianzhuan_first") == 0 then
             items = {"disother", "draw", "recast", "disself"}
         end
-        if items and #items > 0 then
+        if #items > 0 then
             item = items[math.random(1,#items)]
         end
         room:sendCompulsoryTriggerLog(player, self:objectName(), true, true)
@@ -12141,7 +12148,6 @@ ny_10th_fanshi = sgs.CreateTriggerSkill{
             local choice = item
             for i = 1, 3, 1 do
                 room:broadcastSkillInvoke("ny_10th_jianzhuan")
-                room:getThread():delay()
                 if string.find(choice, "disother") then
                     local target = room:askForPlayerChosen(player, room:getAlivePlayers(), "ny_10th_jianzhuan", "@ny_10th_jianzhuan-disother:"..num, false, true)
                     room:askForDiscard(target, "ny_10th_jianzhuan", num, num, false, true)
@@ -12164,6 +12170,7 @@ ny_10th_fanshi = sgs.CreateTriggerSkill{
                     room:askForDiscard(player, "ny_10th_jianzhuan", num, num, false, true)
                 end
                 if player:isDead() then return false end
+                room:getThread():delay()
             end
         end
         --room:detachSkillFromPlayer(player, "ny_10th_jianzhuan")
@@ -12184,12 +12191,7 @@ ny_10th_fanshi = sgs.CreateTriggerSkill{
         if (not target) then return false end
         if target:getMark("ny_10th_fanshi") > 0 then return false end
         if target:getPhase() ~= sgs.Player_Finish then return false end
-        if (not target:hasSkill(self:objectName())) then return false end
-        if target:canWake(self:objectName()) then return true end
-        local items = target:getTag("ny_10th_jianzhuan"):toString():split("+")
-        if ((items) and (#items <= 1)) and target:getMark("ny_10th_jianzhuan_first") > 0 then
-            return true
-        end
+        return target:hasSkill(self:objectName())
     end,
 }
 
@@ -13459,8 +13461,8 @@ ny_10th_jijie = sgs.CreateTriggerSkill{
 			local move = data:toMoveOneTime()
 			if move.to_place == sgs.Player_PlaceHand
 			and move.to:objectName() ~= player:objectName() 
-			and not move.to:hasFlag("CurrentPlayer") then
-				room:addPlayerMark(player, "ny_10th_jijie_card-Clear", 1)
+			and not move.to:hasFlag("CurrentPlayer") and player:hasSkill(self) then
+				player:addMark("ny_10th_jijie_card-Clear")
 				room:sendCompulsoryTriggerLog(player, self:objectName(), true, true)
 				player:drawCards(move.card_ids:length(), self:objectName())
 			end
@@ -13468,9 +13470,9 @@ ny_10th_jijie = sgs.CreateTriggerSkill{
 			if not player:hasFlag("CurrentPlayer") then
 				local recover = data:toRecover()
 				for _,p in sgs.qlist(room:findPlayersBySkillName(self:objectName())) do
-					if p:getMark("ny_10th_jijie_recover-Clear") == 0
+					if p:getMark("ny_10th_jijie_recover-Clear")<1
 					and p:isWounded() and p ~= player then
-						room:addPlayerMark(p, "ny_10th_jijie_recover-Clear", 1)
+						p:addMark(p, "ny_10th_jijie_recover-Clear")
 						room:sendCompulsoryTriggerLog(p, self:objectName(), true, true)
 						room:recover(p, sgs.RecoverStruct(self:objectName(), p, recover.recover))
 					end
@@ -14521,7 +14523,6 @@ sgs.LoadTranslationTable{
     --界钟会
 
     ["ny_10th_jiezhonghui"] = "界钟会[十周年]",
-    ["&ny_10th_jiezhonghui"] = "钟会",
     ["#ny_10th_jiezhonghui"] = "桀骜野心家",
     ["designer:ny_10th_jiezhonghui"] = "官方",
 	["cv:ny_10th_jiezhonghui"] = "官方",

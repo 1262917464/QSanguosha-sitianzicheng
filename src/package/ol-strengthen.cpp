@@ -2769,38 +2769,14 @@ public:
 	}
 };
 
-class OLBotu : public PhaseChangeSkill
+class OLBotu : public TriggerSkill
 {
 public:
-	OLBotu() : PhaseChangeSkill("olbotu")
-	{
-		frequency = Frequent;
-	}
-
-	bool onPhaseChange(ServerPlayer *player, Room *room) const
-	{
-		if (player->getPhase() != Player::NotActive) return false;
-		QStringList botu_str = player->property("olbotu_suit").toStringList();
-		if (botu_str.length() < 4) return false;
-		if (player->askForSkillInvoke(this)){
-			room->broadcastSkillInvoke(objectName());
-			player->gainAnExtraTurn();
-		}
-		return false;
-	}
-};
-
-class OLBotuMark : public TriggerSkill
-{
-public:
-	OLBotuMark() : TriggerSkill("#olbotu-mark")
+	OLBotu() : TriggerSkill("olbotu")
 	{
 		events << CardFinished << EventPhaseStart;
+		frequency = Frequent;
         global = true;
-	}
-	int getPriority(TriggerEvent) const
-	{
-		return 1;
 	}
 
 	bool trigger(TriggerEvent event, Room *room, ServerPlayer *player, QVariant &data) const
@@ -2812,12 +2788,10 @@ public:
 			if (use.card->isKindOf("SkillCard")) return false;
 
 			QString suit = use.card->getSuitString() + "_char";
-			if (use.card->getSuit() == Card::NoSuit || use.card->getSuit() == Card::NoSuitRed || use.card->getSuit() == Card::NoSuitBlack)
-				suit = "no_suit_char";
-			QStringList botu_str = player->property("olbotu_suit").toStringList();
+			QStringList botu_str = player->tag["olbotu_suit"].toStringList();
 			if (botu_str.contains(suit)) return false;
 			botu_str << suit;
-			player->setProperty("olbotu_suit", botu_str);
+			player->tag["olbotu_suit"] = botu_str;
 
 			if (player->hasSkill("olbotu", true)){
 				foreach (QString m, player->getMarkNames()) {
@@ -2829,10 +2803,15 @@ public:
 			}
 		} else {
 			if (player->getPhase() != Player::NotActive) return false;
-			room->setPlayerProperty(player, "olbotu_suit", QStringList());
+			QStringList botu_str = player->tag["olbotu_suit"].toStringList();
+			player->tag.remove("olbotu_suit");
 			foreach (QString m, player->getMarkNames()) {
 				if (m.startsWith("&olbotu"))
 					room->setPlayerMark(player, m, 0);
+			}
+			if(botu_str.length()==4&&player->hasSkill(objectName())
+			&&player->askForSkillInvoke(objectName()+"$-1")){
+				player->gainAnExtraTurn();
 			}
 		}
 		return false;
@@ -6125,8 +6104,6 @@ OLStStandardPackage::OLStStandardPackage()
 	ol_lvmeng->addSkill("keji");
 	ol_lvmeng->addSkill("qinxue");
 	ol_lvmeng->addSkill(new OLBotu);
-	ol_lvmeng->addSkill(new OLBotuMark);
-	related_skills.insert("olbotu", "#olbotu-mark");
 
 	General *ol_gongsunzan = new General(this, "ol_gongsunzan", "qun", 4);
 	ol_gongsunzan->addSkill(new OLQiaomeng);

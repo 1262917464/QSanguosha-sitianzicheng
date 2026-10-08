@@ -1460,5 +1460,42 @@ public:
     void use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &targets) const;
 };
 
+class RenceCard : public SkillCard
+{
+    Q_OBJECT
+
+public:
+    Q_INVOKABLE RenceCard();
+    void use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &targets) const;
+    bool targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const;
+};
+
+class ZexingCard : public SkillCard
+{
+    Q_OBJECT
+
+public:
+    Q_INVOKABLE ZexingCard();
+    void use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &targets) const;
+    bool targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const;
+};
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 #endif

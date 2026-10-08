@@ -226,12 +226,12 @@ public:
     Player::Place getCardPlace(int card_id) const;
 
     // public fields
-    bool m_isDiscardActionRefusable;
+    bool m_isDiscardActionRefusable = true;
     bool m_canDiscardEquip;
     QString m_cardDiscardPattern;
-    bool m_noNullificationThisTime;
-    QString m_noNullificationTrickName;
-    const ClientPlayer *m_respondingUseFixedTarget;
+    bool m_noNullificationThisTime = false;
+    QString m_noNullificationTrickName = ".";
+    const ClientPlayer *m_respondingUseFixedTarget = nullptr;
     int discard_num;
     int min_num;
     QString skill_name;
@@ -239,7 +239,7 @@ public:
     QStringList players_to_choose;
     int choose_max_num;
     int choose_min_num;
-    int m_bossLevel;
+    int m_bossLevel = 0;
 
 public slots:
     void signup();
@@ -258,22 +258,22 @@ protected:
     QSanProtocol::Countdown m_countdown;
     // sync objects
     QMutex m_mutexCountdown;
-    Status status;
-    int alive_count;
-    int swap_pile;
-    int add_round;
+    Status status = NotActive;
+    int alive_count = 1;
+    int swap_pile = 0;
+    int add_round = 0;
     RoomState _m_roomState;
 
 private:
-    ClientSocket *socket;
-    bool m_isGameOver;
-    bool m_isDisconnected;
+    ClientSocket *socket = nullptr;
+    bool m_isGameOver = false;
+    bool m_isDisconnected = true;
     QHash<QSanProtocol::CommandType, Callback> m_interactions;
     QHash<QSanProtocol::CommandType, Callback> m_callbacks;
     QList<const ClientPlayer *> m_players;
     QStringList ban_packages;
-    Recorder *recorder;
-    Replayer *replayer;
+    Recorder *recorder = nullptr;
+    Replayer *replayer = nullptr;
     QTextDocument *lines_doc, *prompt_doc;
     int pile_num;
     QString skill_to_invoke;

@@ -6885,24 +6885,21 @@ public:
 			if (!player->hasFlag("CurrentPlayer")) return false;
 			CardUseStruct use = data.value<CardUseStruct>();
 			if (!use.card->isKindOf("EquipCard")) return false;
-			bool can_slash = false;
 			Card *slash = Sanguosha->cloneCard("slash");
 			slash->setSkillName(objectName());
 			slash->deleteLater();
 			foreach (ServerPlayer *p, room->getOtherPlayers(player)) {
 				if (player->canSlash(p, slash, true)) {
-					can_slash = true;
+					room->askForUseCard(player, "@@qinguo", "@qinguo");
 					break;
 				}
 			}
-			if (!can_slash) return false;
-			room->askForUseCard(player, "@@qinguo", "@qinguo");
 		} else {
 			CardsMoveOneTimeStruct move = data.value<CardsMoveOneTimeStruct>();
-			if ((move.to && move.to == player && move.to_place == Player::PlaceEquip)
-				|| (move.from && move.from == player && move.from_places.contains(Player::PlaceEquip))) {
+			if ((move.to == player && move.to_place == Player::PlaceEquip)
+				|| (move.from == player && move.from_places.contains(Player::PlaceEquip))) {
 				if (event == BeforeCardsMove)
-					room->setPlayerMark(player, "qinguo_equip_num", player->getEquips().length());
+					player->setMark("qinguo_equip_num", player->getEquips().length());
 				else {
 					int num = player->getEquips().length();
 					int mark = player->getMark("qinguo_equip_num");
@@ -7204,7 +7201,7 @@ public:
 
 	int getResidueNum(const Player *from, const Card *card, const Player *to) const
 	{
-		if (from->getJudgingArea().length()>0&&to&&from->inMyAttackRange(to)&&from->hasSkill("limu"))
+		if(from->getJudgingArea().length()>0&&to&&from->inMyAttackRange(to)&&from->hasSkill("limu"))
 			return 999;
 		if(card->getSkillName()=="weizhuang")
 			return 999;
@@ -7213,7 +7210,7 @@ public:
 
 	int getDistanceLimit(const Player *from, const Card *, const Player *to) const
 	{
-		if (from->getJudgingArea().length()>0&&to&&from->inMyAttackRange(to)&&from->hasSkill("limu"))
+		if(from->getJudgingArea().length()>0&&to&&from->inMyAttackRange(to)&&from->hasSkill("limu"))
 			return 999;
 		return 0;
 	}

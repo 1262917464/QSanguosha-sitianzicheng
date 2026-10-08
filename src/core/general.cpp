@@ -208,8 +208,8 @@ QString General::getPackage() const
     return ""; // avoid null pointer exception;
 }
 
-QHash<QString, QString> skill_strs;
-QHash<QString, QString> general_strs;
+QHash<QString,QString>skill_strs;
+QHash<QString,QString>general_strs;
 
 QString General::getSkillDescription(bool include_name) const
 {
@@ -271,9 +271,10 @@ QString General::getSkillDescription(bool include_name) const
     return description;
 }
 
+QMap<QString,QString>BriefNames;
+
 QString General::getBriefName() const
 {
-    static QMap<QString, QString> BriefNames;
 	if(BriefNames.contains(objectName())) return BriefNames[objectName()];
 	QString name = Sanguosha->translate("&" + objectName());
     if (name.startsWith("&")){

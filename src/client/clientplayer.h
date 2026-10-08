@@ -42,7 +42,7 @@ public:
     QList<int> getDebugKnownHand() const { return debug_known_hand; }
 
 private:
-    int handcard_num;
+    int handcard_num = 0;
     QList<const Card *> known_cards;
     QList<int> hand_ids;
     QList<int> debug_known_hand;
@@ -53,7 +53,7 @@ signals:
     void drank_changed();
     void action_taken();
     void duanchang_invoked();
-    void Mark_changed(const QString &name, int mark_num);
+    void mark_changed(const QString &name, int mark_num);
     // 化身池(@huashen mark)数量变化时发出,UI 据此重建化身下拉菜单
     void huashens_changed();
 };
@@ -61,4 +61,3 @@ signals:
 extern ClientPlayer *Self;
 
 #endif
-

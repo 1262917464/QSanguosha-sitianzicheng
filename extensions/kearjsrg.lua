@@ -4584,7 +4584,7 @@ kechengguyin = sgs.CreateTriggerSkill{
 	    local room = player:getRoom()
 		if event == sgs.GameStart then
 			local num = 0
-			for _,p in sgs.qlist(room:getAllPlayers())do
+			for _,p in sgs.qlist(room:getAlivePlayers())do
 				if (p:getGender() == sgs.General_Male) then
 					num = num + 1
 				end
@@ -6496,7 +6496,7 @@ kezhuanfenjianCard = sgs.CreateSkillCard{
 		local duel = sgs.Sanguosha:cloneCard("duel")
 		duel:setSkillName("kezhuanfenjian")
 		duel:deleteLater() 
-		return #targets < 1 and to_select:objectName() ~= player:objectName()
+		return #targets<1 and to_select~=player
 		and not player:isProhibited(to_select,duel)
 	end,
 	on_use = function(self,room,player,targets)
@@ -6538,9 +6538,9 @@ kezhuanfenjian = sgs.CreateTriggerSkill{
 		end
 		if (event == sgs.DamageInflicted) then
 			local damage = data:toDamage()
-			local n = damage.to:getMark("&kezhuanfenjian+:+peach-Clear")+damage.to:getMark("&kezhuanfenjian+:+duel-Clear")
+			local n = player:getMark("&kezhuanfenjian+:+peach-Clear")+player:getMark("&kezhuanfenjian+:+duel-Clear")
 			if n>0 then
-				room:sendCompulsoryTriggerLog(damage.to,self:objectName())
+				room:sendCompulsoryTriggerLog(player,self:objectName())
 				damage.damage = damage.damage + n
 				data:setValue(damage)
 			end
@@ -8447,13 +8447,12 @@ kehewentianVS = sgs.CreateViewAsSkill{
 	end,
 	enabled_at_play = function(self,player)
 		return (player:getMark("&bankehewentian_lun") == 0)
+		and player:getMark("kehewentianId")>=0
 	end,
     enabled_at_response = function(self,player,pattern)
 	   	return player:getMark("&bankehewentian_lun") == 0 and (pattern == "nullification")
+		and player:getMark("kehewentianId")>=0
 	end,
-	enabled_at_nullification = function(self,player)				
-		return (player:getMark("&bankehewentian_lun") == 0) 
-	end
 }
 kehewentian = sgs.CreateTriggerSkill{
 	name = "kehewentian",
@@ -8461,10 +8460,30 @@ kehewentian = sgs.CreateTriggerSkill{
 	events = {sgs.CardsMoveOneTime,sgs.EventPhaseStart,sgs.PreCardUsed,sgs.Death,sgs.GameReady},
 	on_trigger = function(self,event,player,data)
 		local room = player:getRoom()
-		if (event == sgs.GameReady) and player:hasSkill(self,true) then
+		if (event == sgs.CardsMoveOneTime) then
+	     	local move = data:toMoveOneTime()
+			if move.to_place==sgs.Player_DrawPile or move.from_places:contains(sgs.Player_DrawPile) then
+				local ids = room:getDrawPile();
+				if(ids:isEmpty())then
+					room:setPlayerMark(player,"kehewentianId",-1)
+				else
+					room:setPlayerMark(player,"kehewentianId",ids:first())
+				end
+			end
+		elseif (event == sgs.PreCardUsed) then
+			local use = data:toCardUse()
+			if table.contains(use.card:getSkillNames(),"kehewentian") then
+				if use.card:isKindOf("Nullification") and not use.card:isBlack()
+				or use.card:isKindOf("FireAttack") and not use.card:isRed()
+				then room:addPlayerMark(player,"&bankehewentian_lun") end
+			end
+		elseif (event == sgs.Death) then--鸣谢毒主任
+			local death = data:toDeath()
+			if death.who:hasSkill(self,true) and not(death.damage and death.damage.from)
+			then room:broadcastSkillInvoke("kehewentiancaidan") end
+		elseif (event == sgs.GameReady) and player:hasSkill(self,true) then
 			room:setPlayerMark(player,"@usekehewentian",7)
-		end
-		if event == sgs.EventPhaseStart
+		elseif event == sgs.EventPhaseStart
 		and player:getMark("usedkehewentian-Clear")<1
 		and player:getMark("&bankehewentian_lun")<1
 		and player:getPhase()>=sgs.Player_Start--一般主阶段范围
@@ -8489,25 +8508,6 @@ kehewentian = sgs.CreateTriggerSkill{
 				room:askForGuanxing(player,card_ids)
 			end
 			room:removePlayerMark(player,"@usekehewentian")
-		end
-		if (event == sgs.CardsMoveOneTime) then
-	     	local move = data:toMoveOneTime()
-			if move.to_place==sgs.Player_DrawPile or move.from_places:contains(sgs.Player_DrawPile)
-			then room:setPlayerMark(player,"kehewentianId",room:getDrawPile():first()) end
-		end
-		if (event == sgs.PreCardUsed) then
-			local use = data:toCardUse()
-			if table.contains(use.card:getSkillNames(),"kehewentian") then
-				if use.card:isKindOf("Nullification") and not use.card:isBlack()
-				or use.card:isKindOf("FireAttack") and not use.card:isRed()
-				then room:addPlayerMark(player,"&bankehewentian_lun") end
-			end
-		end
-		--鸣谢毒主任
-		if (event == sgs.Death) then
-			local death = data:toDeath()
-			if death.who:hasSkill(self,true) and not(death.damage and death.damage.from)
-			then room:broadcastSkillInvoke("kehewentiancaidan") end
 		end
 	end,
 	can_trigger = function(self,target)
@@ -10189,7 +10189,7 @@ kehedaimou = sgs.CreateTriggerSkill {
 							and p:askForSkillInvoke(self,data) then
 								room:broadcastSkillInvoke(self:objectName(),math.random(1,2))
 								room:setPlayerMark(p,"usedaimouone-Clear",1)
-								xumouCard(p,room:getDrawPile():first())
+								xumouCard(p,room:getNCards(1):first())
 							end
 							break
 						end
@@ -10657,9 +10657,11 @@ kehewentianpreVS = sgs.CreateViewAsSkill{
 	end,
 	enabled_at_play = function(self,player)
 		return (player:getMark("&bankehewentian_lun") == 0)
+		and player:getMark("kehewentianId")>=0
 	end,
     enabled_at_response = function(self,player,pattern)
 	   	return ((player:getMark("&bankehewentian_lun") == 0) and (pattern == "nullification")) 
+		and player:getMark("kehewentianId")>=0
 	end,
 	enabled_at_nullification = function(self,player)				
 		return (player:getMark("&bankehewentian_lun") == 0) 
@@ -10724,11 +10726,16 @@ kehewentianpre = sgs.CreateTriggerSkill{
 				room:askForGuanxing(player,card_ids)
 			end
 		end
-		if (event == sgs.CardsMoveOneTime)
-		then
+		if (event == sgs.CardsMoveOneTime) then
 	     	local move = data:toMoveOneTime()
-			if move.to_place==sgs.Player_DrawPile or move.from_places:contains(sgs.Player_DrawPile)
-			then room:setPlayerMark(player,"kehewentianId",room:getDrawPile():first()) end
+			if move.to_place==sgs.Player_DrawPile or move.from_places:contains(sgs.Player_DrawPile) then
+				local ids = room:getDrawPile();
+				if(ids:isEmpty())then
+					room:setPlayerMark(player,"kehewentianId",-1)
+				else
+					room:setPlayerMark(player,"kehewentianId",ids:first())
+				end
+			end
 		end
 		if (event == sgs.PreCardUsed)
 		then
@@ -13713,10 +13720,10 @@ xingsheju = sgs.CreateTriggerSkill{
 				room:loseMaxHp(player,1,self:objectName())
 				room:loseMaxHp(from,1,self:objectName())
 			else
-				if ys_data.to2color[player:objectName()]:contains("black") then
+				if ys_data.to2color[player:objectName()]:match("black") then
 					player:drawCards(2,self:objectName())
 				end
-				if ys_data.to2color[from:objectName()]:contains("black") then
+				if ys_data.to2color[from:objectName()]:match("black") then
 					from:drawCards(2,self:objectName())
 				end
 			end

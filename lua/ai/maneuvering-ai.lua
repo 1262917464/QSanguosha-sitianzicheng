@@ -532,11 +532,10 @@ sgs.ai_keep_value.IronChain = 3.34
 sgs.ai_use_priority.IronChain = 9.1
 
 sgs.ai_skill_cardask["@fire-attack"] = function(self,data,pattern,target)
-	local cards = self.player:getCards("h")
+	local cards = self.player:getHandcards()
 	cards = self:sortByUseValue(cards,true)
-	local convert = {[".S"]="spade",[".D"]="diamond",[".H"]="heart",[".C"]="club",[".N"]="no_shit"}
 	for i,c in sgs.list(cards)do
-		if c:getSuitString()==convert[pattern] then
+		if sgs.Sanguosha:matchPattern(pattern,self.player,c) then
 			if self:isFriend(target) then
 				if target:isChained()
 				or self:needToLoseHp(target,self.player,sgs.cardEffect.card)

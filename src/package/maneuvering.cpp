@@ -76,7 +76,7 @@ void Analeptic::onUse(Room *room, CardUseStruct &use) const
 {
     if (use.to.isEmpty()) use.to << use.from;
 	foreach (ServerPlayer *p, use.to) {
-		if(p->hasFlag("Global_Dying") && Sanguosha->currentRoomState()->getCurrentCardUseReason() != CardUseStruct::CARD_USE_REASON_PLAY)
+		if(p->hasFlag("Global_Dying") && Sanguosha->getCurrentCardUseReason() != CardUseStruct::CARD_USE_REASON_PLAY)
 			setFlags("AnalepticRecover");
 		break;
 	}

@@ -15,12 +15,9 @@ using namespace QSanProtocol;
 Client*ClientInstance = nullptr;
 
 Client::Client(QObject*parent, const QString &filename)
-	: QObject(parent), m_isDiscardActionRefusable(true), m_bossLevel(0),
-	status(NotActive), alive_count(1), swap_pile(0), add_round(0), _m_roomState(true)
+	: QObject(parent), _m_roomState(true)
 {
 	ClientInstance = this;
-	m_isDisconnected = true;
-	m_isGameOver = false;
 
 	m_callbacks[S_COMMAND_CHECK_VERSION] = &Client::checkVersion;
 	m_callbacks[S_COMMAND_SETUP] = &Client::setup;
@@ -123,10 +120,6 @@ Client::Client(QObject*parent, const QString &filename)
 	m_callbacks[S_COMMAND_SKILL_DESCRIPTION_SWAP] = &Client::setSkillDescriptionSwap;
 	m_callbacks[S_COMMAND_ADD_EQUIP_AREA] = &Client::addEquipArea;
 
-	m_noNullificationTrickName = ".";
-	m_noNullificationThisTime = false;
-	m_respondingUseFixedTarget = nullptr;
-
 	QString path = QDir::currentPath()+"/record";
 	if(!QDir(path).exists()) QDir().mkpath(path);
 
@@ -152,16 +145,11 @@ Client::Client(QObject*parent, const QString &filename)
 		recorder = new Recorder(this);
 		m_isDisconnected = false;
 
-		replayer = nullptr;
-
 		connect(socket, SIGNAL(message_got(const char*)), recorder, SLOT(record(const char*)));
 		connect(socket, SIGNAL(message_got(const char*)), this, SLOT(processServerPacket(const char*)));
 		connect(socket, SIGNAL(error_message(QString)), this, SIGNAL(error_message(QString)));
 		socket->connectToHost();
 	} else {
-		socket = nullptr;
-		recorder = nullptr;
-
 		replayer = new Replayer(this, filename);
 		connect(replayer, SIGNAL(command_parsed(QString)), this, SLOT(processServerPacket(QString)));
 	}
@@ -308,12 +296,9 @@ void Client::processServerPacket(const char*cmd)
 	if (packet.parse(cmd)) {
 		if (packet.getPacketType() == S_TYPE_NOTIFICATION) {
 			Callback callback = m_callbacks[packet.getCommandType()];
-			if (callback) {
-				(this->*callback)(packet.getMessageBody());
-			}
+			if (callback) (this->*callback)(packet.getMessageBody());
 		} else if (packet.getPacketType() == S_TYPE_REQUEST) {
-			if (!replayer)
-				processServerRequest(packet);
+			if (!replayer) processServerRequest(packet);
 		}
 	}
 }
@@ -334,9 +319,11 @@ bool Client::processServerRequest(const Packet &packet)
 	}
 
 	Callback callback = m_interactions[command];
-	if (!callback) return false;
-	(this->*callback)(msg);
-	return true;
+	if(callback){
+		(this->*callback)(msg);
+		return true;
+	}
+	return false;
 }
 
 void Client::addPlayer(const QVariant &player_info)
@@ -629,9 +616,8 @@ void Client::startInXs(const QVariant &left_seconds)
 		lines_doc->setHtml("");
 
 	emit start_in_xs();
-	if (seconds == 0 && Sanguosha->getScenario(ServerInfo.GameMode) == nullptr) {
+	if (seconds == 0 && Sanguosha->getScenario(ServerInfo.GameMode) == nullptr)
 		emit avatars_hiden();
-	}
 }
 
 void Client::arrangeSeats(const QVariant &seats_arr)
@@ -666,7 +652,7 @@ void Client::arrangeSeats(const QVariant &seats_arr)
 
 void Client::notifyRoleChange(const QString &new_role)
 {
-	if (isNormalGameMode(ServerInfo.GameMode) && !new_role.isEmpty()) {
+	if (!new_role.isEmpty()&&isNormalGameMode(ServerInfo.GameMode)) {
 		QString prompt_str = tr("Your role is %1").arg(Sanguosha->translate(new_role));
 		if (new_role != "lord") prompt_str += tr("\n wait for the lord player choosing general, please");
 		lines_doc->setHtml(QString("<p align = \"center\">%1</p>").arg(prompt_str));
@@ -931,20 +917,16 @@ void Client::askForSkillInvoke(const QVariant &arg)
 	skill_to_invoke = skill_name;
 	skill_to_invoke_data = data;
 
-	QString text;
 	if (data.isEmpty()) {
-		text = tr("Do you want to invoke skill [%1] ?").arg(Sanguosha->translate(skill_name));
-		prompt_doc->setHtml(text);
+		prompt_doc->setHtml(tr("Do you want to invoke skill [%1] ?").arg(Sanguosha->translate(skill_name)));
 	} else if (data.startsWith("playerdata:")) {
 		QString name = getPlayerName(data.split(":").last());
-		text = tr("Do you want to invoke skill [%1] to %2 ?").arg(Sanguosha->translate(skill_name)).arg(name);
-		prompt_doc->setHtml(text);
+		prompt_doc->setHtml(tr("Do you want to invoke skill [%1] to %2 ?").arg(Sanguosha->translate(skill_name)).arg(name));
 	} else if (skill_name.startsWith("cv_")) {
 		setPromptList(QStringList() << "@sp_convert" << "" << "" << data);
 	} else {
 		QStringList texts = data.split(":");
-		text = QString("%1:%2").arg(skill_name).arg(texts.first());
-		texts.replace(0, text);
+		texts.replace(0, QString("%1:%2").arg(skill_name).arg(texts.first()));
 		setPromptList(texts);
 	}
 
@@ -1042,8 +1024,7 @@ void Client::onPlayerChoosePlayer(const QList<const Player*> &players)
 	if (players.length() < choose_min_num && !m_isDiscardActionRefusable) {
 		QList<const Player*> to_choose;
 		foreach (const Player*p, findChildren<const Player*>()) {
-			if (!players.contains(p))
-				to_choose.append(p);
+			if (!players.contains(p)) to_choose.append(p);
 		}
 		while (names.length() < choose_min_num) {
 			if (to_choose.isEmpty()) break;
@@ -1438,7 +1419,6 @@ void Client::askForCardChosen(const QVariant &ask_str)
 	setStatus(ExecDialog);
 }
 
-
 void Client::askForOrder(const QVariant &arg)
 {
 	if (!JsonUtils::isNumber(arg)) return;
@@ -1465,7 +1445,6 @@ void Client::askForDirection(const QVariant &)
 	emit directions_got();
 	setStatus(ExecDialog);
 }
-
 
 void Client::setMark(const QVariant &mark_var)
 {
@@ -1570,7 +1549,7 @@ void Client::askForSinglePeach(const QVariant &arg)
 	// 跳过无效询问:手里没桃、(自救时)没酒、也没有能变出桃/酒的技能,问了也是白问 —— 直接放弃,不弹窗。
 	// canSavePeach 与服务端 askForSinglePeach 接受桃用同一道闸(含 Global_PreventPeach,已由 setMark 同步到本地),
 	// 故此处判 false 一定救不了,跳过安全。
-	if (Config.SkipInvalidAsk && Self != nullptr && !Self->canSavePeach(dying)) {
+	if (Config.SkipInvalidAsk && Self && !Self->canSavePeach(dying)) {
 		onPlayerResponseCard(nullptr);
 		return;
 	}
@@ -1603,8 +1582,7 @@ void Client::askForAG(const QVariant &arg)
 	bool refusable = args[0].toBool();
 	m_isDiscardActionRefusable = refusable;
 
-	QString reason = args[1].toString(), prompt = args[2].toString();
-	QString source;
+	QString source, reason = args[1].toString(), prompt = args[2].toString();
 
 	if (!reason.isEmpty() && prompt.startsWith("@")) {
 		const Skill*sk = Sanguosha->getSkill(reason);
@@ -1708,13 +1686,12 @@ void Client::askForGuanxing(const QVariant &arg)
 void Client::showAllCards(const QVariant &arg)
 {
 	JsonArray args = arg.value<JsonArray>();
-	if (args.size() < 3)
-		return;
+	if (args.size() < 3) return;
 
 	QList<int> card_ids;
 	if (!JsonUtils::tryParse(args[2], card_ids)) return;
-	ClientPlayer*who = getPlayer(args[0].toString());
 
+	ClientPlayer*who = getPlayer(args[0].toString());
 	if (who) who->setKnownCards(card_ids);
 
 	// 第 4 个元素:触发展示的技能名(可选),供客户端在框顶拼标题。
@@ -1730,7 +1707,7 @@ void Client::showGuhuo(const QVariant &arg)
 	if (args.size() < 4)
 		return;
 	emit guhuoBox(args[0].toString(), args[1].toString(),
-	              args[2].toString(), args[3].toInt());
+					args[2].toString(), args[3].toInt());
 }
 
 void Client::askForGongxin(const QVariant &args)
@@ -1839,9 +1816,8 @@ void Client::askForPlayerChosen(const QVariant &players)
 	choose_max_num = args[3].toInt();
 	choose_min_num = args[4].toInt();
 
-	QString text;
 	QString description = Sanguosha->translate(ClientInstance->skill_name);
-	QString prompt = args[2].toString();
+	QString text,prompt = args[2].toString();
 	if (prompt.isEmpty()) {
 		if (choose_max_num > 1 && choose_min_num > 0)
 			text = tr("Please choose  %1  to  %2  players").arg(choose_min_num).arg(choose_max_num);
@@ -2017,10 +1993,8 @@ void Client::setFixedDistance(const QVariant &set_str)
 	bool isSet = set[3].toBool();
 
 	if (from && to) {
-		if (isSet)
-			from->setFixedDistance(to, distance);
-		else
-			from->removeFixedDistance(to, distance);
+		if (isSet) from->setFixedDistance(to, distance);
+		else from->removeFixedDistance(to, distance);
 	}
 }
 
@@ -2035,10 +2009,8 @@ void Client::setAttackRangePair(const QVariant &set_arg)
 	bool isSet = set[2].toBool();
 
 	if (from && to) {
-		if (isSet)
-			from->insertAttackRangePair(to);
-		else
-			from->removeAttackRangePair(to);
+		if (isSet) from->insertAttackRangePair(to);
+		else from->removeAttackRangePair(to);
 	}
 }
 

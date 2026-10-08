@@ -480,8 +480,7 @@ MasochismSkill::MasochismSkill(const QString &name)
 
 bool MasochismSkill::trigger(TriggerEvent, Room *, ServerPlayer *player, QVariant &data) const
 {
-    DamageStruct damage = data.value<DamageStruct>();
-    onDamaged(player, damage);
+    onDamaged(player, data.value<DamageStruct>());
     return false;
 }
 
@@ -559,18 +558,17 @@ SPConvertSkill::SPConvertSkill(const QString &from, const QString &to)
 
 bool SPConvertSkill::triggerable(const ServerPlayer *target) const
 {
-    if (target == nullptr) return false;
     if (Config.EnableHegemony) return false;
-    if (!Config.value("EnableSPConvert", true).toBool()) return false;
-    if (!isNormalGameMode(Config.GameMode)) return false;
-    foreach (QString to_gen, to_list) {
-        if(Config.value("Banlist/Roles").toStringList().contains(to_gen)) continue;
-		const General *gen = Sanguosha->getGeneral(to_gen);
-        if (gen && !Sanguosha->getBanPackages().contains(gen->getPackage())) {
-            return GameStartSkill::triggerable(target)
-			&& (target->getGeneralName() == from || target->getGeneral2Name() == from);
-        }
-    }
+    if (target&&Config.value("EnableSPConvert",true).toBool()&&isNormalGameMode(Config.GameMode)){
+		foreach (QString to_gen, to_list) {
+			if(Config.value("Banlist/Roles").toStringList().contains(to_gen)) continue;
+			const General *gen = Sanguosha->getGeneral(to_gen);
+			if (gen && !Sanguosha->getBanPackages().contains(gen->getPackage())) {
+				return GameStartSkill::triggerable(target)
+				&& (target->getGeneralName() == from || target->getGeneral2Name() == from);
+			}
+		}
+	}
     return false;
 }
 
@@ -596,8 +594,7 @@ void SPConvertSkill::onGameStart(ServerPlayer *player) const
 
         room->changeHero(player, to_cv, true, false, isSecondaryHero);
 
-        const General *general = Sanguosha->getGeneral(to_cv);
-        const QString kingdom = general->getKingdom();
+        QString kingdom = Sanguosha->getGeneral(to_cv)->getKingdom();
         if (!isSecondaryHero && kingdom != "god" && kingdom != player->getKingdom())
             room->setPlayerProperty(player, "kingdom", kingdom);
     }

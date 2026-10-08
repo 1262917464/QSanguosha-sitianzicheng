@@ -131,7 +131,7 @@ Card::Suit Card::getSuit() const
 				return NoSuit;
 		}
 		if(color == Red) return NoSuitRed;
-		else if(color == Black) return NoSuitBlack;
+		if(color == Black) return NoSuitBlack;
 	}
 	return NoSuit;
 }
@@ -309,8 +309,7 @@ QString Card::getLogName() const
 	}
 
 	int num = getNumber();
-	if (num > 0 && num <= 13)
-		number_string = getNumberString();
+	if (num > 0) number_string = getNumberString();
 
 	return QString("%1[%2%3]").arg(getName()).arg(suit_char).arg(number_string);
 }
@@ -388,11 +387,11 @@ bool Card::isZhinangCard() const
 	return false;
 }
 
-void Card::addCharTag(QString tag)
+void Card::addCharTag(const QString &tag)
 {
-	QStringList CharTag = property("CharTag").toStringList();
-	CharTag << tag;
-	setProperty("CharTag", CharTag);
+	QStringList charTag = property("CharTag").toStringList();
+	charTag << tag;
+	setProperty("CharTag", charTag);
 }
 
 QString Card::getDescription() const
@@ -515,13 +514,14 @@ Card*Card::Parse(const QString &str)
 			// skill name
 			// @todo: This is extremely dirty and would cause endless troubles.
 			if (card->getSkillName().isEmpty()) card->setSkillName(card_name.remove("Card").toLower());
-			if (card_suit!="") card->setSuit(suit_map.value(card_suit, NoSuit));
 			if (subcard_str!=".") card->addSubcards(ListS2I(subcard_str.split("+")));
+			if (card_suit!="") card->setSuit(suit_map.value(card_suit, NoSuit));
 			if (card_number!="") {
 				if (card_number == "A") card->setNumber(1);
 				else if (card_number == "J") card->setNumber(11);
 				else if (card_number == "Q") card->setNumber(12);
 				else if (card_number == "K") card->setNumber(13);
+				else if (card_number == "JOKER") card->setNumber(14);
 				else card->setNumber(card_number.toInt());
 			}
 			if (user_string!="") {
@@ -553,6 +553,7 @@ Card*Card::Parse(const QString &str)
 			else if (number_string == "J") number = 11;
 			else if (number_string == "Q") number = 12;
 			else if (number_string == "K") number = 13;
+			else if (number_string == "JOKER") number = 14;
 			else number = number_string.toInt();
 			Card*card = Sanguosha->cloneCard(card_name, suit_map.value(suit_string, NoSuit), number);
 			if (card){
@@ -795,11 +796,7 @@ void Card::setMark(const QString &mark, int value) const
 		if (flag.contains(m)){
 			flags.removeAll(flag);
 			if(value==0) return;
-			QStringList ms = flag.split(":");
-			ms.takeLast();
-			ms << QString::number(value);
-			flags << ms.join(":");
-			return;
+			break;
 		}
 	}
 	flags << m+QString::number(value);

@@ -60,14 +60,13 @@ config = {
 			"YJCM,YJCM2012,YJCM2013,YJCM2014,YJCM2015,"..
 			"YCZH2016,YCZH2017,"..
 			"Strengthen,"..
-			"Shixiaohong,"..
 			"NostalgiaWind,NostalgiaYJCM,NostalgiaYJCM2012,NostalgiaYJCM2013,"..
 			"NewShen,NewYJCM2012,NewYJCM2014,NewYJCM2015,"..
 			"SP",
 		c_mobile = "Mobile,MobileStar,MobileSp,MobileXh,"..
             "MobileStStandard,MobileStWind,MobileStThicket,MobileStFire,MobileStMountain,MobileStLei,"..
             "MobileStYJ2011,MobileStYJ2012,MobileStYJ2013,MobileStYJ2014,MobileStYJ2015,MobileStYC2017,"..
-            --"MobilebsQi,MobilebsZheng,MobilebsShi,MobilebsJie,"..
+            "MobilebsQi,MobilebsZheng,MobilebsShi,MobilebsJie,"..
             "MobileZhi,MobileXin,MobileRen,MobileYong,MobileYan,"..
             "MobileMouZhi,MobileMouShi,MobileMouYu,MobileMouNeng,MobileMouTong,"..
 			"MobileBsQi,MobileBsZheng,MobileBsShi,MobileBsJie",
@@ -76,14 +75,12 @@ config = {
             "OLStYJ2011,OLStYJ2012,OLStYJ2013,OLStYJ2014,OLStYJ2015,"..
             "OLStYC2016,OLStYC2017,"..
             "OLLi,OLBei,OLGuo,OLJie,OLYue,God,"..
-            --"OLGod,OLQifu,OLSp,OLCcxh,OLDemon,OLMou",
-            "OLQifu,OLSp,OLCcxh,OLDemon,OLMou",
+            "OLGod,OLQifu,OLSp,OLCcxh,OLDemon,OLMou",
 		e_tenyear = "TenyearStStandard,TenyearStWind,TenyearStFire,TenyearStThicket,"..
             "TenyearStYJ2011,TenyearStYJ2012,TenyearStYJ2013,TenyearStYJ2014,TenyearStYJ2015,"..
 			"YJCM2022,YJCM2023,"..
             "TenyearXd,TenyearXh,TenyearMou,TenyearWei,TenyearHc",
-		--f_hegemony = "Hegemony,HFormation,HMomentum,HegemonySp",
-		f_hegemony = "Hegemony,HFormation,HMomentum",
+		f_hegemony = "Hegemony,HFormation,HMomentum,HegemonySp",
 		g_special_play = "New3v3Card,New3v3_2013Card,New1v1Card,"..
 			"Special1v1,Special1v1Ext,Special3v3,"..
 			"Happy2v2,JianGeDefense,BossMode",--隐藏
@@ -107,7 +104,6 @@ config = {
 		"YJCM", "YJCM2012", "YJCM2013", "YJCM2014", "YJCM2015", "YCZH2016", "YCZH2017",
 		"YJCM2022", "YJCM2023",
 		"Strengthen",
-		"Shixiaohong",
 		"MobileStStandard",
 		"MobileStWind", "MobileStThicket", "MobileStFire", "MobileStMountain",
 		"MobileStYJ2011", "MobileStYJ2012", "MobileStYJ2013", "MobileStYJ2014", "MobileStYJ2015",

@@ -615,6 +615,12 @@ ov_jintaobf = sgs.CreateTargetModSkill{
 		if from:hasSkill("ov_jintao") then n = n+1 end
 		if from:getPile("ov_shi"):length()>0 and from:hasSkill("ov_yiju")
 		then n = n+from:getHp()-1 end
+		if from:hasSkill("ov_jizhi") then
+			for i,p in sgs.qlist(from:getAliveSiblings(true))do
+				if p:hasSkill("ov_huju") and p:getChangeSkillState("ov_huju")==2
+				then n = n+1 end
+			end
+		end
 		return n
 	end,
 	distance_limit_func = function(self,from,card,to)--使用距离
@@ -622,6 +628,7 @@ ov_jintaobf = sgs.CreateTargetModSkill{
 		or (card:getSkillName()=="ov_sidai" or card:hasFlag("ov_sidai")) and from:hasSkill("ov_sidai")
 		or from:getMark("ov_zhilvebf-Clear")>0 and from:getMark("ov_zhilveUseSlash-Clear")<1 and from:hasSkill("ov_zhilve")
 		or (card:getSkillName()=="ov_jiange" or card:hasFlag("ov_jiange")) and from:hasSkill("ov_jiange")
+		or card:getSkillName() == "ov_dangjiang"
 		or card:getSkillName() == "ov_liyuan"
 		or from:hasSkill("ov_zhongyi")
 		then return 999 end
@@ -4913,8 +4920,8 @@ ov_qirang = sgs.CreateTriggerSkill{
 			and move.to_place==sgs.Player_PlaceEquip then
 				Skill_msg("olqirang",player,math.random(1,2))
 				local tricks = {}
-				for c,id in sgs.list(room:getDrawPile())do
-					c = sgs.Sanguosha:getCard(id)
+				for _,id in sgs.list(room:getDrawPile())do
+					local c = sgs.Sanguosha:getCard(id)
 					if c:isKindOf("TrickCard")
 					then table.insert(tricks,c) end
 				end
@@ -8205,7 +8212,7 @@ ov_juxiangCard = sgs.CreateSkillCard{
 		for _,p in sgs.qlist(use.to)do
 			room:doAnimate(1,use.from:objectName(),p:objectName())
 			use.from:skillInvoked("ov_juxiang",-1,p)
-			roo:addPlayerMark(p,"ov_juxiang-PlayClear")
+			room:addPlayerMark(p,"ov_juxiang-PlayClear")
 			local c = sgs.Sanguosha:getCard(self:getEffectiveId())
 			local e = c:getRealCard():toEquipCard():location()
 			if p:hasEquipArea(e) then
@@ -9840,8 +9847,8 @@ ov_muyueCard = sgs.CreateSkillCard{
 		msg.arg = AgCardsToName(source,nil,true)
 		room:sendLog(msg)
 		local to = PlayerChosen("ov_muyue",source,nil,"ov_muyue0:")
-		for n,id in sgs.list(room:getDrawPile())do
-			n = sgs.Sanguosha:getCard(id):objectName()
+		for _,id in sgs.list(room:getDrawPile())do
+			local n = sgs.Sanguosha:getCard(id):objectName()
 			if n==msg.arg then room:obtainCard(to,id) to = n break end
 		end
 		if self:subcardsLength()>0
@@ -14713,7 +14720,7 @@ ov_chenxun = sgs.CreateTriggerSkill{
 		if event==sgs.CardFinished then
 			local use = data:toCardUse()
 			if use.card:isKindOf("Duel") and table.contains(use.card:getSkillNames(),self:objectName()) then
-				for _,p in sgs.list(use.to)do
+				for _,p in sgs.qlist(use.to)do
 					if p:getTag("ov_chenxunTo"):toBool() then
 						if use.card:hasFlag("DamageDone_"..p:objectName()) then
 							if player:getMark("ov_chenxunUse_lun")>0 then
@@ -14778,18 +14785,17 @@ ov_chihui = sgs.CreateTriggerSkill{
 				local area = tonumber(choice)
 				p:throwEquipArea(area)
 				if p:isDead() then continue end
-				local lists = {}
+				choices = {}
 				if p:canDiscard(player,"hej") then
-					table.insert(lists,"ov_chihui1")
+					table.insert(choices,"ov_chihui1")
 				end
 				if player:hasEquipArea(area) then
-					table.insert(lists,"ov_chihui2")
+					table.insert(choices,"ov_chihui2")
 				end
-				if #lists > 0 then
-					local list = room:askForChoice(p,self:objectName(),table.concat(lists,"+"),ToData(player))
-					if list == "ov_chihui1" then
+				if #choices > 0 then
+					if room:askForChoice(p,self:objectName(),table.concat(choices,"+"),ToData(player)) == "ov_chihui1" then
 						local id = room:askForCardChosen(p,player,"hej",self:objectName(),false,sgs.Card_MethodDiscard)
-						room:throwCard(id,player,p)
+						room:throwCard(id,self:objectName(),player,p)
 					else
 						for _,id in sgs.qlist(room:getDrawPile()) do
 							local c = sgs.Sanguosha:getCard(id)
@@ -14828,12 +14834,11 @@ ov_fuxi = sgs.CreateTriggerSkill{
 			return false
 		elseif event == sgs.EnterDying then
 			local dying = data:toDying()
-			if dying.who ~= player or player:getHp()>0 then
-				return false
-			end
+			if dying.who ~= player or player:getHp()>0
+			then return end
 	    else
 		    if player:hasEquipArea()
-			then return false end
+			then return end
 	    end
 		if player:isAlive() and player:hasSkill(self,true) and player:askForSkillInvoke(self,data) then
 		    player:peiyin(self)
@@ -15839,9 +15844,607 @@ ov_xiumu = sgs.CreateTriggerSkill{
 }
 ovhuan_caochong:addSkill(ov_xiumu)
 
+ovhuan_sunce = sgs.General(extensionHuan,"ovhuan_sunce","wu",4)
+ov_luwu = sgs.CreateTriggerSkill{
+    name = "ov_luwu",
+    events = {sgs.HpChanged,sgs.GameStart,sgs.ConfirmDamage},
+	frequency = sgs.Skill_Compulsory,
+	can_trigger = function(self,player)
+		return player and player:isAlive()
+	end,
+    on_trigger = function(self,event,player,data,room)
+		if event == sgs.HpChanged then
+			local has = player:isWounded()
+			if has~=player:getTag("ov_luwuWounded"):toBool() then
+				player:setTag("ov_luwuWounded",ToData(has))
+				for _,p in sgs.qlist(room:getAllPlayers())do
+					if p:hasSkill(self:objectName()) then
+						room:sendCompulsoryTriggerLog(p,self)
+						local id = room:drawCardsList(p,1,self:objectName()):last()
+						if sgs.Sanguosha:getEngineCard(id):isKindOf("BasicCard") then
+							room:addPlayerMark(p,"&ov_luwu+#num")
+						end
+					end
+				end
+			end
+		elseif event == sgs.ConfirmDamage then
+			local n = player:getMark("&ov_luwu+#num")
+			if n>0 then
+				room:setPlayerMark(p,"&ov_luwu+#num",0)
+				player:damageRevises(data,n)
+			end
+		else
+			player:setTag("ov_luwuWounded",ToData(player:isWounded()))
+		end
+    end
+}
+ovhuan_sunce:addSkill(ov_luwu)
+ov_saotingvs = sgs.CreateViewAsSkill{
+	name = "ov_saoting",
+	n = 1,
+	view_filter = function(self,selected,to_select)
+		return to_select:isDamageCard()
+	end,
+	view_as = function(self,cards)
+		if #cards<1 then return end
+		local cn = "analeptic"
+		if sgs.Self:getChangeSkillState(self:objectName())==1
+		then cn = "duel" end
+		local sc = sgs.Sanguosha:cloneCard(cn)
+		sc:setSkillName("ov_saoting")
+		sc:addSubcard(cards[1])
+		return sc
+	end,
+	enabled_at_response = function(self,player,pattern)
+		if sgs.Sanguosha:getCurrentCardUseReason()==sgs.CardUseStruct_CARD_USE_REASON_RESPONSE then return end
+		if player:getChangeSkillState(self:objectName())==1 then
+			return string.find(pattern,"duel")
+		end
+		return string.find(pattern,"analeptic")
+	end,
+	enabled_at_play = function(self,player)
+		if player:getChangeSkillState(self:objectName())==1 then
+			return CardIsAvailable(player,"duel","ov_saoting")
+		end
+		return CardIsAvailable(player,"analeptic","ov_saoting")
+	end,
+}
+ov_saoting = sgs.CreateTriggerSkill{
+    name = "ov_saoting",
+    events = {sgs.PreCardUsed,sgs.TargetSpecified},
+	view_as_skill = ov_saotingvs,
+	change_skill = true;
+    on_trigger = function(self,event,player,data,room)
+		if event == sgs.PreCardUsed then
+			local use = data:toCardUse()
+			if use.card:getTypeId()>0 and table.contains(use.card:getSkillNames(),self:objectName()) then
+				if player:getChangeSkillState(self:objectName())==1 then
+					room:setChangeSkillState(player,self:objectName(),2)
+				else
+					room:setChangeSkillState(player,self:objectName(),1)
+				end
+			end
+		else
+			local use = data:toCardUse()
+			if use.card:getTypeId()>0 and table.contains(use.card:getSkillNames(),self:objectName()) then
+				for _,p in sgs.qlist(use.to)do
+					if p:isWounded() then
+						player:drawCards(1,self:objectName())
+						break
+					end
+				end
+			end
+	    end
+    end
+}
+ovhuan_sunce:addSkill(ov_saoting)
+ov_jianyan = sgs.CreateTriggerSkill{
+    name = "ov_jianyan",
+    events = {sgs.Dying,sgs.GameStart},
+    on_trigger = function(self,event,player,data,room)
+		if event == sgs.GameStart then
+			room:sendCompulsoryTriggerLog(player,self)
+			for _,p in sgs.qlist(room:getAllPlayers()) do
+				room:acquireSkill(p,"ov_huju")
+			end
+		elseif event == sgs.Dying then
+			if player:askForSkillInvoke(self:objectName().."$-1",data) then
+				local tps = sgs.SPlayerList()
+				for _,p in sgs.qlist(room:getAllPlayers()) do
+					if p:hasSkill("ov_huju",true) then tps:append(p) end
+				end
+				tps = room:askForPlayersChosen(player,tps,self:objectName(),0,99,"ov_jianyan0")
+				if tps:length()>0 then
+					for _,p in sgs.qlist(tps) do
+						room:detachSkillFromPlayer(p,"ov_huju")
+					end
+					room:recover(player,sgs.RecoverStruct(self:objectName(),player,tps:length()))
+					local dc = dummyCard()
+					for _,id in sgs.qlist(sgs.Sanguosha:getRandomCards()) do
+						if room:getCardOwner(id) or sgs.Sanguosha:getCard(id):isDamageCard() then continue end
+						dc:addSubcard(id)
+						if dc:subcardsLength()>=tps:length() then break end
+					end
+					player:obtainCard(dc)
+				end
+				for _,p in sgs.qlist(room:getAllPlayers()) do
+					if p:hasSkill("ov_huju",true) then
+						room:setChangeSkillState(p,"ov_huju",2)
+					end
+				end
+				room:changeHero(player,"ovhuan_sunce2",false,false,player:getGeneral2Name():endsWith("sunce"),false)
+			end
+	    end
+    end
+}
+ov_jianyan:setProperty("IgnoreInvalidity",ToData(true))
+ovhuan_sunce:addSkill(ov_jianyan)
+ov_huju = sgs.CreateMaxCardsSkill{
+    name = "ov_huju",
+	extra_func = function(self,target)
+		local n = 0
+		if target:hasSkill("ov_huju") then
+			for _,p in sgs.qlist(target:getAliveSiblings(true)) do
+				if p:hasSkill(self:objectName()) and p:getChangeSkillState(self:objectName())==1
+				then n = n+1 end
+			end
+		end
+		return n
+	end 
+}
+extensionHuan:addSkills(ov_huju)
 
+ovhuan_sunce2 = sgs.General(extensionHuan,"ovhuan_sunce2","wu",4,true,true,true)
+ov_suzhen = sgs.CreateTriggerSkill{
+    name = "ov_suzhen",
+    events = {sgs.HpChanged,sgs.GameStart},
+	frequency = sgs.Skill_Compulsory,
+	can_trigger = function(self,player)
+		return player and player:isAlive()
+	end,
+    on_trigger = function(self,event,player,data,room)
+		if event == sgs.HpChanged then
+			local has = player:isWounded()
+			if has~=player:getTag("ov_luwuWounded"):toBool() then
+				player:setTag("ov_luwuWounded",ToData(has))
+				for _,p in sgs.qlist(room:getAllPlayers())do
+					if p:hasSkill(self:objectName()) and player:getCardCount()>0 then
+						room:sendCompulsoryTriggerLog(p,self)
+						local id = room:askForCardChosen(p,player,"he",self:objectName())
+						room:obtainCard(p,id)
+						if p==player then
+							room:showCard(p,id)
+						end
+						if sgs.Sanguosha:getEngineCard(id):isKindOf("BasicCard") then
+							room:recover(p,sgs.RecoverStruct(self:objectName(),p))
+						end
+					end
+				end
+			end
+		else
+			player:setTag("ov_luwuWounded",ToData(player:isWounded()))
+		end
+    end
+}
+ovhuan_sunce2:addSkill(ov_suzhen)
+ov_dangjiangvs = sgs.CreateViewAsSkill{
+	name = "ov_dangjiang",
+	n = 1,
+	view_filter = function(self,selected,to_select)
+		return not to_select:isDamageCard()
+	end,
+	view_as = function(self,cards)
+		if #cards<1 then return end
+		local cn = "slash"
+		if sgs.Self:getChangeSkillState(self:objectName())==1
+		then cn = "ex_nihilo" end
+		local sc = sgs.Sanguosha:cloneCard(cn)
+		sc:setSkillName("ov_dangjiang")
+		sc:addSubcard(cards[1])
+		return sc
+	end,
+	enabled_at_response = function(self,player,pattern)
+		if sgs.Sanguosha:getCurrentCardUseReason()==sgs.CardUseStruct_CARD_USE_REASON_RESPONSE then return end
+		if player:getChangeSkillState(self:objectName())==1 then
+			return string.find(pattern,"ex_nihilo")
+		end
+		return string.find(pattern,"slash")
+	end,
+	enabled_at_play = function(self,player)
+		if player:getChangeSkillState(self:objectName())==1 then
+			return CardIsAvailable(player,"ex_nihilo","ov_dangjiang")
+		end
+		return CardIsAvailable(player,"slash","ov_dangjiang")
+	end,
+}
+ov_dangjiang = sgs.CreateTriggerSkill{
+    name = "ov_dangjiang",
+    events = {sgs.PreCardUsed,sgs.TargetSpecified},
+	view_as_skill = ov_dangjiangvs,
+	change_skill = true;
+    on_trigger = function(self,event,player,data,room)
+		if event == sgs.PreCardUsed then
+			local use = data:toCardUse()
+			if use.card:getTypeId()>0 and table.contains(use.card:getSkillNames(),self:objectName()) then
+				if player:getChangeSkillState(self:objectName())==1 then
+					room:setChangeSkillState(player,self:objectName(),2)
+				else
+					room:setChangeSkillState(player,self:objectName(),1)
+				end
+			end
+		else
+			local use = data:toCardUse()
+			if use.card:getTypeId()>0 and table.contains(use.card:getSkillNames(),self:objectName()) then
+				for _,p in sgs.qlist(use.to)do
+					if not p:isWounded() then
+						player:drawCards(1,self:objectName())
+						break
+					end
+				end
+			end
+	    end
+    end
+}
+ovhuan_sunce2:addSkill(ov_dangjiang)
+ov_jizhi = sgs.CreateTriggerSkill{
+    name = "ov_jizhi",
+    events = {sgs.Dying},
+    on_trigger = function(self,event,player,data,room)
+		if event == sgs.Dying then
+			local dying = data:toDying()
+			if dying.who==player then
+				local tps = sgs.SPlayerList()
+				for _,p in sgs.qlist(room:getAllPlayers()) do
+					if p:hasSkill("ov_huju",true) then tps:append(p) end
+				end
+				tps = room:askForPlayersChosen(player,tps,self:objectName(),0,99,"ov_jianyan0",true)
+				if tps:length()>0 then
+					for _,p in sgs.qlist(tps) do
+						room:detachSkillFromPlayer(p,"ov_huju")
+					end
+					room:recover(player,sgs.RecoverStruct(self:objectName(),player,tps:length()))
+					local dc = dummyCard()
+					for _,id in sgs.qlist(sgs.Sanguosha:getRandomCards()) do
+						if room:getCardOwner(id) or not sgs.Sanguosha:getCard(id):isDamageCard() then continue end
+						dc:addSubcard(id)
+						if dc:subcardsLength()>=tps:length() then break end
+					end
+					player:obtainCard(dc)
+					for _,p in sgs.qlist(room:getAllPlayers()) do
+						if p:hasSkill("ov_huju",true) then
+							room:setChangeSkillState(p,"ov_huju",1)
+						end
+					end
+					room:changeHero(player,"ovhuan_sunce",false,false,player:getGeneral2Name():endsWith("sunce2"),false)
+				end
+			end
+	    end
+    end
+}
+ov_jizhi:setProperty("IgnoreInvalidity",ToData(true))
+ovhuan_sunce2:addSkill(ov_jizhi)
 
+ovhuan_daqiao = sgs.General(extensionHuan,"ovhuan_daqiao","wu",3,false)
+ov_guose = sgs.CreateTriggerSkill{
+    name = "ov_guose",
+    events = {sgs.HpChanged,sgs.GameStart,sgs.FinishJudge},
+	can_trigger = function(self,player)
+		return player and player:isAlive()
+	end,
+    on_trigger = function(self,event,player,data,room)
+		if event == sgs.HpChanged then
+			local has = player:isWounded()
+			if has~=player:getTag("ov_guoseWounded"):toBool() then
+				player:setTag("ov_guoseWounded",ToData(has))
+				for _,p in sgs.qlist(room:getAllPlayers())do
+					if p:hasSkill(self:objectName()) then
+						if p:isProhibited(player,dummyCard("indulgence"))then continue end
+						local tps = sgs.SPlayerList()
+						if(p:getCardCount()>0)then
+							tps:append(p)
+						end
+						if(player:getCardCount()>0)then
+							tps:append(player)
+						end
+						local tp = room:askForPlayerChosen(p,tps,self:objectName().."$-1","ov_guose0:"..player:objectName(),true,true)
+						if(tp)then
+							local id = room:askForCardChosen(p,tp,"he",self:objectName())
+							if(id>=0)then
+								room:moveCardTo(sgs.Sanguosha:getCard(id),nil,sgs.Player_PlaceTable,true)
+								local wrap = sgs.Sanguosha:getWrappedCard(id)
+								local dc = sgs.Sanguosha:cloneCard("indulgence",wrap:getSuit(),wrap:getNumber())
+								dc:setSkillName(self:objectName())
+								wrap:takeOver(dc)
+								room:broadcastUpdateCard(room:getPlayers(),id,wrap)
+								room:moveCardTo(wrap,player,sgs.Player_PlaceDelayedTrick,true)
+								p:drawCards(2,self:objectName())
+							end
+						end
+					end
+				end
+			end
+		elseif event == sgs.FinishJudge then
+			local judge = data:toJudge()
+			if judge.reason=="indulgence" and judge:isBad() then
+				for _,p in sgs.qlist(room:getAllPlayers())do
+					if p:hasSkill(self:objectName()) and p:askForSkillInvoke(self:objectName().."$-1",ToData("1:"..judge.who:objectName())) then
+						judge.who:setTag("indulgence_skip",ToData(sgs.Player_Discard))
+					end
+				end
+			end
+		else
+			player:setTag("ov_guoseWounded",ToData(player:isWounded()))
+		end
+    end
+}
+ovhuan_daqiao:addSkill(ov_guose)
+ov_liuli = sgs.CreateTriggerSkill{
+    name = "ov_liuli",
+    events = {sgs.TargetConfirmed},
+    on_trigger = function(self,event,player,data,room)
+		if event == sgs.TargetConfirmed then
+			local use = data:toCardUse()
+			if use.card:getTypeId()>0 and use.card:isDamageCard() then
+				player:setTag("ov_liuliUse",data)
+				for _,p in sgs.qlist(use.to)do
+					local ids = sgs.IntList()
+					for _,c in sgs.qlist(p:getCards("ej"))do
+						if(c:isRed() and not p:isJilei(c))then continue end
+						ids:append(c:getId())
+					end
+					if(p:getCards("ej"):length()>ids:length() and player:askForSkillInvoke(self:objectName().."$-1",p))then
+						local id = room:askForCardChosen(player,p,"ej",self:objectName(),false,sgs.Card_MethodDiscard,ids)
+						if(id>=0)then
+							local nullified_list = use.nullified_list
+							table.insert(nullified_list,p:objectName())
+							use.nullified_list = nullified_list
+							data:setValue(use)
+							room:throwCard(id,self:objectName(),p,player);
+							if(p:isWounded()==player:isWounded())then
+								player:drawCards(2,objectName())
+							end
+						end
+					end
+				end
+			end
+	    end
+    end
+}
+ovhuan_daqiao:addSkill(ov_liuli)
 
+ovhuan_zhouyu = sgs.General(extensionHuan,"ovhuan_zhouyu","wu",4)
+ov_dumou = sgs.CreateTriggerSkill{
+    name = "ov_dumou",
+    events = {sgs.CardsMoveOneTime,sgs.EventPhaseChanging},
+	can_trigger = function(self,player)
+		return player and player:isAlive()
+	end,
+    on_trigger = function(self,event,player,data,room)
+		if event == sgs.CardsMoveOneTime then
+			local move = data:toMoveOneTime()
+			if move.to_place==sgs.Player_PlaceHand and move.to:objectName()==player:objectName()
+			or move.from_places:contains(sgs.Player_PlaceHand) and move.from:objectName()==player:objectName() then
+				local str = "ov_dumouNum-"..player:getPhase().."Clear"
+				player:addMark(str)
+				if player:getMark(str)==1 and player:askForSkillInvoke(self:objectName().."$-1",data) then
+					local choices = {"1"}
+					local tps = sgs.SPlayerList()
+					for _,p in sgs.qlist(room:getAlivePlayers())do
+						if p:getCardCount()>2 then tps:append(p) end
+					end
+					if tps:length()>0 then table.insert(choices,"2") end
+					if room:askForChoice(player,self:objectName(),table.concat(choices,"+"))=="1" then
+						local ids = room:showDrawPile(player,1,self:objectName(),false)
+						local tp = room:askForPlayerChosen(player,room:getAlivePlayers(),self:objectName(),"ov_dumou0")
+						if tp then
+							room:obtainCard(tp,ids:last())
+							tp:addMark("ov_dumouBf-Clear",ids:length())
+						end
+					else
+						local tp = room:askForPlayerChosen(player,tps,self:objectName(),"ov_dumou1")
+						if tp then
+							choices = dummyCard()
+							for i=1,3 do
+								local id = room:askForCardChosen(player,tp,"he",self:objectName(),false,sgs.Card_MethodRecast,choices:getSubcards())
+								choices:addSubcard(id)
+								if choices:subcardsLength()>=tp:getCardCount()
+								then break end
+							end
+							choices = UseCardRecast(tp,choices,self:objectName())
+							tp:addMark("ov_dumouBf-Clear",choices:length())
+						end
+					end
+				end
+			end
+		elseif event == sgs.EventPhaseChanging then
+	     	local change = data:toPhaseChange()
+			if change.to==sgs.Player_NotActive then
+				local n = 0
+				for _,p in sgs.qlist(room:getAlivePlayers())do
+					n = math.max(n,p:getMark("ov_dumouBf-Clear"))
+				end
+				local tp = nil
+				for _,p in sgs.qlist(room:getAllPlayers())do
+					if p:getMark("ov_dumouBf-Clear")>=n then
+						if tp then return end
+						tp = p
+					end
+				end
+				for _,p in sgs.qlist(room:getAllPlayers())do
+					if tp:isAlive() and p:hasSkill(self:objectName()) then
+						room:sendCompulsoryTriggerLog(p,self:objectName())
+						room:loseHp(tp,1,true,p,self:objectName())
+					end
+				end
+			end
+		end
+    end
+}
+ovhuan_zhouyu:addSkill(ov_dumou)
+ov_hantianvs = sgs.CreateViewAsSkill{
+	name = "ov_hantian",
+	view_as = function(self,cards)
+		local sc = sgs.Sanguosha:cloneCard("fire_attack")
+		sc:setSkillName("ov_hantian")
+		return sc
+	end,
+	enabled_at_play = function(self,player)
+		return player:getMark("ov_hantianUse-PlayClear")<1
+	end,
+}
+ov_hantian = sgs.CreateTriggerSkill{
+    name = "ov_hantian",
+    events = {sgs.CardEffected,sgs.PreCardUsed,sgs.CardsMoveOneTime,sgs.Predamage},
+	view_as_skill = ov_hantianvs,
+	priority = {0,2,2,2,2},
+	can_trigger = function(self,player)
+		return player and player:isAlive()
+	end,
+    on_trigger = function(self,event,player,data,room)
+		if event == sgs.PreCardUsed then
+			local use = data:toCardUse()
+			if use.card:getTypeId()>0 and table.contains(use.card:getSkillNames(),self:objectName()) then
+				room:addPlayerMark(player,"ov_hantianUse-PlayClear")
+			end
+		elseif event == sgs.CardsMoveOneTime then
+			local move = data:toMoveOneTime()
+			if move.to_place==sgs.Player_PlaceHand and move.to:objectName()==player:objectName() then
+				player:addMark("ov_hantianNum-Clear")
+				for _,id in sgs.qlist(player:handCards())do
+					if move.card_ids:contains(id) then
+						room:setCardFlag(id,"ov_hantianId-Clear")
+					end
+				end
+			end
+		elseif event == sgs.Predamage then
+			local damage = data:toDamage()
+			if damage.nature==sgs.DamageStruct_Fire and player:hasSkill(self:objectName()) then
+				local x = damage.to:getMark("ov_hantianNum-Clear")
+				if x>0 then player:damageRevises(data,x) end
+			end
+		else
+			local effect = data:toCardEffect()
+			if effect.card:isKindOf("FireAttack") and table.contains(effect.card:getSkillNames(),self:objectName()) then
+				local ids = {}
+				for _,c in sgs.qlist(player:getHandcards())do
+					if c:hasFlag("ov_hantianId-Clear") then
+						table.insert(ids,c:toString())
+					end
+				end
+				if #ids<1 or player:isKongcheng() then return end
+				local c = room:askForCard(player,table.concat(ids,",").."!","ov_hantian0",data,sgs.Card_MethodNone)
+				if c==nil then return end
+				room:showCard(player,c:getId())
+				local suit_str = c:getSuitString();
+				local suit_str_png = suit_str;
+				if (c:hasSuit())then suit_str_png = "<img src='image/system/cardsuit/"..suit_str..".png' height=17/>" end
+				local prompt = "@fire-attack:"..effect.to:objectName().."::"..suit_str_png;
+				
+				if (effect.from:isAlive()) then
+					if (room:askForCard(effect.from, ".|"..suit_str.."|.|hand", prompt, data))then
+						room:damage(sgs.DamageStruct(effect.card, effect.from, effect.to, 1, sgs.DamageStruct_Fire));
+					else
+						effect.from:setFlags("FireAttackFailed_"..effect.to:objectName());
+					end
+				end
+				
+				player:setFlags("Global_NonSkillNullify");
+				return true
+			end
+	    end
+    end
+}
+ovhuan_zhouyu:addSkill(ov_hantian)
+
+ovhuan_xiaoqiao = sgs.General(extensionHuan,"ovhuan_xiaoqiao","wu",3,false)
+ov_shuyin = sgs.CreateTriggerSkill{
+    name = "ov_shuyin",
+    events = {sgs.CardUsed,sgs.CardFinished},
+	can_trigger = function(self,player)
+		return player and player:isAlive()
+	end,
+    on_trigger = function(self,event,player,data,room)
+		if event == sgs.CardUsed then
+			local use = data:toCardUse()
+			if use.card:getTypeId()>0 then
+				if player:getMark(use.card:getSuitString().."ov_shuyin_lun")<1 then
+					player:addMark(use.card:getSuitString().."ov_shuyin_lun")
+					room:setCardFlag(use.card,"ov_shuyinBf")
+				end
+				if player:getMark("ov_shuyinBf1")>0 and use.card:getSuit()==2 then
+					player:setMark("ov_shuyinBf1",0)
+					use.extra_use = use.extra_use+1
+					data:setValue(use)
+				end
+			end
+		else
+			local use = data:toCardUse()
+			if use.card:hasFlag("ov_shuyinBf") and player:hasSkill(self:objectName())
+			and player:askForSkillInvoke(self,data) then
+				local tp = room:askForPlayerChosen(player,room:getAlivePlayers(),self:objectName(),"ov_shuyin0",true)
+				if tp then
+					local dc = room:askForCard(tp,".|heart","ov_shuyin1",data,sgs.Card_MethodNone);
+					if dc then
+						player:addToPile("ov_fangyan",dc)
+					else
+						room:loseHp(tp,1,true,player,self:objectName())
+					end
+				else
+					player:setMark("ov_shuyinBf1",1)
+				end
+			end
+	    end
+    end
+}
+ovhuan_xiaoqiao:addSkill(ov_shuyin)
+ov_fangyan = sgs.CreateTriggerSkill{
+    name = "ov_fangyan",
+    events = {sgs.HpChanged,sgs.CardsMoveOneTime},
+	frequency = sgs.Skill_Compulsory,
+	priority = {2,3},
+	can_trigger = function(self,player)
+		return player and player:isAlive()
+	end,
+    on_trigger = function(self,event,player,data,room)
+		if event == sgs.HpChanged then
+			local damage = data:toDamage()
+			local hplost = data:toHpLost()
+			if damage.to or hplost.to then
+				local ids = player:getPile("ov_fangyan")
+				if ids:length()>0 and player:hasSkill(self) then
+					room:sendCompulsoryTriggerLog(player,self)
+					local dc = dummyCard()
+					dc:addSubcards(ids)
+					player:obtainCard(dc)
+				end
+			end
+		else
+			local move = data:toMoveOneTime()
+			if move.to_place==sgs.Player_PlaceHand or move.to_place==sgs.Player_PlaceEquip then
+				if move.to:objectName()==player:objectName() and player:hasSkill(self) then
+					local ids = player:getPile("ov_fangyan")
+					room:filterCards(player,player:getCards("he"),true,self:objectName())
+					for _,c in sgs.qlist(player:getCards("he"))do
+						local has = true
+						for _,id in sgs.qlist(ids)do
+							if c:getSuit()==sgs.Sanguosha:getCard(id):getSuit() then
+								has = false
+								break
+							end
+						end
+						if has then
+							local wrap = sgs.Sanguosha:getWrappedCard(c:getId())
+							wrap:setSkillName(self:objectName())
+							wrap:setSuit(2)
+							room:broadcastUpdateCard(room:getPlayers(),c:getId(),wrap)
+						end
+					end
+				end
+			end
+	    end
+    end
+}
+ovhuan_xiaoqiao:addSkill(ov_fangyan)
 
 
 
@@ -15913,6 +16516,69 @@ sgs.LoadTranslationTable{
 	["overseas_version_xia"] = "海外·武侠篇",
 	["overseas_version_huan"] = "海外·幻",
 
+
+	["ovhuan_xiaoqiao"] = "幻小乔",
+	["#ovhuan_xiaoqiao"] = "醉月迷花",
+	["illustrator:ovhuan_xiaoqiao"] = "",
+	["ov_shuyin"] = "姝音",
+	[":ov_shuyin"] = "你每轮首次使用每种花色的牌后，你可以选择一项：1.你下次使用的♥牌多结算一次；2.令一名角色需将一张♥牌当做“芳妍”置于你武将牌上，否则失去1点体力。",
+	["ov_fangyan"] = "芳妍",
+	[":ov_fangyan"] = "锁定技，你的体力值减少后，你获得所有“芳妍”牌；除“芳妍”牌包含的花色外，你的牌花色均视为♥。",
+	["ov_shuyin0"] = "姝音：你可以选择角色将♥牌置于你武将牌上或你下次♥牌多结算一次",
+	["ov_shuyin1"] = "姝音：请选择♥牌，否则失去1点体力",
+
+	["ovhuan_zhouyu"] = "幻周瑜",
+	["#ovhuan_zhouyu"] = "幻焰浮瑛",
+	["illustrator:ovhuan_zhouyu"] = "",
+	["ov_dumou"] = "督鍪",
+	[":ov_dumou"] = "当你每阶段首次得到或失去牌后，你可以选择一项：1.展示牌堆顶一张牌并令一名角色获得之；2.重铸一名角色3张牌。每回合结束时，本回合因此得到牌唯一最多的角色失去1点体力。",
+	["ov_hantian"] = "憾天",
+	[":ov_hantian"] = "出牌阶段限一次，你可以视为使用【火攻】，目标优先展示其本回合得到的牌。你造成的火焰伤害+X（X为受伤角色本回合得到牌的次数）。",
+	["ov_dumou:1"] = "展示牌堆顶一张牌并令一名角色获得之",
+	["ov_dumou:2"] = "重铸一名角色3张牌",
+	["ov_dumou0"] = "督鍪：令一名角色获得之",
+	["ov_dumou1"] = "督鍪：选择重铸一名角色3张牌",
+	["ov_hantian0"] = "请选择一张牌展示",
+
+	["ovhuan_daqiao"] = "幻大乔",
+	["#ovhuan_daqiao"] = "温矜姝华",
+	["illustrator:ovhuan_daqiao"] = "",
+	["ov_guose"] = "帼色",
+	[":ov_guose"] = "当一名角色的受伤状态变化后，你可以将你或其一张牌当【乐不思蜀】置于其判定区，然后摸两张牌。当【乐不思蜀】判定生效后，你可以令此牌效果改为跳过弃牌阶段。",
+	["ov_liuli"] = "流俪",
+	[":ov_liuli"] = "有角色成为伤害牌目标后，你可以弃置其场上一张红色牌令此牌对其无效，然后若其受伤状态与你相同，你摸两张牌。",
+	["ov_guose0"] = "你可以发动“帼色”选择你或%src",
+	["ov_guose:1"] = "你可以发动“帼色”令%src的【乐不思蜀】改为跳过弃牌阶段",
+
+	["ovhuan_sunce2"] = "幻孙策",
+	["#ovhuan_sunce2"] = "号霸觅鼎",
+	["illustrator:ovhuan_sunce2"] = "",
+	["ov_suzhen"] = "肃阵",
+	[":ov_suzhen"] = "当一名角色的受伤状态变化后，你获得其（若为你则改为展示）一张牌，若为基本牌，你回复1点体力。",
+	["ov_dangjiang"] = "荡疆",
+	[":ov_dangjiang"] = "转换技，你可以将非伤害牌当①【无中生有】②无距离限制的【杀】使用，若目标包含未受伤的角色，你摸一张牌。",
+	[":ov_dangjiang1"] = "转换技，你可以将非伤害牌当①【无中生有】<font color=\"#01A5AF\"><s>②无距离限制的【杀】</s></font>使用，若目标包含未受伤的角色，你摸一张牌。",
+	[":ov_dangjiang2"] = "转换技，你可以将非伤害牌当<font color=\"#01A5AF\"><s>①【无中生有】</s></font>②无距离限制的【杀】使用，若目标包含未受伤的角色，你摸一张牌。",
+	["ov_jizhi"] = "寄志",
+	[":ov_jizhi"] = "持恒技，当你进入濒死时，你可以令至少一名角色失去“虎踞”，然后你回复等量体力并获得等量张伤害牌，将所有“虎踞”转换为①，再退幻",
+	["ov_jizhi0"] = "你可以发动“寄志”选择任意角色失去“虎踞”",
+
+	["ovhuan_sunce"] = "幻孙策",
+	["#ovhuan_sunce"] = "独霸中原",
+	["illustrator:ovhuan_sunce"] = "",
+	["ov_luwu"] = "励伍",
+	[":ov_luwu"] = "锁定技，当一名角色的受伤状态变化后，你摸一张牌，若为基本牌，你下次造成的伤害+1。",
+	["ov_saoting"] = "扫庭",
+	[":ov_saoting"] = "转换技，你可以将伤害牌当①【决斗】②【酒】使用，若目标包含已受伤的角色，你摸一张牌。",
+	[":ov_saoting1"] = "转换技，你可以将伤害牌当①【决斗】<font color=\"#01A5AF\"><s>②【酒】</s></font>使用，若目标包含已受伤的角色，你摸一张牌。",
+	[":ov_saoting2"] = "转换技，你可以将伤害牌当<font color=\"#01A5AF\"><s>①【决斗】</s></font>②【酒】使用，若目标包含已受伤的角色，你摸一张牌。",
+	["ov_jianyan"] = "剪魇",
+	[":ov_jianyan"] = "持恒技，游戏开始时，所有角色获得“虎踞”。当一名角色进入濒死时，你可以令任意角色失去“虎踞”，然后你回复等量体力并获得等量张非伤害牌，再将所有“虎踞”转换为②并入幻。",
+	["ov_huju"] = "虎踞",
+	[":ov_huju"] = "转换技，锁定技，拥有①“剪魇”的角色手牌上限+1②“寄志”的角色使用【杀】的次数+1。",
+	[":ov_huju1"] = "转换技，锁定技，拥有①“剪魇”的角色手牌上限+1<font color=\"#01A5AF\"><s>②“寄志”的角色使用【杀】的次数+1</s></font>。",
+	[":ov_huju2"] = "转换技，锁定技，拥有<font color=\"#01A5AF\"><s>①“剪魇”的角色手牌上限+1</s></font>②“寄志”的角色使用【杀】的次数+1。",
+	["ov_jianyan0"] = "剪魇：你可以选择任意角色失去“虎踞”",
 
 	["ov_caopi"] = "侠曹丕",
 	["#ov_caopi"] = "弃旧学新",

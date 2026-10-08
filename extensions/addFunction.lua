@@ -1083,7 +1083,7 @@ function string:contains(substr)
 			return true
 		end
 	end
-	return false
+	return self==substr
 end
 
 function delayedPingdian(self,player,target,from_card)
@@ -1286,8 +1286,9 @@ OnSkillTrigger = sgs.CreateTriggerSkill{
     on_trigger = function(self,event,player,data,room)
 		if event==sgs.CardsMoveOneTime then
 	    	local move = data:toMoveOneTime()
-			if player:getPhase()==sgs.Player_Discard and move.to_place==sgs.Player_DiscardPile and player:getTag("zhengsu3"):toBool()
-			and (move.reason.m_reason&sgs.CardMoveReason_S_MASK_BASIC_REASON)==sgs.CardMoveReason_S_REASON_DISCARD then
+			if move.to_place==sgs.Player_DiscardPile
+			and (move.reason.m_reason&sgs.CardMoveReason_S_MASK_BASIC_REASON)==sgs.CardMoveReason_S_REASON_DISCARD
+			and player:getPhase()==sgs.Player_Discard and player:getTag("zhengsu3"):toBool() then
 				local suits = player:getTag("zhengsu-3"):toIntList()
 				for _,id in sgs.qlist(move.card_ids)do
 					suits:append(sgs.Sanguosha:getEngineCard(id):getSuit())
@@ -1355,8 +1356,8 @@ OnSkillTrigger = sgs.CreateTriggerSkill{
 				change = room:getTag("delayedPingdians"):toString():split("+")
 				room:removeTag("delayedPingdians")
 				for _,pdn in ipairs(change)do
-					local pd = room:getTag(pdn):toPindian()
 					local moves = sgs.CardsMoveList()
+					local pd = room:getTag(pdn):toPindian()
 					if pd.from_card and room:getCardPlace(pd.from_card:getEffectiveId())==sgs.Player_PlaceTable then
 						local reason = sgs.CardMoveReason(sgs.CardMoveReason_S_REASON_PINDIAN,pd.from:objectName(),pd.reason,"")
 						moves:append(sgs.CardsMoveStruct(pd.from_card:getEffectiveId(),nil,sgs.Player_DiscardPile,reason))
@@ -1400,6 +1401,7 @@ OnSkillTrigger = sgs.CreateTriggerSkill{
 						msg.arg = "zhengsu"
 						msg.arg2 = "zhengsu_fail"
 						ids = "zhengsu:"..i..":zhengsu_fail"
+						player:removeTag("zhengsu"..i)
 						if can then
 							msg.arg2 = "zhengsu_successful"
 							room:sendLog(msg)
@@ -1408,7 +1410,6 @@ OnSkillTrigger = sgs.CreateTriggerSkill{
 							else room:recover(player,sgs.RecoverStruct("zhengsu")) end
 							ids = "zhengsu:"..i..":zhengsu_successful:"..msg
 						else room:sendLog(msg) end
-						player:removeTag("zhengsu"..i)
 						player:removeTag("zhengsu-"..i)
 						local data = ToData(ids)
 						room:getThread():trigger(sgs.EventForDiy,room,player,data)

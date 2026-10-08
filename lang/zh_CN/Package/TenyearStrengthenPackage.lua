@@ -544,7 +544,11 @@ return {
 	
 	["tenyear_wangyi"] = "界王异",
 	["illustrator:tenyear_wangyi"] = "夏季与杨杨",
-	
+	["thmiji"] = "秘计",
+	[":thmiji"] = "结束阶段，你可以摸X张牌（X为你已损失的体力值），然后可以将等量的手牌交给其他角色。",
+	["$thmiji1"] = "秘计已成，定助夫君得胜",
+	["$thmiji2"] = "秘计在此，将军必凯旋而归",
+
 	["tenyear_yufan"] = "界虞翻",
 	["illustrator:tenyear_yufan"] = "君桓文化",
 	["tenyearzongxuan"] = "纵玄",

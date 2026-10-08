@@ -511,7 +511,7 @@ private slots:
     void detachSkill(const QString &skill_name);
     void updateSkill(const QString &skill_name);
 
-    void doGongxin(const QList<int> &card_ids, bool enable_heart, QList<int> enabled_ids,
+    void doGongxin(QList<int>&card_ids, bool enable_heart, QList<int>enabled_ids,
                    const QString &shower = QString(), const QString &reason = QString());
     void hideContainer();
 

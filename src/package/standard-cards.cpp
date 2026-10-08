@@ -223,16 +223,8 @@ bool Slash::IsSpecificAssignee(const Player *player, const Player *from, const C
 {
     if (from->hasFlag("slashTargetFix") && player->hasFlag("SlashAssignee"))
         return true;
-    else if (!Slash::IsAvailable(from, slash, true)) {
-        QStringList chixin_list = from->property("chixin").toString().split("+");
-        if (from->hasSkill("chixin") && from->inMyAttackRange(player) && !chixin_list.contains(player->objectName())) return true;
-        if (from->hasSkill("limu") && !from->getJudgingArea().isEmpty() && from->inMyAttackRange(player)) return true;
-    } else {
-        const Slash *s = qobject_cast<const Slash *>(slash);
-        if (s && s->hasSpecificAssignee(player))
-            return true;
-    }
-    return false;
+    const Slash*s = qobject_cast<const Slash*>(slash);
+    return s && s->hasSpecificAssignee(player);
 }
 
 bool Slash::targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const
@@ -255,7 +247,7 @@ bool Slash::targetFilter(const QList<const Player *> &targets, const Player *to_
 	int rangefix = 0;
 	const Card *card = Self->getOffensiveHorse();
     if (card&&subcards.contains(card->getId())&&Self->hasOffensiveHorse(card->objectName()))
-        rangefix -= qobject_cast<const Horse *>(card->getRealCard())->getCorrect(Self);
+        rangefix -= qobject_cast<const Horse*>(card->getRealCard())->getCorrect(Self);
 
 	/*foreach (const Player *p, Self->getAliveSiblings()) {
         if (Slash::IsSpecificAssignee(p, Self, this)) {
@@ -278,14 +270,14 @@ bool Slash::targetFilter(const QList<const Player *> &targets, const Player *to_
     }*/
     int slash_targets = 1+Sanguosha->correctCardTarget(TargetModSkill::ExtraTarget, Self, this);
 
-    if (targets.length() >= slash_targets) {
+    if (targets.length()>=slash_targets) {
         if (slash_targets>0&&targets.length()==slash_targets&&Self->hasSkill("duanbing"))
             return Self->distanceTo(to_select, rangefix)==1&&!Self->isProhibited(to_select, this);
 		return false;
     }
 	card = Self->getWeapon();
 	if (card&&subcards.contains(card->getId())&&Self->hasWeapon(card->objectName()))
-        rangefix += qobject_cast<const Weapon *>(card->getRealCard())->getRange(Self) - Self->getAttackRange(false);
+        rangefix += qobject_cast<const Weapon*>(card->getRealCard())->getRange(Self)-Self->getAttackRange(false);
 
     return Self->canSlash(to_select, this, !Self->hasFlag("slashNoDistanceLimit"), rangefix, targets);
 }
@@ -389,16 +381,16 @@ public:
     bool trigger(TriggerEvent, Room *room, ServerPlayer *, QVariant &data) const
     {
         CardUseStruct use = data.value<CardUseStruct>();
-        foreach (ServerPlayer *to, use.to) {
-            if (use.from->getGender() != to->getGender() && use.card->isKindOf("Slash")) {
-                if (use.from->askForSkillInvoke(this)) {
-                    room->setEmotion(use.from, "weapon/double_sword");
-                    if (to->canDiscard(to,"h")&&room->askForCard(to,".","double-sword-card:"+use.from->objectName(),data))
-                        continue;
-                    use.from->drawCards(1, objectName());
-                }
-            }
-        }
+		if(use.card->isKindOf("Slash")){
+			foreach (ServerPlayer *to, use.to) {
+				if (use.from->getGender()!=to->getGender()&&use.from->askForSkillInvoke(this)) {
+					room->setEmotion(use.from, "weapon/double_sword");
+					if (to->canDiscard(to,"h")&&room->askForCard(to,".","double-sword-card:"+use.from->objectName(),data))
+						continue;
+					use.from->drawCards(1, objectName());
+				}
+			}
+		}
         return false;
     }
 };
@@ -465,17 +457,15 @@ public:
         if (!(effect.card->isKindOf("Slash")&&effect.to->isAlive()&&effect.from->canSlash(effect.to, nullptr, false)))
             return false;
 
-        int weapon_id = -1;
-        if (player->getWeapon() && player->getWeapon()->objectName() == objectName()) {
-            weapon_id = player->getWeapon()->getId();
-            room->setCardFlag(weapon_id, "using");
-        }
+        const Card* weapon = player->getWeapon();
+        if (weapon && weapon->objectName() == objectName())
+            room->setCardFlag(weapon, "using");
         effect.from->setFlags("BladeUse");
         room->askForUseSlashTo(effect.from, effect.to, QString("blade-slash:%1").arg(effect.to->objectName()), false, true);
         effect.from->setFlags("-BladeUse");
 
-        if (weapon_id > 0)
-            room->setCardFlag(weapon_id, "-using");
+        if (weapon)
+            room->setCardFlag(weapon, "-using");
 
         return false;
     }
@@ -663,7 +653,7 @@ public:
             int horse = room->askForAG(player, horses, false, objectName(), "@kylin_bow_horse");
             room->clearAG(player);
 
-            room->throwCard(horse, damage.to, damage.from);
+            room->throwCard(horse, objectName(), damage.to, damage.from);
         }
 
         return false;
@@ -694,11 +684,9 @@ public:
         Card::HandlingMethod method = asked.at(2)=="use"?Card::MethodUse:Card::MethodResponse;
         if(player->isCardLimited(jink,method)||!player->askForSkillInvoke(this,data)) return false;
 		room->setEmotion(player, "armor/eight_diagram");
-		int armor_id = -1;
-		if (player->getArmor() && player->getArmor()->objectName() == objectName()) {
-			armor_id = player->getArmor()->getId();
-			room->setCardFlag(armor_id, "using");
-		}
+		const Card*armor = player->getArmor();
+		if (armor && armor->objectName() == objectName())
+			room->setCardFlag(armor, "using");
 		JudgeStruct judge;
 		judge.pattern = ".|red";
 		judge.good = true;
@@ -706,8 +694,8 @@ public:
 		judge.who = player;
 
 		room->judge(judge);
-		if (armor_id > -1)
-			room->setCardFlag(armor_id, "-using");
+		if (armor)
+			room->setCardFlag(armor, "-using");
 
 		if (judge.isGood()) {
 			room->provide(jink);
@@ -1268,11 +1256,11 @@ public:
 			room->notifySkillInvoked(player, "ice_sword");
             if (damage.from->canDiscard(damage.to, "he")) {
                 int card_id = room->askForCardChosen(player, damage.to, "he", "ice_sword", false, Card::MethodDiscard);
-                room->throwCard(Sanguosha->getCard(card_id), damage.to, damage.from);
+                room->throwCard(card_id, "ice_sword", damage.to, damage.from);
 
                 if (damage.from->isAlive() && damage.to->isAlive() && damage.from->canDiscard(damage.to, "he")) {
                     card_id = room->askForCardChosen(player, damage.to, "he", "ice_sword", false, Card::MethodDiscard);
-                    room->throwCard(Sanguosha->getCard(card_id), damage.to, damage.from);
+                    room->throwCard(card_id, "ice_sword", damage.to, damage.from);
                 }
             }
             return true;

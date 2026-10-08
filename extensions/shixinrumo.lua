@@ -2495,6 +2495,7 @@ chenwanli = sgs.CreateTriggerSkill{
 						end
 					end
 					room:setPlayerMark(player,m,0)
+					break
 				end
 			end
 		end

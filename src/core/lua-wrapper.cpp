@@ -100,7 +100,6 @@ static QHash<QString, const LuaSkillCard *> LuaSkillCards;
 LuaSkillCard::LuaSkillCard(const QString &name, const QString &skillName)
     : SkillCard(), filter(0), feasible(0), about_to_use(0), on_use(0), on_effect(0), on_validate(0), on_validate_in_response(0)
 {
-	if(name.isEmpty()) return;
 	setObjectName(name);
 	LuaSkillCards.insert(name, this);
 	m_skillName = skillName;

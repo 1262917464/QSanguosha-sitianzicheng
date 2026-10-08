@@ -2,6 +2,7 @@
 
 return {
 	["bossmode"] = "闯关模式",
+	["BossMode"] = "闯关模式",
 	["#BossTurnCount"] = "%from 的第 %arg 回合开始",
 
 	["#boss_chi"] = "Boss Lv.1",

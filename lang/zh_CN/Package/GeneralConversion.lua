@@ -197,7 +197,7 @@ return {
 	["&pr_nos_simayi"] = "司马懿",
 	["illustrator:pr_nos_simayi"] = "YOCO",
 
-	["diy_zhugeke"] = "诸葛恪-贴纸",
+	["diy_zhugeke"] = "诸葛恪[贴纸]",
 	["&diy_zhugeke"] = "诸葛恪",
 	["illustrator:diy_zhugeke"] = "大佬荣",
 
@@ -227,35 +227,35 @@ return {
 	["&sp_heg_xiaoqiao"] = "小乔",
 	["illustrator:sp_heg_zhouyu"] = "牧童的短笛",
 
-	["heg_caopi"] = "曹丕-国",
+	["heg_caopi"] = "曹丕[国]",
 	["&heg_caopi"] = "曹丕",
 	["illustrator:heg_caopi"] = "DH",
 
-	["heg_zhenji"] = "甄姬-国",
+	["heg_zhenji"] = "甄姬[国]",
 	["&heg_zhenji"] = "甄姬",
 	["illustrator:heg_zhenji"] = "DH",
 
-	["heg_zhugeliang"] = "诸葛亮-国",
+	["heg_zhugeliang"] = "诸葛亮[国]",
 	["&heg_zhugeliang"] = "诸葛亮",
 	["illustrator:heg_zhugeliang"] = "木美人",
 
-	["heg_huangyueying"] = "黄月英-国",
+	["heg_huangyueying"] = "黄月英[国]",
 	["&heg_huangyueying"] = "黄月英",
 	["illustrator:heg_huangyueying"] = "木美人",
 
-	["heg_zhouyu"] = "周瑜-国",
+	["heg_zhouyu"] = "周瑜[国]",
 	["&heg_zhouyu"] = "周瑜",
 	["illustrator:heg_zhouyu"] = "苍月白龙",
 
-	["heg_xiaoqiao"] = "小乔-国",
+	["heg_xiaoqiao"] = "小乔[国]",
 	["&heg_xiaoqiao"] = "小乔",
 	["illustrator:heg_xiaoqiao"] = "苍月白龙",
 
-	["heg_lvbu"] = "吕布-国",
+	["heg_lvbu"] = "吕布[国]",
 	["&heg_lvbu"] = "吕布",
 	["illustrator:heg_lvbu"] = "LiuHeng",
 
-	["heg_diaochan"] = "貂蝉-国",
+	["heg_diaochan"] = "貂蝉[国]",
 	["&heg_diaochan"] = "貂蝉",
 	["illustrator:heg_diaochan"] = "LiuHeng",
 }

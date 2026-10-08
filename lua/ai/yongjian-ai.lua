@@ -1171,3 +1171,19 @@ end
 
 sgs.ai_use_value.yj_zhengyuCard = 5.4
 sgs.ai_use_priority.yj_zhengyuCard = 0.8
+
+sgs.ai_skill_use["@@yj_zhengyu"] = function(self,prompt)
+    local ids = self.player:property("PoisonUse"):toString():split(",")
+	for _,id in sgs.list(ids)do
+		local c = sgs.Sanguosha:getCard(tonumber(id))
+		local d = self:aiUseCard(c)
+		if d.card then
+			local tos = {}
+			for _,p in sgs.qlist(d.to)do
+				table.insert(tos,p:objectName())
+			end
+			return "#yj_zhengyuCard:"..id..":->"..table.concat(tos,"+")
+		end
+	end
+end
+

@@ -125,9 +125,6 @@ public:
 };
 
 #define ADD_PACKAGE(name) static PackageAdder name##PackageAdder(#name, new name##Package);
-////#define ADD_PACKAGE(CLASS) \
-    static Package *__##CLASS##_creator() { return new CLASS; } \
-    int __##CLASS##_registrar = RegisterPackage(#CLASS, __##CLASS##_creator);
 
 // 选包页用的「版本线分区」。分区在选包页的显示顺序由
 // server.cpp 的 groupOrder 决定;此枚举仅作分区标识。

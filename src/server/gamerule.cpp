@@ -57,7 +57,7 @@ void GameRule::onPhaseProceed(ServerPlayer *player,Room *room) const
         break;
     }
     case Player::Judge: {
-		QList<const Card *> tricks = player->getJudgingArea();
+		QList<const Card*>tricks = player->getJudgingArea();
         while (tricks.length()>0&&player->isAlive()) {
             const Card *trick = tricks.takeLast();
 			if(room->getCardPlace(trick->getId())!=Player::PlaceDelayedTrick||!trick->isKindOf("DelayedTrick")) continue;
@@ -76,8 +76,10 @@ void GameRule::onPhaseProceed(ServerPlayer *player,Room *room) const
         int num = 2;
         if(player->getMark("@extra_turn")<1) {
             if(room->getMode()=="02_1v1"||room->getMode()=="04_2v2"){
-				if(!room->getTag("Global_FirstRound").toBool()) num--;
-				room->setTag("Global_FirstRound",true);
+				if(!room->getTag("Global_FirstRound").toBool()){
+					room->setTag("Global_FirstRound",true);
+					num--;
+				}
 			}
         }
 		player->drawCards(num,"draw_phase");
@@ -99,7 +101,7 @@ void GameRule::onPhaseProceed(ServerPlayer *player,Room *room) const
     }
     case Player::Discard: {
         int num = player->getHandcardNum()-player->getMaxCards();
-		foreach (const Card *c,player->getHandcards()) {
+		foreach (const Card*c,player->getHandcards()) {
 			if(num>0&&player->isCardLimited(c,Card::MethodIgnore))
 				num--;
 		}
@@ -607,6 +609,8 @@ bool GameRule::trigger(TriggerEvent triggerEvent,Room *room,ServerPlayer *player
 							add = room->askForPlayerChosen(player,adds,"yb_canqu2","yb_canqu2-add:" + card_use.card->objectName(),true);
 					}
 					if(add) {
+						card_use.to.append(add);
+						room->doAnimate(1,player->objectName(),add->objectName());
 						LogMessage log;
 						log.type = "#QiaoshuiAdd";
 						log.from = player;
@@ -614,8 +618,6 @@ bool GameRule::trigger(TriggerEvent triggerEvent,Room *room,ServerPlayer *player
 						log.card_str = card_use.card->toString();
 						log.arg = "yb_canqu2";
 						room->sendLog(log);
-						room->doAnimate(1,player->objectName(),add->objectName());
-						card_use.to.append(add);
 						room->sortByActionOrder(card_use.to);
 					}
 				}
@@ -667,13 +669,9 @@ bool GameRule::trigger(TriggerEvent triggerEvent,Room *room,ServerPlayer *player
 			if(yingbian.contains("yb_zhuzhan")) {
 				bool buff = use.from->getMark("YingBianDirectlyEffective")>0;
 				if(!buff) {
-					QString pattern = "BasicCard";
-					if(use.card->isKindOf("TrickCard")) pattern = "TrickCard";
-					else if(use.card->isKindOf("EquipCard")) pattern = "EquipCard";
 					foreach (ServerPlayer *p,room->getOtherPlayers(use.from)) {
 						if(use.to.contains(p)||!p->canDiscard(p,"h")) continue;
-						p->tag["yb_zhuzhan_data"] = data;
-						if(room->askForDiscard(p,yingbian,1,1,true,false,"yb_zhuzhan-discard:" + use.card->objectName(),pattern)) {
+						if(room->askForCard(p,use.card->getType()+"|.|.|hand","yb_zhuzhan-discard:"+use.card->objectName(),data)){
 							buff = true;
 							break;
 						}
@@ -736,12 +734,11 @@ bool GameRule::trigger(TriggerEvent triggerEvent,Room *room,ServerPlayer *player
         CardUseStruct use = data.value<CardUseStruct>();
         room->clearCardFlag(use.card);
 		
-        if(use.card->isKindOf("TrickCard")&&use.to.length()>1) {
-            foreach(ServerPlayer *p,room->getPlayers())
-                room->doNotify(p,QSanProtocol::S_COMMAND_NULLIFICATION_ASKED,QVariant("."));
-        }
-        foreach (ServerPlayer *p,room->getAlivePlayers()) {
-            foreach (QString flag,p->getFlagList()) {
+        foreach(ServerPlayer *p,room->getPlayers()) {
+            if(use.to.contains(p)) p->removeQinggangTag(use.card);
+			if(use.card->isKindOf("TrickCard")&&use.to.length()>1)
+				room->doNotify(p,QSanProtocol::S_COMMAND_NULLIFICATION_ASKED,QVariant("."));
+			foreach(QString flag,p->getFlagList()) {
                 if(flag.endsWith("Failed"))
                     room->setPlayerFlag(p,"-" + flag);
             }
@@ -969,11 +966,6 @@ bool GameRule::trigger(TriggerEvent triggerEvent,Room *room,ServerPlayer *player
         DamageStruct damage = data.value<DamageStruct>();
 
         if(damage.damage<1||!damage.to->isAlive()) break;
-		else if(damage.card) {
-            room->setCardFlag(damage.card,"DamageDone");
-            room->setCardFlag(damage.card,"DamageDone_" + damage.to->objectName());
-			damage.to->removeQinggangTag(damage.card);
-        }
 
         LogMessage log;
 		log.type = "#DamageNoSource";
@@ -990,6 +982,9 @@ bool GameRule::trigger(TriggerEvent triggerEvent,Room *room,ServerPlayer *player
 		if(damage.card){
 			log.type += "Card";
 			log.card_str = damage.card->toString();
+			//damage.to->removeQinggangTag(damage.card);
+            room->setCardFlag(damage.card,"DamageDone");
+            room->setCardFlag(damage.card,"DamageDone_" + damage.to->objectName());
 		}
         log.to << damage.to;
         log.arg = QString::number(damage.damage);
@@ -1004,7 +999,7 @@ bool GameRule::trigger(TriggerEvent triggerEvent,Room *room,ServerPlayer *player
         }
         room->sendLog(log);
 
-        if(damage.nature != DamageStruct::Normal&&player->isChained()) {
+        if(damage.nature!=DamageStruct::Normal&&player->isChained()) {
             room->setPlayerChained(player);
             if(!damage.chain) {
                 damage.tips << "need_chain_damage";
@@ -1046,10 +1041,10 @@ bool GameRule::trigger(TriggerEvent triggerEvent,Room *room,ServerPlayer *player
 			damage.tips.removeAll("need_chain_damage");
 			foreach (ServerPlayer *p,chains) {
 				if(p->isAlive()&&p->isChained()) {
+					damage.to = p;
 					log.from = p;
 					room->sendLog(log);
 					room->getThread()->delay();
-					damage.to = p;
 					room->damage(damage);
 				}
 			}

@@ -5846,7 +5846,7 @@ end
 
 sgs.ai_skill_invoke.ov_chihui = function(self,data)
 	local cp = self.room:getCurrent()
-	return self:doDisCard(to,"ej") or self:isFriend(cp) and self:isWeak(cp)
+	return self:doDisCard(cp,"ej") or self:isFriend(cp) and self:isWeak(cp)
 end
 
 sgs.ai_skill_choice.ov_xianyuan = function(self,choices,data)

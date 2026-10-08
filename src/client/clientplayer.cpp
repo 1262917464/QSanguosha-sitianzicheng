@@ -270,7 +270,10 @@ void ClientPlayer::setMark(const QString &mark, int value)
 		QString text;
 		foreach (QString key, keys) {
 			if (key.startsWith("@")&&marks[key]>0) {
-				text.append(QString("<img src='image/mark/%1.png' />").arg(key));
+				text.append(QString("<img src='image/mark/%1.png' />").arg(key));/*
+				QString key2 = key.toLower();
+				key2.remove("mark");
+				text.append(QString("<font color=red>[%1]</font>").arg(Sanguosha->translate(key2.remove("@"))));*/
 				if (marks[key]>1) text.append(QString("%1").arg(marks[key]));
 				if (this != Self) text.append("<br>");
 				if (key == "@substitute") {
@@ -287,6 +290,6 @@ void ClientPlayer::setMark(const QString &mark, int value)
 		else if (mark == "@huashen")
 			emit huashens_changed();
 	} else if (mark.startsWith("&"))
-		emit Mark_changed(mark, value);
+		emit mark_changed(mark, value);
 }
 
