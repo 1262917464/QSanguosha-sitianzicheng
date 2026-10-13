@@ -120,11 +120,6 @@ public:
         analeptic->setSkillName(objectName());
         return analeptic;
     }
-
-    int getEffectIndex(const ServerPlayer *, const Card *) const
-    {
-        return qrand() % 2 + 1;
-    }
 };
 
 class JiushiFlip : public TriggerSkill

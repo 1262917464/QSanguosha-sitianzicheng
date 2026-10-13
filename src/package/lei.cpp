@@ -813,87 +813,65 @@ public:
     {
         events << CardsMoveOneTime << EventPhaseEnd;
     }
+    bool triggerable(const ServerPlayer *player) const
+    {
+        return player && player->isAlive()&&player->getPhase() == Player::Discard
+		&& player->hasLordSkill(objectName());
+    }
 
     bool trigger(TriggerEvent triggerEvent, Room *room, ServerPlayer *player, QVariant &data) const
     {
-        if (!player->hasLordSkill(this)) return false;
-        if (player->getPhase() != Player::Discard) return false;
         if (triggerEvent == CardsMoveOneTime) {
             CardsMoveOneTimeStruct move = data.value<CardsMoveOneTimeStruct>();
-            if (move.from && move.from == player && (move.reason.m_reason & CardMoveReason::S_MASK_BASIC_REASON) == CardMoveReason::S_REASON_DISCARD) {
+            if (move.from == player && (move.reason.m_reason & CardMoveReason::S_MASK_BASIC_REASON) == CardMoveReason::S_REASON_DISCARD) {
                 QVariantList discard_list = player->tag["leiweidi_ids"].toList();
                 foreach (int id, move.card_ids) {
-                    if (discard_list.contains(QVariant(id))) continue;
                     discard_list << id;
                 }
                 player->tag["leiweidi_ids"] = discard_list;
             }
         } else {
-            if (player->getPhase() != Player::Discard) return false;
-            QVariantList discard_list = player->tag["leiweidi_ids"].toList();
+            QList<int> dis_list;
+            foreach (QVariant card_data, player->tag["leiweidi_ids"].toList()) {
+                int card_id = card_data.toInt();
+                if (!dis_list.contains(card_id)&&room->getCardPlace(card_id) == Player::DiscardPile)
+                    dis_list << card_id;
+            }
             player->tag.remove("leiweidi_ids");
+            if (dis_list.isEmpty()) return false;
             QList<ServerPlayer *> quns;
             foreach(ServerPlayer *p, room->getOtherPlayers(player)) {
                 if (p->getKingdom() == "qun")
                     quns << p;
             }
             if (quns.isEmpty()) return false;
-            if (player->isDead()) return false;
-
-            QList<int> dis_list;
-            foreach (QVariant card_data, discard_list) {
-                int card_id = card_data.toInt();
-                if (room->getCardPlace(card_id) == Player::DiscardPile)
-                    dis_list << card_id;
-            }
-            if (dis_list.isEmpty()) return false;
 
             QList<ServerPlayer *> _player;
             _player << player;
             CardsMoveStruct move(dis_list, nullptr, player, Player::DiscardPile, Player::PlaceHand,
                 CardMoveReason(CardMoveReason::S_REASON_RECYCLE, player->objectName(), objectName(), ""));
-            QList<CardsMoveStruct> moves;
+            QList<CardsMoveStruct> moves,moves2;
             moves.append(move);
             room->notifyMoveCards(true, moves, true, _player);
             room->notifyMoveCards(false, moves, true, _player);
 
-            QList<int> origin_list = dis_list;
-            bool flag = true;
-            int num = 0;
-            while (!dis_list.isEmpty()) {
-                num++;
-                if (num != 1)
-                    flag = false;
-                ServerPlayer *give = room->askForYiji(player, dis_list, objectName(), false, true, true, 1, quns,
-                                                       CardMoveReason(), "leiweidi-give", flag);
-                if (!give) break;
-                CardsMoveStruct move(QList<int>(), player, nullptr, Player::PlaceHand, Player::DiscardPile,
-                    CardMoveReason(CardMoveReason::S_REASON_PUT, player->objectName(), nullptr, objectName(), ""));
-                foreach (int id, origin_list) {
-                    if (room->getCardPlace(id) != Player::DiscardPile) {
-                        move.card_ids << id;
-                        dis_list.removeOne(id);
-                    }
-                }
-                origin_list = dis_list;
-                QList<CardsMoveStruct> moves;
-                moves.append(move);
-                room->notifyMoveCards(true, moves, false, _player);
-                room->notifyMoveCards(false, moves, false, _player);
-                if (!player->isAlive()) return false;
-                if (give && give->isAlive())
-                    quns.removeOne(give);
-                if (quns.isEmpty()) break;
+            while (!dis_list.isEmpty()&&!quns.isEmpty()) {
+                CardsMoveStruct move2 = room->askForYijiStruct(player, dis_list, objectName(), false, true, true, 1, quns,
+												CardMoveReason(), "leiweidi-give", false,false);
+                if (move2.card_ids.isEmpty()) break;
+				moves2 << move2;
+                quns.removeOne((ServerPlayer *)move2.to);
             }
-
-            if (!dis_list.isEmpty()) {
-                CardsMoveStruct move(dis_list, player, nullptr, Player::PlaceHand, Player::DiscardPile,
-                                     CardMoveReason(CardMoveReason::S_REASON_PUT, player->objectName(), nullptr, objectName(), ""));
-                QList<CardsMoveStruct> moves;
-                moves.append(move);
-                room->notifyMoveCards(true, moves, false, _player);
-                room->notifyMoveCards(false, moves, false, _player);
-            }
+			move.from_place = Player::PlaceHand;
+			move.to_place = Player::DiscardPile;
+			move.to = nullptr;
+			moves.append(move);
+			room->notifyMoveCards(true, moves, false, _player);
+			room->notifyMoveCards(false, moves, false, _player);
+			if(!moves2.isEmpty()){
+				player->skillInvoked(this);
+				room->moveCardsAtomic(moves2, true);
+			}
         }
         return false;
     }

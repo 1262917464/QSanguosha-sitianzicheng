@@ -128,12 +128,12 @@ QList<const Card*> ClientPlayer::getHandcards() const
 		cards << Sanguosha->getCard(id);
 
 	return cards;
-}
+}*/
 
 int ClientPlayer::getHandcardNum() const
 {
 	return hand_ids.size();
-}*/
+}
 
 QList<int> ClientPlayer::handCards() const
 {
@@ -273,7 +273,8 @@ void ClientPlayer::setMark(const QString &mark, int value)
 				text.append(QString("<img src='image/mark/%1.png' />").arg(key));/*
 				QString key2 = key.toLower();
 				key2.remove("mark");
-				text.append(QString("<font color=red>[%1]</font>").arg(Sanguosha->translate(key2.remove("@"))));*/
+				key2 = Sanguosha->translate(key2.remove("@"));
+				text.append(QString("<font color=red><b>[%1]</b></font>").arg(key2));*/
 				if (marks[key]>1) text.append(QString("%1").arg(marks[key]));
 				if (this != Self) text.append("<br>");
 				if (key == "@substitute") {

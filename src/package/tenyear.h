@@ -1731,7 +1731,7 @@ class YinmouCard : public SkillCard
 public:
     Q_INVOKABLE YinmouCard();
     bool targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const;
-    void use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &targets) const;
+    void onUse(Room *room, CardUseStruct &use) const;
 };
 
 class HongceCard : public SkillCard

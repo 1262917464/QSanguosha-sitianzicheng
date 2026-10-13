@@ -2224,7 +2224,7 @@ MobileXinLirangCard::MobileXinLirangCard()
 void MobileXinLirangCard::use(Room*room, ServerPlayer*source, QList<ServerPlayer*> &) const
 {
     QList<int> hands = source->handCards(), handcards;
-    source->throwAllHandCards(getSkillName());
+    source->throwAllHandCards("mobilexinlirang");
     if (source->isDead()) return;
 
     foreach (int id, hands) {
@@ -2236,43 +2236,31 @@ void MobileXinLirangCard::use(Room*room, ServerPlayer*source, QList<ServerPlayer
     int hp = source->getHp();
     if (hp < 1) return;
 
-    room->setPlayerFlag(source, "mobilexinlirang_InTempMoving");
-
-    CardMoveReason r(CardMoveReason::S_REASON_UNKNOWN, source->objectName());
-    CardsMoveStruct fake_move(handcards, nullptr, source, Player::DiscardPile, Player::PlaceHand, r);
+    CardMoveReason r(CardMoveReason::S_REASON_UNKNOWN, source->objectName(), "mobilexinlirang", "");
+    CardsMoveStruct move(handcards, nullptr, source, Player::DiscardPile, Player::PlaceHand, r);
     QList<CardsMoveStruct> moves;
-    moves << fake_move;
+    moves << move;
     QList<ServerPlayer*> _source;
     _source << source;
     room->notifyMoveCards(true, moves, true, _source);
     room->notifyMoveCards(false, moves, true, _source);
 
+	moves.clear();
+	move = CardsMoveStruct(handcards, source, nullptr, Player::PlaceHand, Player::DiscardPile,r);
+	moves.append(move);
+
     int num = qMin(hp, handcards.length());
-    QList<int> ids = room->askForyiji(source, handcards, "mobilexinlirang", false, true, true, num,
-                                      room->getOtherPlayers(source), CardMoveReason(), "@mobilexinlirang-give:" + QString::number(num));
+    move = room->askForYijiStruct(source, handcards, "mobilexinlirang", false, true, true, num,
+			room->getOtherPlayers(source), CardMoveReason(), "@mobilexinlirang-give:" + QString::number(num),false,false);
 
-    foreach (int id, ids)
-        handcards.removeOne(id);
-    if (!ids.isEmpty()) {
-        CardsMoveStruct move(ids, source, nullptr, Player::PlaceHand, Player::DiscardPile,
-            CardMoveReason(CardMoveReason::S_REASON_UNKNOWN, source->objectName(), "mobilexinlirang", ""));
-        QList<CardsMoveStruct> moves;
-        moves.append(move);
-        room->notifyMoveCards(true, moves, false, _source);
-        room->notifyMoveCards(false, moves, false, _source);
-    }
+	room->notifyMoveCards(true, moves, false, _source);
+	room->notifyMoveCards(false, moves, false, _source);
 
-    if (!handcards.isEmpty()) {
-        CardsMoveStruct fake_move2(handcards, source, nullptr, Player::PlaceHand, Player::DiscardPile, r);
-        QList<CardsMoveStruct> moves2;
-        moves2 << fake_move2;
-        room->notifyMoveCards(true, moves2, true, _source);
-        room->notifyMoveCards(false, moves2, true, _source);
-    }
+	moves.clear();
+	moves.append(move);
+	room->moveCardsAtomic(moves, true);
 
-    room->setPlayerFlag(source, "-mobilexinlirang_InTempMoving");
-
-    if (ids.isEmpty()) return;
+    if (move.card_ids.isEmpty()) return;
     source->drawCards(1, "mobilexinlirang");
 }
 

@@ -1223,7 +1223,7 @@ const Card*Room::isCanceled(const CardEffectStruct&effect)
 
 bool Room::verifyNullificationResponse(ServerPlayer*, const QVariant&response, void*)
 {
-	if (response.canConvert<JsonArray>()){
+	if (JsonUtils::isArray(response)){
 		JsonArray responseArray = response.value<JsonArray>();
 		if (JsonUtils::isString(responseArray[0]))
 			return Card::Parse(responseArray[0].toString())!=nullptr;
@@ -2520,7 +2520,7 @@ void Room::prepareForStart()
 				notifyMoveFocus(owner, S_COMMAND_CHOOSE_ROLE);
 				if(doRequest(owner, S_COMMAND_CHOOSE_ROLE, QVariant(), true)){
 					QVariant clientReply = owner->getClientReply();
-					if(clientReply.canConvert<JsonArray>()){
+					if(JsonUtils::isArray(clientReply)){
 						JsonArray replyArray = clientReply.value<JsonArray>();/*
 						if(Config.FreeAssignSelf){
 							QString name = replyArray.value(0).value<JsonArray>().value(0).toString();
@@ -2810,13 +2810,11 @@ void Room::aiBreakpoint(ServerPlayer *actor, int decisionType,
 void Room::processRequestCheat(ServerPlayer*player, const QVariant&arg)
 {
 	player->m_cheatArgs = QVariant();
-	if (!Config.EnableCheat) return;
-	if (!arg.canConvert<JsonArray>() || !arg.value<JsonArray>().value(0).canConvert<int>())
-		return;
 	//@todo: synchronize this
-	player->m_cheatArgs = arg;
-	player->releaseLock(ServerPlayer::SEMA_COMMAND_INTERACTIVE);
-	return;
+	if(Config.EnableCheat&&JsonUtils::isArray(arg)&&arg.value<JsonArray>().value(0).canConvert<int>()){
+		player->m_cheatArgs = arg;
+		player->releaseLock(ServerPlayer::SEMA_COMMAND_INTERACTIVE);
+	}
 }
 
 bool Room::makeSurrender(ServerPlayer*initiator)
@@ -6945,9 +6943,6 @@ void Room::showAllCards(ServerPlayer*player, QList<ServerPlayer*> players, const
 			//else broadcastResetCard(m_players, cardId);
 		}
 	}*/
-	JsonArray gongxinArgs;
-	// 第 4 个元素:触发展示的技能/卡名,供客户端在框顶拼出「X 因【某技能】展示了所有手牌」。
-	gongxinArgs << player->objectName() << false << JsonUtils::toJsonArray(has_ids) << reason;
 
 	LogMessage log;
 	log.card_str = ListI2S(has_ids).join("+");
@@ -6966,6 +6961,9 @@ void Room::showAllCards(ServerPlayer*player, QList<ServerPlayer*> players, const
 			sendLog(log, p);
 		}
 	}
+	JsonArray gongxinArgs;
+	// 第 4 个元素:触发展示的技能/卡名,供客户端在框顶拼出「X 因【某技能】展示了所有手牌」。
+	gongxinArgs << player->objectName() << false << JsonUtils::toJsonArray(has_ids) << reason;
 	doBroadcastNotify(players, S_COMMAND_SHOW_ALL_CARDS, gongxinArgs);
 	QVariant data = log.card_str;
 	thread->trigger(ShowCards, this, player, data);

@@ -73,7 +73,6 @@ void ServerPlayer::broadcastSkillInvoke(const QString &card_name) const
 
 void ServerPlayer::broadcastSkillInvoke(const Card *card) const
 {
-	if (card->isMute()) return;
 	QString skill_name = card->getSkillName(false);
 	if(skill_name.isEmpty()||skill_name.startsWith("_")){
 		skill_name = card->getCommonEffectName();
@@ -84,12 +83,14 @@ void ServerPlayer::broadcastSkillInvoke(const Card *card) const
 		if (skill) {
 			int index = skill->getEffectIndex(this, card);
 			if (index == 0) return;
-			if ((index == -1 && skill->getSources().isEmpty()) || index == -2) {
+			if (index == -2 || skill->getSources().isEmpty()) {
 				skill_name = card->getCommonEffectName();
 				if (skill_name.isEmpty()) broadcastSkillInvoke(card->objectName());
 				else room->broadcastSkillInvoke(skill_name, "common");
-			} else
+			} else{
+				//broadcastSkillInvoke(card->objectName());
 				room->broadcastSkillInvoke(skill_name, index, this);
+			}
 		}else if(QFile::exists("audio/card/male/"+skill_name+".ogg"))
 			broadcastSkillInvoke(skill_name);
 		else
@@ -1799,17 +1800,17 @@ QList<ServerPlayer *> ServerPlayer::assignmentCards(QList<int> &cards, const QSt
 {
 	if (max_num<0) max_num = cards.length();
 	if (players.isEmpty()) players = room->getAlivePlayers();
+	QList<CardsMoveStruct> moves,_moves;
 	QList<int> ids,ids2;
 	foreach(int id, cards){
-		if (!hasCard(id))
+		if (!hasCard(id)){
+			_moves << CardsMoveStruct(id,room->getCardOwner(id),this,PlaceTable,PlaceHand,CardMoveReason(CardMoveReason::S_REASON_PREVIEW,objectName()));
 			ids << id;
+		}
 	}
-	QList<CardsMoveStruct> moves,_moves;
 	QList<ServerPlayer *> _guojia,tos;
 	_guojia.append(this);
-	if (!ids.isEmpty()){
-		foreach (int id, ids)
-			_moves << CardsMoveStruct(id,room->getCardOwner(id),this,PlaceTable,PlaceHand,CardMoveReason(CardMoveReason::S_REASON_PREVIEW,objectName()));
+	if (!_moves.isEmpty()){
 		room->notifyMoveCards(true, _moves, false, _guojia);
 		room->notifyMoveCards(false, _moves, false, _guojia);
 	}
@@ -1828,22 +1829,19 @@ QList<ServerPlayer *> ServerPlayer::assignmentCards(QList<int> &cards, const QSt
 		ServerPlayer *to = (ServerPlayer *)yiji.to;
 		if(!tos.contains(to)) tos << to;
 		moves.append(yiji);
-		QList<int> ids3;
+		n += yiji.card_ids.length();
 		foreach (int id, yiji.card_ids) {
 			if (hasCard(id)) ids2.append(id);
 			ids.removeOne(id);
-			ids3.append(id);
-			n++;
 		}
-		if (ids3.isEmpty()) continue;
 		_moves.clear();
-		_moves << CardsMoveStruct(ids3,this,nullptr,PlaceHand,PlaceTable,CardMoveReason(CardMoveReason::S_REASON_PREVIEW,objectName()));
+		_moves << CardsMoveStruct(yiji.card_ids,this,nullptr,PlaceHand,PlaceTable,CardMoveReason(CardMoveReason::S_REASON_GIVE,objectName(),to->objectName(),"",""));
 		room->notifyMoveCards(true, _moves, false, _guojia);
 		room->notifyMoveCards(false, _moves, false, _guojia);
 	}
-	while (min_num>n&&cards.length()>0) {
-		int id = cards.at(qrand()%cards.length());
-		ServerPlayer *to = players.at(qrand()%players.length());
+	foreach (int id, cards) {
+		if(n>=min_num) break;
+		ServerPlayer*to = players.at(qrand()%players.length());
 		if(players.contains(this)) to = this;
 		if(!tos.contains(to)) tos << to;
 		moves << CardsMoveStruct(id,to,PlaceHand,CardMoveReason(CardMoveReason::S_REASON_GIVE,objectName(),to->objectName(),prompt1.split("=").first(),""));

@@ -9471,7 +9471,6 @@ public:
 			if (card == nullptr || card->isKindOf("SkillCard")) return false;
 
 			foreach (ServerPlayer *p, room->getOtherPlayers(player)) {
-				if (p->isDead() || !p->hasSkill(objectName(), true)) continue;
 				QString zhouxuan = player->tag["Zhouxuan" + p->objectName()].toString();
 				if (zhouxuan.isEmpty()) continue;
 				player->tag.remove("Zhouxuan" + p->objectName());
@@ -9502,44 +9501,29 @@ public:
 				_player.append(p);
 				QList<int> yiji_cards = room->getNCards(3, false);
 
-				CardsMoveStruct move(yiji_cards, nullptr, p, Player::PlaceTable, Player::PlaceHand,
+				CardsMoveStruct move1(yiji_cards, nullptr, p, Player::PlaceTable, Player::PlaceHand,
 					CardMoveReason(CardMoveReason::S_REASON_PREVIEW, p->objectName(), objectName(), ""));
-				QList<CardsMoveStruct> moves;
-				moves.append(move);
+				QList<CardsMoveStruct> moves,moves2;
+				moves.append(move1);
 				room->notifyMoveCards(true, moves, false, _player);
 				room->notifyMoveCards(false, moves, false, _player);
 
-				QList<int> origin_yiji = yiji_cards;
-				while (room->askForYiji(p, yiji_cards, objectName(), true, false, true, -1, room->getAlivePlayers())) {
-					CardsMoveStruct move(QList<int>(), p, nullptr, Player::PlaceHand, Player::PlaceTable,
-						CardMoveReason(CardMoveReason::S_REASON_PREVIEW, p->objectName(), objectName(), ""));
-					foreach (int id, origin_yiji) {
-						if (room->getCardPlace(id) != Player::DrawPile) {
-							move.card_ids << id;
-							yiji_cards.removeOne(id);
-						}
-					}
-					origin_yiji = yiji_cards;
-					QList<CardsMoveStruct> moves;
-					moves.append(move);
-					room->notifyMoveCards(true, moves, false, _player);
-					room->notifyMoveCards(false, moves, false, _player);
-					if (!p->isAlive())
-						return false;
+				CardsMoveStruct move(yiji_cards, p, nullptr, Player::PlaceHand, Player::PlaceTable,
+					CardMoveReason(CardMoveReason::S_REASON_PREVIEW, p->objectName(), objectName(), ""));
+				moves.clear();
+				moves.append(move);
+				while (!yiji_cards.isEmpty()) {
+					CardsMoveStruct move = room->askForYijiStruct(p, yiji_cards, objectName(), true, false, true, -1, room->getAlivePlayers(),CardMoveReason(),"",false,false);
+					if (move.card_ids.isEmpty()) break;
+					moves2 << move;
 				}
 
-				if (!yiji_cards.isEmpty()) {
-					CardsMoveStruct move(yiji_cards, p, nullptr, Player::PlaceHand, Player::PlaceTable,
-										CardMoveReason(CardMoveReason::S_REASON_PREVIEW, p->objectName(), objectName(), ""));
-					QList<CardsMoveStruct> moves;
-					moves.append(move);
-					room->notifyMoveCards(true, moves, false, _player);
-					room->notifyMoveCards(false, moves, false, _player);
-
-					DummyCard *dummy = new DummyCard(yiji_cards);
-					p->obtainCard(dummy, false);
-					delete dummy;
-				}
+				room->notifyMoveCards(true, moves, false, _player);
+				room->notifyMoveCards(false, moves, false, _player);
+				CardsMoveStruct move2(yiji_cards, nullptr, p, Player::DrawPile, Player::PlaceHand,
+					CardMoveReason(CardMoveReason::S_REASON_DRAW, p->objectName(), objectName(), ""));
+				moves2 << move2;
+				room->moveCardsAtomic(moves2,false);
 			}
 		}
 		return false;
@@ -17764,10 +17748,8 @@ public:
 			QString choice = "1=1";
 			foreach (const Card*h, player->getHandcards()) {
 				if(h->isBlack()&&player->canDiscard(h->getId())){
-					if(x>0)
-						choice = "1=2+2=2";
-					else
-						choice = "1=1+2=1+beishui";
+					if(x>0) choice = "1=2+2=2";
+					else choice = "1=1+2=1+beishui";
 					break;
 				}
 			}
@@ -17784,10 +17766,8 @@ public:
 			}
 			if(!choice.contains("1=")){
 				room->askForDiscard(player,objectName(),1,1,false,true,"mobilejieyuan0:black",".|black");
-				if(x>0)
-                    player->damageRevises(data,2);
-				else
-                    player->damageRevises(data,1);
+				if(x>0) player->damageRevises(data,2);
+				else player->damageRevises(data,1);
 			}
 			if(choice=="beishui"){
 				room->changeTranslation(player,objectName(),1);
@@ -17797,10 +17777,8 @@ public:
 			QString choice = "3=1";
 			foreach (const Card*h, player->getHandcards()) {
 				if(h->isRed()&&player->canDiscard(h->getId())){
-					if(x>0)
-						choice = "3=2+4=2";
-					else
-						choice = "3=1+4=1+beishui";
+					if(x>0) choice = "3=2+4=2";
+					else choice = "3=1+4=1+beishui";
 					break;
 				}
 			}
@@ -17821,10 +17799,8 @@ public:
 			}
 			if(!choice.contains("3=")){
 				room->askForDiscard(player,objectName(),1,1,false,true,"mobilejieyuan0:red",".|red");
-				if(x>0)
-                    return player->damageRevises(data,-2);
-				else
-                    return player->damageRevises(data,-1);
+				if(x>0) return player->damageRevises(data,-2);
+				else return player->damageRevises(data,-1);
 			}
 		}
 		return false;

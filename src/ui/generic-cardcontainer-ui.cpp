@@ -1841,27 +1841,17 @@ void PlayerCardContainer::hoverMoveEvent(QGraphicsSceneHoverEvent *event)
     // RoomThread 独占;UI 线程一旦也去跑 Lua,两个线程并发踩同一个 lua_State,
     // 虚拟机必崩(crash-20260519 即此因)。handMax 由 RoomThread 算好后下发,
     // 这里读到的是纯整数,无 Lua、无线程问题。
-    bool over = m_player != nullptr && _m_handCardBg != nullptr && _m_handCardBg->isVisible()
-        && _m_handCardBg->boundingRect().contains(_m_handCardBg->mapFromScene(event->scenePos()));
-    if (over && !_m_mouseOverHandcard) {
-        const int handMax = m_player->property("handMax").toInt();
+    if (m_player&&_m_handCardBg) {
         QString tip = tr("Handcards: %1 / Max: %2")
             .arg(m_player->getHandcardNum())
-            .arg(handMax > 0 ? QString::number(handMax) : QStringLiteral("—"));
-        QToolTip::showText(event->screenPos(), tip);
-    } else if (!over && _m_mouseOverHandcard) {
-        QToolTip::hideText();
+            .arg(m_player->property("handMax").toString());
+		_m_handCardBg->setToolTip(tip);
     }
-    _m_mouseOverHandcard = over;
     GenericCardContainer::hoverMoveEvent(event);
 }
 
 void PlayerCardContainer::hoverLeaveEvent(QGraphicsSceneHoverEvent *event)
 {
-    if (_m_mouseOverHandcard) {
-        QToolTip::hideText();
-        _m_mouseOverHandcard = false;
-    }
     GenericCardContainer::hoverLeaveEvent(event);
 }
 

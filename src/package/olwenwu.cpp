@@ -2181,13 +2181,13 @@ public:
 
 		for (int i = 0; i < move.card_ids.length(); i++) {
 			if (player->isDead()) return false;
-			const Card *card = Sanguosha->getCard(move.card_ids.at(i));
 			if (move.from_places.at(i) != Player::PlaceHand) continue;
+			const Card *card = Sanguosha->getCard(move.card_ids.at(i));
 			if (player->getMark("jinzhaoran_suit" + card->getSuitString() + "-PlayClear") > 0) continue;
 			if (!move.last_hand_suits.contains(card->getSuitString())) continue;
 
 			room->sendCompulsoryTriggerLog(player, "jinzhaoran", true, true);
-			room->addPlayerMark(player, "jinzhaoran_suit" + card->getSuitString() + "-PlayClear");
+			player->addMark("jinzhaoran_suit" + card->getSuitString() + "-PlayClear");
 
 			QList<ServerPlayer *> targets;
 			foreach (ServerPlayer *p, room->getOtherPlayers(player)) {

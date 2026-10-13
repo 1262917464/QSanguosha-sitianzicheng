@@ -149,9 +149,8 @@ bool GameRule::trigger(TriggerEvent triggerEvent,Room *room,ServerPlayer *player
 				room->setPlayerProperty(p,"kingdom",room->askForKingdom(p,general->objectName() + "_ChooseKingdom")); 
 			if(p->getKingdom()=="demon")
 				room->setPlayerProperty(p,"kingdom",room->askForKingdom(p,"gamerule_demon"));
-			else if(Sanguosha->getBanPackages().contains("godlailailai")){
-				if(p->getKingdom()=="god"&&p->getGeneralName() != "anjiang"
-					&& !p->getGeneralName().startsWith("boss_")&&!room->getScenario())
+			else if(p->getKingdom()=="god"&&Sanguosha->getBanPackages().contains("godlailailai")){
+				if(p->getGeneralName()!="anjiang"&&!p->getGeneralName().startsWith("boss_")&&!room->getScenario())
 					room->setPlayerProperty(p,"kingdom",room->askForKingdom(p,"gamerule_god"));
 			}
 			foreach (const Skill *skill,p->getVisibleSkillList()) {

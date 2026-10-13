@@ -51,6 +51,13 @@ QString EquipCard::getType() const
     return "equip";
 }
 
+QString EquipCard::getCommonEffectName() const
+{
+    if(isKindOf("Horse"))
+		return "horse";
+	return getSubtype();
+}
+
 Card::CardType EquipCard::getTypeId() const
 {
     return TypeEquip;
@@ -548,11 +555,6 @@ EquipCard::Location Weapon::location() const
     return WeaponLocation;
 }
 
-QString Weapon::getCommonEffectName() const
-{
-    return "weapon";
-}
-
 QString Armor::getSubtype() const
 {
     return "armor";
@@ -561,11 +563,6 @@ QString Armor::getSubtype() const
 EquipCard::Location Armor::location() const
 {
     return ArmorLocation;
-}
-
-QString Armor::getCommonEffectName() const
-{
-    return "armor";
 }
 
 Horse::Horse(Suit suit, int number, int correct)
@@ -623,11 +620,6 @@ EquipCard::Location Horse::location() const
 	return HorseLocation;
 }
 
-QString Horse::getCommonEffectName() const
-{
-    return "horse";
-}
-
 OffensiveHorse::OffensiveHorse(Card::Suit suit, int number, int correct)
     : Horse(suit, number, correct)
 {
@@ -666,11 +658,6 @@ QString Treasure::getSubtype() const
 EquipCard::Location Treasure::location() const
 {
     return TreasureLocation;
-}
-
-QString Treasure::getCommonEffectName() const
-{
-    return "treasure";
 }
 
 class GameRuleProhibit : public ProhibitSkill

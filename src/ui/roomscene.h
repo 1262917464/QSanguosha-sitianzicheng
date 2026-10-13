@@ -462,7 +462,7 @@ private:
 private slots:
     void onSelfPhaseAlert();
     void fillCards(const QList<int> &card_ids, const QList<int> &disabled_ids = QList<int>(),
-                   const QString &source = QString(), const QString &reason = QString());
+                   const QString &source = ".", const QString &reason = "");
     void updateSkillButtons(bool isPrepare = false);
     void acquireSkill(const ClientPlayer *player, const QString &skill_name);
     void updateSelectedTargets();
@@ -512,7 +512,7 @@ private slots:
     void updateSkill(const QString &skill_name);
 
     void doGongxin(QList<int>&card_ids, bool enable_heart, QList<int>enabled_ids,
-                   const QString &shower = QString(), const QString &reason = QString());
+                   const QString &shower, const QString &reason);
     void hideContainer();
 
     void startAssign();

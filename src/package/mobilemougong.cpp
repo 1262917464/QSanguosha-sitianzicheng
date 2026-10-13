@@ -793,10 +793,6 @@ public:
 	{
 		return player->usedTimes("MobileMouDuanliangCard") < 2;
 	}
-	int getEffectIndex(const ServerPlayer *, const Card *) const
-	{
-		return qrand()%2+1;
-	}
 };
 
 MobileMouShipoCard::MobileMouShipoCard()

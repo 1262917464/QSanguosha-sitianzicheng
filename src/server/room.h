@@ -133,7 +133,7 @@ public:
     void returnToEndDrawPile(QList<int> cards);
     int doGongxin(ServerPlayer*shenlvmeng, ServerPlayer*target, QList<int> enabled_ids = QList<int>(), QString skill_name = "gongxin");
     int drawCard(bool isTop = true);
-    void fillAG(const QList<int>&card_ids, ServerPlayer*who = nullptr, const QList<int>&disabled_ids = QList<int>(), ServerPlayer*source = nullptr, const QString &reason = QString());
+    void fillAG(const QList<int>&card_ids, ServerPlayer*who = nullptr, const QList<int>&disabled_ids = QList<int>(), ServerPlayer*source = nullptr, const QString &reason = "");
     void takeAG(ServerPlayer*player, int card_id, bool move_cards = true, QList<ServerPlayer*> to_notify = QList<ServerPlayer*>());
     void clearAG(ServerPlayer*player = nullptr);
     void provide(const Card*card, QList<ServerPlayer*> tos = QList<ServerPlayer*>());
@@ -148,8 +148,8 @@ public:
     void showCard(ServerPlayer*player, int card_id, ServerPlayer*only_viewer , bool self_can_see = true);
     void showCard(ServerPlayer*player, int card_id, QList<ServerPlayer*> players = QList<ServerPlayer*>());
     void showCard(ServerPlayer*player, QList<int> card_ids, QList<ServerPlayer*> players = QList<ServerPlayer*>());
-    void showAllCards(ServerPlayer*player, ServerPlayer*to, const QString &reason = QString());
-    void showAllCards(ServerPlayer*player, QList<ServerPlayer*> players = QList<ServerPlayer*>(), const QString &reason = QString());
+    void showAllCards(ServerPlayer*player, ServerPlayer*to, const QString &reason = "");
+    void showAllCards(ServerPlayer*player, QList<ServerPlayer*> players = QList<ServerPlayer*>(), const QString &reason = "");
     // 蛊惑「声明牌」中央 UI:phase 为 declare/reveal/clear,广播给所有客户端。
     void showGuhuoBox(const QString &phase, ServerPlayer *yuji, const QString &declared, int real_id);
     void retrial(const Card*card, ServerPlayer*player, JudgeStruct*judge, const QString&skill_name, bool exchange = false);

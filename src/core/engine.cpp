@@ -1469,8 +1469,7 @@ QStringList Engine::getLimitedGeneralNames(const QString &kingdom, bool availabl
     // 「同名武将只保留高版本」开启时,同一角色只留版本线最高的一个版本。
     // 关闭时不动 general_names,维持引擎随机去重的现状行为。
     if (Config.GeneralVersionDedup)
-        general_names = dedupByVersion(general_names,
-            [this](const QString &a, const QString &b) { return sameNameWith(a, b); });
+        general_names = dedupByVersion(general_names, [this](const QString &a, const QString &b) { return sameNameWith(a, b); });
 
     return general_names;
 }

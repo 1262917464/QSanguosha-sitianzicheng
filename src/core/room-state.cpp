@@ -4,7 +4,7 @@
 
 RoomState::~RoomState()
 {
-    foreach(Card *card, m_cards.values())
+    foreach(WrappedCard *card, m_cards.values())
         delete card;
     m_cards.clear();
 }

@@ -9311,23 +9311,23 @@ bool YinmouCard::targetFilter(const QList<const Player *> &targets, const Player
 	return targets.isEmpty()&&target->getMark("yinmouNum-Clear")>0&&target->getMark("yinmouNum-Clear")>=target->getHandcardNum();
 }
 
-void YinmouCard::use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &targets) const
+void YinmouCard::onUse(Room *room, CardUseStruct &use) const
 {
-	foreach (ServerPlayer *p, targets) {
-		room->giveCard(source,p,this,"yinmou");
+	foreach (ServerPlayer *p, use.to) {
+		room->giveCard(use.from,p,this,"yinmou");
 		if(p->handCards().contains(getEffectiveId())){
-			if(source->getChangeSkillState("yinmou")==1){
+			if(use.from->getChangeSkillState("yinmou")==1){
 				room->setCardTip(getEffectiveId(),"yinmou1");
 				room->setCardFlag(getEffectiveId(),"yinmou1");
-				room->setChangeSkillState(source,"yinmou",2);
-				if(source->getGeneralName().endsWith("pangtong"))
-					source->setAvatarIcon("thmou_pangtong2");
+				room->setChangeSkillState(use.from,"yinmou",2);
+				if(use.from->getGeneralName().endsWith("pangtong"))
+					use.from->setAvatarIcon("thmou_pangtong2");
 			}else{
 				room->setCardTip(getEffectiveId(),"yinmou2");
 				room->setCardFlag(getEffectiveId(),"yinmou2");
-				room->setChangeSkillState(source,"yinmou",1);
-				if(source->getGeneralName().endsWith("pangtong"))
-					source->setAvatarIcon("thmou_pangtong");
+				room->setChangeSkillState(use.from,"yinmou",1);
+				if(use.from->getGeneralName().endsWith("pangtong"))
+					use.from->setAvatarIcon("thmou_pangtong");
 			}
 		}
 	}
@@ -9338,8 +9338,12 @@ class Yinmouvs : public OneCardViewAsSkill
 public:
 	Yinmouvs() : OneCardViewAsSkill("yinmou")
 	{
-		filter_pattern = ".|.|.|#yinmou";
 		response_pattern = "@@yinmou!";
+		expand_pile = "#yinmou";
+	}
+	bool viewFilter(const Card *to_select) const
+	{
+		return Self->getPileName(to_select->getId())==expand_pile;
 	}
 	const Card *viewAs(const Card *originalCard) const
 	{
@@ -9646,6 +9650,7 @@ public:
 							ServerPlayer*tp = room->askForPlayerChosen(player,tps,"shibian0","shibian0:"+use.card->objectName(),true);
 							if(tp){
 								use.to << tp;
+								room->doAnimate(1,player->objectName(),tp->objectName());
 								room->sortByActionOrder(use.to);
 								data.setValue(use);
 							}
@@ -10889,9 +10894,12 @@ class Xisongvs : public OneCardViewAsSkill
 public:
 	Xisongvs() : OneCardViewAsSkill("xisong")
 	{
-		filter_pattern = ".|.|.|#xisong";
 		response_pattern = "@@xisong";
 		expand_pile = "#xisong";
+	}
+    bool viewFilter(const Card *card) const
+	{
+		return Self->getPileName(card->getId())==expand_pile;
 	}
 	const Card *viewAs(const Card *originalCard) const
 	{
@@ -10975,7 +10983,6 @@ public:
 					}
 				}
 			}
-			
 		}
 		return false;
 	}
@@ -11043,8 +11050,8 @@ public:
 				if(ids.length()>0&&player->hasSkill(objectName())){
 					const Card*c = room->askForCard(player,ids.join(","),"fanglang0",data,Card::MethodNone);
 					if(c){
-                        player->skillInvoked(objectName());
 						player->addMark("fanglangBf");
+                        player->skillInvoked(objectName());
 						room->showCard(player,c->getEffectiveId());
 						player->tag["fanglangId"] = c->getEffectiveId();
 						room->setCardFlag(c,"fanglangBan");

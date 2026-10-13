@@ -10,8 +10,6 @@
 #include "wrapped-card.h"
 #include "room.h"
 #include "roomthread.h"
-#include "wind.h"
-#include "mobile.h"
 
 
 class Choutao : public TriggerSkill
@@ -14953,8 +14951,8 @@ void JijieCard::use(Room*room,ServerPlayer*source,QList<ServerPlayer*>&) const
 	room->notifyMoveCards(false,moves,false,_source);
 
 	QList<int> jijie_ids = ids;
-	CardsMoveStruct jijie_move = room->askForYijiStruct(source,jijie_ids,"jijie",true,false,true,-1,room->getAlivePlayers(),
-														CardMoveReason(),"",false,false);
+	ServerPlayer*target = (ServerPlayer*)room->askForYijiStruct(source,jijie_ids,"jijie",true,false,true,-1,room->getAlivePlayers(),
+														CardMoveReason(),"",false,false).to;
 
 	CardsMoveStruct move2(ids,source,nullptr,Player::PlaceHand,Player::PlaceTable,
 						CardMoveReason(CardMoveReason::S_REASON_PREVIEW,source->objectName(),"jijie",""));
@@ -14962,11 +14960,9 @@ void JijieCard::use(Room*room,ServerPlayer*source,QList<ServerPlayer*>&) const
 	moves.append(move2);
 	room->notifyMoveCards(true,moves,false,_source);
 	room->notifyMoveCards(false,moves,false,_source);
-
-	ServerPlayer*target =(ServerPlayer*)jijie_move.to;
-	if(!target)target = source;
-
 	room->returnToEndDrawPile(ids);
+
+	if(!target) target = source;
 
 	CardMoveReason reason(CardMoveReason::S_REASON_PREVIEWGIVE,source->objectName(),"jijie","");
 	room->obtainCard(target,Sanguosha->getCard(ids.first()),reason,false);

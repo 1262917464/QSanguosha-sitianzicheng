@@ -52,7 +52,7 @@ public:
     QStringList getSources() const;
 
 protected:
-    void setDialogInfo(const QString &type, const QString &param = QString());
+    void setDialogInfo(const QString &type, const QString &param = "");
 
     Frequency frequency = NotFrequent;
     QString limit_mark;

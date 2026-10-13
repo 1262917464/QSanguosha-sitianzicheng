@@ -699,7 +699,7 @@ bool RoomThread::trigger(TriggerEvent triggerEvent, Room*room, ServerPlayer*targ
 		// 否则 UI 线程与本线程并发踩同一个 lua_State,虚拟机必崩。
 		// 限定「开局 / 阶段切换 / 体力变化」三类事件,且只在数值真变了才下发,
 		// 避免旧实现那样每个触发事件都全员重算重推、拖垮性能。
-		if (triggerEvent == GameStart || triggerEvent == EventPhaseChanging
+		if (triggerEvent == CardFinished || triggerEvent == EventPhaseChanging
 			|| triggerEvent == HpChanged) {
 			foreach (ServerPlayer *p, room->getAlivePlayers()) {
 				int handMax = p->getMaxCards();

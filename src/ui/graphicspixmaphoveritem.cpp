@@ -98,7 +98,6 @@ void GraphicsPixmapHoverItem::paint(QPainter *painter,
         return;
     }
 
-    //�˴�����ʹ��static������tempPix����Ϊ��ͨ�����ȫ������ʹ�õ�ͼƬ�ߴ粻һ��
     QPixmap tempPix(pixmap().size());
     // tempPix 必须与 pixmap() 同 devicePixelRatio:否则 @2x(dpr=2)头像会被当成
     // dpr=1 的双倍尺寸图贴出 —— 头像放大一倍、撑爆边框、和邻座照片重叠。
@@ -123,8 +122,6 @@ void GraphicsPixmapHoverItem::paint(QPainter *painter,
         tempPainter.drawPixmap(rect.left() - 9, rect.bottom() - 25,
             m_skinChangingFrames[m_currentSkinChangingFrameIndex]);
 
-        //���ڿ�����Ҫ���ⲿ���⴦��tempPix����˱������tempPainter.end()
-        //���ͷ�tempPainter��tempPix�Ŀ���Ȩ�����������쳣
         tempPainter.end();
         if (isSecondaryAvartarItem()) {
             tempPix = m_playerCardContainer->paintByMask(tempPix);

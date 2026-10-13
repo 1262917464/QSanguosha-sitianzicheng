@@ -64,6 +64,7 @@ public:
 
     virtual QString getType() const;
     virtual CardType getTypeId() const;
+    virtual QString getCommonEffectName() const;
 
     virtual bool isAvailable(const Player *player) const;
     virtual bool targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const;
@@ -278,7 +279,6 @@ public:
     virtual QString getSubtype() const;
 
     virtual Location location() const;
-    virtual QString getCommonEffectName() const;
     virtual bool isAvailable(const Player *player) const;
 
 protected:
@@ -296,7 +296,6 @@ public:
     virtual QString getSubtype() const;
 
     virtual Location location() const;
-    virtual QString getCommonEffectName() const;
 };
 
 class Horse : public EquipCard
@@ -311,8 +310,6 @@ public:
     virtual Location location() const;
     virtual void onInstall(ServerPlayer *player) const;
     virtual void onUninstall(ServerPlayer *player) const;
-
-    virtual QString getCommonEffectName() const;
 
 private:
     int correct;
@@ -330,7 +327,6 @@ public:
 
     virtual Location location() const;
 
-    virtual QString getCommonEffectName() const;
 };
 
 class OffensiveHorse : public Horse

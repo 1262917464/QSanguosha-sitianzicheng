@@ -334,7 +334,7 @@ signals:
     void log_received(const QStringList &log_str);
     void guanxing(const QList<int> &card_ids, int single_side, const QString &reason);
     void gongxin(const QList<int> &card_ids, bool enable_heart, QList<int> enabled_ids,
-                 const QString &shower = QString(), const QString &reason = QString());
+                 const QString &shower, const QString &reason);
     // 蛊惑「声明牌」中央 UI:phase 为 declare/reveal/clear。
     void guhuoBox(const QString &phase, const QString &yuji, const QString &declared, int real_id);
     void focus_moved(const QStringList &focus, QSanProtocol::Countdown countdown, int command);

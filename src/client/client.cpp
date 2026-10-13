@@ -328,7 +328,7 @@ bool Client::processServerRequest(const Packet &packet)
 
 void Client::addPlayer(const QVariant &player_info)
 {
-	if (!player_info.canConvert<JsonArray>())
+	if (!JsonUtils::isArray(player_info))
 		return;
 
 	JsonArray info = player_info.value<JsonArray>();
@@ -623,7 +623,7 @@ void Client::startInXs(const QVariant &left_seconds)
 void Client::arrangeSeats(const QVariant &seats_arr)
 {
 	QStringList player_names;
-	if (seats_arr.canConvert<JsonArray>()) {
+	if (JsonUtils::isArray(seats_arr)) {
 		foreach (const QVariant &seat, seats_arr.value<JsonArray>())
 			player_names << seat.toString();
 	}
@@ -1171,7 +1171,7 @@ void Client::updateWeaponRange(const QVariant &arg)
 
 void Client::synchronizeDiscardPile(const QVariant &discard_pile)
 {
-	/*if (!discard_pile.canConvert<JsonArray>())
+	/*if (!JsonUtils::isArray(discard_pile))
 		return;
 
 	if (JsonUtils::isNumberArray(discard_pile, 0, discard_pile.value<JsonArray>().length() - 1))
@@ -1349,7 +1349,6 @@ void Client::revivePlayer(const QVariant &player_arg)
 	updatePileNum();
 	emit player_revived(player_arg.toString());
 }
-
 
 void Client::warn(const QVariant &reason_var)
 {
@@ -1748,16 +1747,15 @@ void Client::askForPindian(const QVariant &ask_str)
 	QString from = ask[0].toString();
 	// 服务端补传 reason(技能 objectName);老协议没这个字段,缺省时显示纯拼点提示。
 	QString reason = (ask.size() >= 3 && JsonUtils::isString(ask[2])) ? ask[2].toString() : QString();
-	QString skillName = reason.isEmpty() ? QString() : Sanguosha->translate(reason);
 	if (from == Self->objectName())
-		prompt_doc->setHtml(skillName.isEmpty()
+		prompt_doc->setHtml(reason.isEmpty()
 			? tr("Please play a card for pindian")
-			: tr("Please play a card for pindian (skill: %1)").arg(skillName));
+			: tr("Please play a card for pindian (skill: %1)").arg(Sanguosha->translate(reason)));
 	else {
-		prompt_doc->setHtml(skillName.isEmpty()
+		prompt_doc->setHtml(reason.isEmpty()
 			? tr("%1 ask for you to play a card to pindian").arg(getPlayerName(from))
 			: tr("%1 ask for you to play a card to pindian (skill: %2)")
-				.arg(getPlayerName(from)).arg(skillName));
+				.arg(getPlayerName(from)).arg(Sanguosha->translate(reason)));
 	}
 	_m_roomState.setCurrentCardUsePattern(".");
 	setStatus(AskForShowOrPindian);
@@ -1802,7 +1800,7 @@ void Client::askForPlayerChosen(const QVariant &players)
 {
 	JsonArray args = players.value<JsonArray>();
 	if (args.size() != 5) return;/*
-	if (!JsonUtils::isString(args[1]) || !args[0].canConvert<JsonArray>()
+	if (!JsonUtils::isString(args[1]) || !JsonUtils::isArray(args[0])
 		|| !JsonUtils::isNumber(args[3]) || !JsonUtils::isNumber(args[4])) return;*/
 
 	JsonArray choices = args[0].value<JsonArray>();
@@ -1881,7 +1879,7 @@ void Client::log(const QVariant &log_str)
 
 void Client::speak(const QVariant &speak)
 {
-	if (!speak.canConvert<JsonArray>()) {
+	if (!JsonUtils::isArray(speak)) {
 		qDebug() << speak;
 		return;
 	}
@@ -2016,7 +2014,7 @@ void Client::setAttackRangePair(const QVariant &set_arg)
 
 void Client::fillGenerals(const QVariant &generals)
 {
-	if (!generals.canConvert<JsonArray>()) return;
+	if (!JsonUtils::isArray(generals)) return;
 
 	QStringList filled;
 	JsonUtils::tryParse(generals, filled);

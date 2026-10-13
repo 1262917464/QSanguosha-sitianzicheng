@@ -1673,7 +1673,7 @@ public:
     {
         if (zhuge->getPhase() == Player::Start && zhuge->askForSkillInvoke(this)) {
             int index = qrand() % 2 + 1;
-            if (objectName() == "guanxing" && !zhuge->hasInnateSkill(this) && zhuge->hasSkill("zhiji"))
+            if (zhuge->hasSkill("zhiji",true))
                 index += 2;
             room->broadcastSkillInvoke(objectName(), index);
             QList<int> guanxing = room->getNCards(getGuanxingNum(room));

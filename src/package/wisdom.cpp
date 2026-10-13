@@ -395,9 +395,9 @@ public:
 
 	int getEffectIndex(const ServerPlayer *, const Card *card) const
 	{
-		if (!card->isKindOf("Slash"))
-			return 2;
-		return 0;
+		if (card->isKindOf("Slash"))
+			return 0;
+		return 2;
 	}
 };
 

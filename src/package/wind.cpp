@@ -1014,9 +1014,9 @@ public:
 
     int getEffectIndex(const ServerPlayer *, const Card *card) const
     {
-        if (!card->isKindOf("GuhuoCard"))
-            return -2;
-		return -1;
+        if (card->isKindOf("GuhuoCard"))
+            return -1;
+		return -2;
     }
 
     bool isEnabledAtNullification(const ServerPlayer *player) const
@@ -1635,9 +1635,9 @@ public:
 
     int getEffectIndex(const ServerPlayer *, const Card *card) const
     {
-        if (!card->isKindOf("NosGuhuoCard"))
-            return -2;
-        return -1;
+        if (card->isKindOf("NosGuhuoCard"))
+            return -1;
+        return -2;
     }
 
     bool isEnabledAtNullification(const ServerPlayer *player) const

@@ -30,7 +30,7 @@ public:
 
     void setFlags(const QString &flag);
     int aliveCount() const;
-    //int getHandcardNum() const;
+    int getHandcardNum() const;
     void removeCard(int id, Place place);
     void addCard(int id, Place place);
     void addKnownHandCard(const Card *card);
