@@ -344,3 +344,13 @@ end
 
 sgs.weapon_range.VSCrossbow = sgs.weapon_range.Crossbow
 sgs.ai_use_priority.VSCrossbow = sgs.ai_use_priority.Crossbow
+sgs.ai_use_value.VSCrossbow = 6
+sgs.ai_keep_value.VSCrossbow = 5
+
+--[[ ===== 以下技能原先完全没有 AI 决策 ===== ]]
+
+-- mingzhe: 自己(非当前回合角色)每因弃牌失去一张红色手牌/装备牌后,可以摸 1 张,
+--          逐张询问,无代价
+sgs.ai_skill_invoke.mingzhe = function(self,data)
+	return true
+end

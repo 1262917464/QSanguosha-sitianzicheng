@@ -219,12 +219,9 @@ QString General::getSkillDescription(bool include_name) const
 		foreach (const Skill *skill, getVisibleSkillList()) {
 			description += QString("<b>%1</b>：%2<br/><br/>").arg(Sanguosha->translate(skill->objectName())).arg(skill->getDescription());
 			if(skill->getWakedSkills().isEmpty()) continue;
-			foreach (QString sk, skill->getWakedSkills().split(",")) {
-				if (relateds.contains(sk)) continue;
-				relateds << sk;
-			}
+			relateds << skill->getWakedSkills().split(",");
 		}
-		foreach (QString skill_name, relateds) {
+		foreach (QString skill_name, QSet<QString>(relateds.begin(), relateds.end())) {
 			if(hasSkill(skill_name)) continue;
 			const Skill *skill = Sanguosha->getSkill(skill_name);
 			if (skill && skill->isVisible())

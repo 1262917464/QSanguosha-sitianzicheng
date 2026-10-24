@@ -679,8 +679,7 @@ public:
 
 	const Card*viewAs(const Card*originalCard) const
 	{
-		QString ori = Self->property("mozhiCn").toString();
-		Card*a = Sanguosha->cloneCard(ori);
+		Card*a = Sanguosha->cloneCard(Self->property("mozhiCn").toString());
 		a->addSubcard(originalCard);
 		a->setSkillName(objectName());
 		return a;
@@ -706,9 +705,11 @@ public:
 		if (triggerEvent == PreCardUsed){
 			CardUseStruct use = data.value<CardUseStruct>();
 			if (use.card->isKindOf("BasicCard") || use.card->isNDTrick()){
-				QStringList list = player->tag["MozhiRecord"].toStringList();
-				list.append(use.card->objectName());
-				player->tag["MozhiRecord"] = list;
+				if(player->hasFlag("CurrentPlayer")&&player->getPhase()==Player::Play){
+					QStringList list = player->tag["MozhiRecord"].toStringList();
+					list.append(use.card->objectName());
+					player->tag["MozhiRecord"] = list;
+				}
 			}
 		}else if (player->getPhase()==Player::Finish&&player->tag.contains("MozhiRecord")){
 			QStringList list = player->tag["MozhiRecord"].toStringList();
@@ -2419,7 +2420,7 @@ public:
 			player->gainMark("&brutal", 3);
 		} else {
 			DamageStruct damage = data.value<DamageStruct>();
-			if (!damage.from->hasSkill(objectName()) || damage.from == damage.to || damage.to->getMark("&brutal") <= 0) return false;
+			if (!damage.from || damage.from == damage.to || damage.to->getMark("&brutal") <= 0||!damage.from->hasSkill(objectName())) return false;
 			LogMessage log;
 			log.type = "#XionghuoDamage";
 			log.from = damage.from;
@@ -10915,8 +10916,7 @@ public:
 private:
 	bool ShefuTriggerable(ServerPlayer*chengyu) const
 	{
-		return !chengyu->hasFlag("CurrentPlayer")
-			&& chengyu->hasSkill("shefu") && !chengyu->getPile("ambush").isEmpty();
+		return !chengyu->hasFlag("CurrentPlayer") && !chengyu->getPile("ambush").isEmpty();
 	}
 };
 
@@ -12365,7 +12365,8 @@ public:
 					room->fillAG(ag_ids, nullptr, QList<int>(), player, xingluan);
 					int id = room->askForAG(player, ag_ids, true, xingluan);
 					room->clearAG();
-					room->obtainCard(player, id, true);
+					if(id>=0)
+						room->obtainCard(player, id, true);
 				}
 			}
 			return false;
@@ -21569,7 +21570,7 @@ YanliangCard::YanliangCard()
 	mute = true;
 }
 
-bool YanliangCard::targetFilter(const QList<const Player*> &targets, const Player*from, const Player*to) const
+bool YanliangCard::targetFilter(const QList<const Player*> &targets, const Player*to, const Player*from) const
 {
 	return targets.isEmpty()&&from!=to&&to->hasLordSkill("yanliang");
 }
@@ -21587,7 +21588,7 @@ void YanliangCard::onUse(Room*room, CardUseStruct &use) const
 		}else
 			room->broadcastSkillInvoke("yanliang",-1,p);
 		use.from->skillInvoked("yanliang",0,p);
-		room->giveCard(use.from,p,this,getSkillName(),true);
+		room->giveCard(use.from,p,this,"yanliang",true);
 		Card*dc = Sanguosha->cloneCard("analeptic");
 		dc->setSkillName("_yanliang");
 		if(use.from->isAlive()&&use.from->canUse(dc))
@@ -30537,10 +30538,10 @@ public:
 	}
 };
 
-class Zhiyi : public TriggerSkill
+class OLZhiyi : public TriggerSkill
 {
 public:
-	Zhiyi() : TriggerSkill("zhiyi")
+	OLZhiyi() : TriggerSkill("olzhiyi")
 	{
 		events << CardsMoveOneTime;
 	}
@@ -30548,7 +30549,7 @@ public:
 	{
 		if(event==CardsMoveOneTime){
 			CardsMoveOneTimeStruct move = data.value<CardsMoveOneTimeStruct>();
-			if(move.to_place==Player::PlaceHand&&move.to!=move.from&&player->getMark("zhiyiBan-Clear")<1){
+			if(move.to_place==Player::PlaceHand&&move.to!=move.from&&player->getMark("olzhiyiBan-Clear")<1){
 				if(move.to==player||move.from==player){
 					bool has = false;
 					foreach(int id, move.card_ids){
@@ -30562,9 +30563,9 @@ public:
 						}
 					}
 					if(has){
-						ServerPlayer*p = room->askForPlayerChosen(player,room->getAlivePlayers(),objectName()+"$-1","zhiyi0",true,true);
+						ServerPlayer*p = room->askForPlayerChosen(player,room->getAlivePlayers(),objectName()+"$-1","olzhiyi0",true,true);
 						if(p){
-							player->addMark("zhiyiBan-Clear");
+							player->addMark("olzhiyiBan-Clear");
 							p->drawCards(1,objectName());
 						}
 					}
@@ -31420,7 +31421,7 @@ OLCcxhPackage::OLCcxhPackage()
 
 	General*tangtang = new General(this, "tangtang", "qun", 3, false);
 	tangtang->addSkill(new Zexing);
-	tangtang->addSkill(new Zhiyi);
+	tangtang->addSkill(new OLZhiyi);
 
 
 

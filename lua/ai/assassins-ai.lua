@@ -233,7 +233,6 @@ sgs.ai_skill_cardask["@jieyuan-decrease"] = function(self,data)
 		end
 	end
 	if self:needToLoseHp(self.player,damage.from,damage.card) and damage.damage<=1 then return "." end
-	if self:needToLoseHp(self.player,damage.from,damage.card) and damage.damage<=1 then return "." end
 	for _,card in sgs.list(cards)do
 		if self.player:getMark("jieyuan_renegade-Keep")>0 then return "$"..card:getEffectiveId() end
 		if card:isRed() then return "$"..card:getEffectiveId() end

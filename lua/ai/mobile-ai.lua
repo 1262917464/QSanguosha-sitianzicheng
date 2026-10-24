@@ -2433,11 +2433,11 @@ end
 sgs.ai_skill_playerchosen.mobilemoumingzhe = function(self,targets)
 	targets = sgs.QList2Table(targets)
 	self:sort(targets,"defense")
-	if xuLiMax(self.player) > 0 and self.player:getMark("&charge_num") < xuLiMax(self.player) then
+	if getChargeMax(self.player) > 0 and self.player:getMark("&charge_num") < getChargeMax(self.player) then
 		return self.player
 	end
 	for _,friend in ipairs(targets)do
-		if self:isFriend(friend) and xuLiMax(friend) > 0 and friend:getMark("&charge_num") < xuLiMax(friend) then
+		if self:isFriend(friend) and getChargeMax(friend) > 0 and friend:getMark("&charge_num") < getChargeMax(friend) then
             return friend
 		end
 	end
@@ -5816,10 +5816,201 @@ sgs.ai_skill_use["@@zhanshi"] = function(self,prompt)
 	end
 end
 
+sgs.ai_skill_invoke.mobilejieyuan = function(self,data)
+	return true
+end
 
+sgs.ai_skill_choice.mobilejieyuan = function(self,choices,data)
+	local damage = data:toDamage()
+	local items = choices:split("+")
+	if(self:isFriend(damage.to))then
+		return items[1]
+	end
+	if(self:isEnemy(damage.to))then
+		if(self:canDraw() and self:isWeak())then
+			return items[#items]
+		end
+		return items[2]
+	end
+	return items[1]
+end
 
+sgs.ai_skill_invoke.mobilefenxin = function(self,data)
+	return true
+end
 
+sgs.ai_skill_choice.mobilefenxin = function(self,choices,data)
+	local items = choices:split("+")
+	if(#self.friends<#self.enemies)then
+		return items[2]
+	end
+	return items[1]
+end
 
+-- mobilemouhongyuan 分支A 的 askForPlayersChosen 已有等价实现(L2421),此处不再重复定义
+
+-- mobilemouhongyuan 分支B: 其他角色一次性失去 2 张以上手牌/装备时,可让该角色补牌。
+--                          收益全在对方身上且要消耗蓄力,只对自己的队友做
+sgs.ai_skill_invoke.mobilemouhongyuan = function(self,data)
+	local to = data:toPlayer()
+	if not to or to==self.player then return false end
+	if self.player:getMark("&charge_num")<1 then return false end
+	return self:isFriend(to)
+end
+
+-- mobilemoushensu: 回合开始可用一次无视距离的虚拟杀,代价是按所选项跳过对应阶段,
+--                  且选到 mobilemoushensu2 的组合还会翻面。本来就打不出杀时才划算
+sgs.ai_skill_invoke.mobilemoushensu = function(self,data)
+	if #self.enemies<1 then return false end
+	if self:getCardsNum("Slash")>0 then
+		for _,ep in sgs.list(self.enemies)do
+			if self.player:canSlash(ep,false) then return false end
+		end
+	end
+	return true
+end
+
+-- 跳过摸牌+出牌即能满足输出需求,避免选 2 导致翻面
+sgs.ai_skill_choice.mobilemoushensu = function(self,choices,data)
+	local items = choices:split("+")
+	for _,c in sgs.list(items)do
+		if c=="mobilemoushensu3" then return c end
+	end
+	for _,c in sgs.list(items)do
+		if c=="mobilemoushensu1" then return c end
+	end
+	for _,c in sgs.list(items)do
+		if c=="cancel" then return c end
+	end
+	return items[#items]
+end
+
+-- 虚拟杀本身不需要手牌,选一个还没被本回合限制过的敌人
+sgs.ai_skill_use["@@mobilemoushensu"] = function(self,prompt)
+	if prompt~="mobilemoushensu0" then return "." end
+	local slash = dummyCard("slash")
+	if not slash then return "." end
+	self:sort(self.enemies,"defense")
+	for _,ep in sgs.list(self.enemies)do
+		if ep:getMark("mobilemoushensuBan-Clear")<1
+		and self.player:canSlash(ep,slash)
+		then return "@MobileMouShensuCard=.->"..ep:objectName() end
+	end
+	return "."
+end
+
+-- mobilemouzhengzi: 自己回合结束且本回合累计伤害>=体力时,回 1 血/翻回正面/解除连环,无代价
+sgs.ai_skill_invoke.mobilemouzhengzi = function(self,data)
+	return self.player:isWounded() or not self.player:faceUp() or self.player:isChained()
+end
+
+--[[ ===== 以下技能的「取舍」原先没有 AI,会退化成 askForChoice 的随机选择一个选项 ===== ]]
+
+-- yance(厌策): 同一个键承担两次不同的取舍
+sgs.ai_skill_choice.yance = function(self,choices,data)
+	local items = choices:split("+")
+	if table.contains(items,"yance1") then
+		-- yance1:直接从牌堆里挑一张锦囊拿到手,稳赚不赔
+		-- yance2:押注接下来若干张被使用牌的属性,押中一次摸一张,全中还有额外奖励
+		if self.player:getHp()<=1 then return "yance1" end
+		return "yance2"
+	end
+	-- 押注阶段:每有一张牌被使用就消耗一次押注(不论是否押中),
+	-- 基本牌是场上被使用次数最多的类别,全押基本牌最容易全部命中
+	if table.contains(items,"BasicCard") then return "BasicCard" end
+	if table.contains(items,"red") then return "red" end
+	return items[1]
+end
+
+-- xichang: 开局固定的三选一,之后一直生效
+--   guidian 每次攒够若干张「明置」牌后可以永久加摸牌数/用牌次数/手牌上限/回血
+--   dongjiao 自己回合用基本牌造成伤害时伤害 +1(每清理周期一次)
+--   xiuge    自己回合可以把任意牌当成【杀】【闪】【桃】【酒】来用
+sgs.ai_skill_choice.xichang = function(self,choices,data)
+	local items = choices:split("+")
+	-- xiuge 每个清理周期都能稳定变现;dongjiao 需要主动用基本牌杀到人才有用;
+	-- guidian 的收益要等攒够「明置」牌,人数越多触发越慢
+	if table.contains(items,"xiuge") then return "xiuge" end
+	if table.contains(items,"dongjiao") then return "dongjiao" end
+	return items[1]
+end
+
+-- guidian: 攒够「明置」牌之后的奖励四选一
+--   1 每次摸牌阶段多摸 1 张   2 额外用牌次数   3 手牌上限 +1   4 回 1 点体力
+sgs.ai_skill_choice.guidian = function(self,choices,data)
+	local items = choices:split("+")
+	if self.player:isWounded() and table.contains(items,"4") then return "4" end
+	if table.contains(items,"1") then return "1" end
+	if table.contains(items,"3") then return "3" end
+	return items[1]
+end
+
+-- weizhuang(伪装): 把一张牌当成 user_string 里列出来的某张牌来使用,
+--   每种牌名每清理周期只能用一次,choices 全是牌名
+sgs.ai_skill_choice.weizhuang = function(self,choices,data)
+	local items = choices:split("+")
+	if self.player:isWounded() then
+		for _,cn in ipairs({"peach","analeptic"})do
+			if table.contains(items,cn) then return cn end
+		end
+	end
+	if table.contains(items,"slash") then
+		for _,p in sgs.list(self.enemies)do
+			if self.player:distanceTo(p)<=self.player:getAttackRange() then return "slash" end
+		end
+	end
+	for _,cn in ipairs({"analeptic","jink","nullification","peach"})do
+		if table.contains(items,cn) then return cn end
+	end
+	return items[1]
+end
+
+-- shouyue: 指定目标后,若对方处于连环或背面朝上状态才需要二选一
+--   shouyue1 自己摸 1 张,并让对方获得「琴音」(已经有就改为对方也摸 1 张)
+--   shouyue2 把它恢复成连环解除 + 翻回正面
+sgs.ai_skill_choice.shouyue = function(self,choices,data)
+	local ok,to = pcall(function() return data:toPlayer() end)
+	-- 目标是自己人时才值得把它身上的负面状态清掉
+	if ok and to and to~=self.player and self:isFriend(to) then return "shouyue2" end
+	return "shouyue1"
+end
+
+-- dieyin(叠音): 使用之后自己会被翻面,并在本回合里插入一个额外的阶段。
+--   编号 1~6 分别对应 开始/判定/摸牌/出牌/弃牌/结束,多一个出牌阶段价值最大
+sgs.ai_skill_choice.dieyin = function(self,choices,data)
+	local items = choices:split("+")
+	if table.contains(items,"phase4") then return "phase4" end
+	if table.contains(items,"phase3") then return "phase3" end
+	return items[1]
+end
+
+-- stgongli: 开局选出若干种牌类别作为「禁用」。清影要求对方交出【杀】时,
+--           被禁类别的牌对方不能勾选;若对方身上可勾选的牌全被禁掉,连提供都做不到
+sgs.ai_skill_choice.stgongli = function(self,choices,data)
+	local items = choices:split("+")
+	-- 手牌以基本牌居多,按常见程度依次禁
+	for _,cn in ipairs({"basic","trick","equip"})do
+		if table.contains(items,cn) then return cn end
+	end
+	return items[1]
+end
+
+-- cjgongli: 开局选若干种花色,之后自己出牌时用到这些花色的手牌,
+--           都能触发「顺颐」把同花色手牌收作筹码换摸牌(红桃本来就默认能触发)
+sgs.ai_skill_choice.cjgongli = function(self,choices,data)
+	local items = choices:split("+")
+	local cards = self.player:getCards("he")
+	local best,bn = nil,-1
+	for _,sn in ipairs(items)do
+		local n = 0
+		for _,c in sgs.list(cards)do
+			if c:getSuitString()==sn then n = n+1 end
+		end
+		if n>bn then best,bn = sn,n end
+	end
+	-- 手上哪个花色最多就先把它加上,触发机会最大
+	return best or items[1]
+end
 
 
 

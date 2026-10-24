@@ -285,17 +285,15 @@ public:
         qsrand(qsanRandomSeed());
 
         QStringList all_generals = Sanguosha->getLimitedGeneralNames();
-        QList<ServerPlayer *> players = room->getAllPlayers();
-        foreach (ServerPlayer *player, players) {
-            all_generals.removeOne(player->getGeneralName());
+        foreach (ServerPlayer *p, room->getAlivePlayers()) {
+            all_generals.removeOne(p->getGeneralName());
         }
 
         if (need_trans) {
             QString new_lord;
 
             do {
-                int seed = qrand() % all_generals.length();
-                new_lord = all_generals[seed];
+                new_lord = all_generals[qrand() % all_generals.length()];
             } while (boss_banlist.contains(new_lord));
 
             room->changeHero(player, new_lord, false);
@@ -304,9 +302,7 @@ public:
 
         QStringList all_skills;
         foreach (QString one, all_generals) {
-            const General *general = Sanguosha->getGeneral(one);
-            QList<const Skill *> skills = general->findChildren<const Skill *>();
-            foreach (const Skill *skill, skills) {
+            foreach (const Skill *skill, Sanguosha->getGeneral(one)->findChildren<const Skill *>()) {
                 if (!skill->isLordSkill() && !skill->inherits("SPConvertSkill")) {
                     if (dummy_skills.contains(skill->objectName()))
                         continue;
@@ -335,10 +331,9 @@ public:
 
     bool hasSameSkill(Room *room, QString skill_name) const
     {
-        foreach (ServerPlayer *player, room->getAllPlayers()) {
-            QList<const Skill *> skills = player->getVisibleSkillList();
-            const Skill *skill = Sanguosha->getSkill(skill_name);
-            if (skills.contains(skill))
+		const Skill *skill = Sanguosha->getSkill(skill_name);
+        foreach (ServerPlayer *p, room->getAlivePlayers()) {
+            if (p->getVisibleSkillList().contains(skill))
                 return true;
         }
 
@@ -347,9 +342,7 @@ public:
 
     void removeLordSkill(ServerPlayer *player) const
     {
-        const General *lord = Sanguosha->getGeneral(player->getGeneralName());
-        QList<const Skill *> lord_skills = lord->findChildren<const Skill *>();
-        foreach (const Skill *skill, lord_skills) {
+        foreach (const Skill *skill, player->getGeneral()->findChildren<const Skill *>()) {
             if (skill->isLordSkill())
                 player->getRoom()->detachSkillFromPlayer(player, skill->objectName());
         }
@@ -364,8 +357,7 @@ public:
         log.from = lord;
         room->sendLog(log);
 
-        QList<ServerPlayer *> players = room->getOtherPlayers(lord);
-        foreach (ServerPlayer *player, players) {
+        foreach (ServerPlayer *player, room->getOtherPlayers(lord)) {
             JudgeStruct judge;
             judge.pattern = "Peach,Analeptic";
             judge.good = true;
@@ -496,8 +488,7 @@ public:
                         room->acquireSkill(player, "paoxiao");
                     }
 
-                    QList<const Card *> judges = player->getCards("j");
-                    foreach(const Card *card, judges)
+                    foreach(const Card *card, player->getCards("j"))
                         room->throwCard(card->getEffectiveId(), nullptr);
                 }
             }

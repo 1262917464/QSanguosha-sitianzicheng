@@ -1809,7 +1809,7 @@ sgs.ai_skill_use["@@yinmou!"] = function(self,prompt)
 		for i,p in sgs.list(self.friends)do
 			if p:getMark("yinmouNum-Clear")>0 and self:canDraw(p)
 			and p:getMark("yinmouNum-Clear")>=p:getHandcardNum() then
-				return "@YinmouCard="..cs[1]:toString()..":"..p:objectName()
+				return "@YinmouCard="..cs[1]:toString().."->"..p:objectName()
 			end
 		end
 	else
@@ -1817,7 +1817,7 @@ sgs.ai_skill_use["@@yinmou!"] = function(self,prompt)
 		for i,p in sgs.list(self.enemies)do
 			if p:getMark("yinmouNum-Clear")>0
 			and p:getMark("yinmouNum-Clear")>=p:getHandcardNum() then
-				return "@YinmouCard="..cs[3]:toString()..":"..p:objectName()
+				return "@YinmouCard="..cs[3]:toString().."->"..p:objectName()
 			end
 		end
 	end
@@ -2439,12 +2439,413 @@ end
 sgs.ai_use_value.YizhiCard = 5.4
 sgs.ai_use_priority.YizhiCard = 6.8
 
+sgs.ai_skill_invoke.xisong = function(self,data)
+    local tp = data:toPlayer()
+	return self:isEnemy(tp)
+end
 
+sgs.ai_skill_use["@@xisong"] = function(self,prompt)
+	local cs = {}
+	for _,id in sgs.list(self.player:getTag("xisongForAI"):toIntList())do
+		table.insert(cs,sgs.Sanguosha:getCard(id))
+	end
+	self:sortByUseValue(cs)
+	for i,c in sgs.list(cs)do
+		local d = self:aiUseCard(c)
+		if d.card then
+			local tps = {}
+			for _,p in sgs.qlist(d.to)do
+				table.insert(tps,p:objectName())
+			end
+			return d.card:toString().."->"..table.concat(tps,"+")
+		end
+	end
+end
 
+sgs.ai_skill_cardask["fanglang0"] = function(self,data)
+	return true
+end
 
+-- shugang: 判定之后连挑两次数(见 6993 附近的 ShugangLimit)
+--   1 = 本轮不能使用判定牌;2 = 所有拥有同名技能者本轮不能使用某个点数区间的手牌;
+--   3 = 本轮获得「行殇」并让后续的 DianlunCard 效果翻倍
+sgs.ai_skill_choice.shugang = function(self,choices,data)
+	local items = choices:split("+")
+	if table.contains(items,"1") or table.contains(items,"2") or table.contains(items,"3") then
+		-- 只有 3 有收益,先抢到手;剩下的一档是必须要吃的限制,
+		-- 1 只锁一张牌,比 2 锁一整段点数便宜得多
+		for _,cn in ipairs({"3","1","2"})do
+			if table.contains(items,cn) then return cn end
+		end
+	end
+	for _,cn in ipairs({"fire_slash","thunder_slash","slash","fire_attack","duel"})do
+		if table.contains(items,cn) then return cn end
+	end
+	return items[1]
+end
 
+-- chongzhu: 成为某张牌的目标后三选一
+--   chongzhu1  下一张牌不受使用次数限制
+--   chongzhu2  摸 2 张牌(每轮一次)
+--   chongzhu3  下一次自己使用的牌指定自己为目标时,把自己移出目标并对另一个目标造成 1 点伤害
+sgs.ai_skill_choice.chongzhu = function(self,choices,data)
+	local items = choices:split("+")
+	-- chongzhu3 只对「自己这张牌以自己为目标」的情形有用,适用范围太窄
+	for _,cn in ipairs({"chongzhu2","chongzhu1","chongzhu3"})do
+		if table.contains(items,cn) then return cn end
+	end
+	return items[1]
+end
 
+-- zhenting: 二选一
+--   zhenting1 让一名角色回 1 点体力并摸 1 张
+--   zhenting2 让一名角色从相关弃牌里挑 2 张拿到手
+--   具体给谁由随后的 askForPlayerChosen 决定,这里只挑更有价值的那一档
+sgs.ai_skill_choice.zhenting = function(self,choices,data)
+	local items = choices:split("+")
+	for _,cn in ipairs({"zhenting1","zhenting2"})do
+		if table.contains(items,cn) then return cn end
+	end
+	return items[1]
+end
 
+-- saying: 挑一个还没用过的牌名,把这张牌当成它使用;
+--   挑到桃/酒时这张牌会回到手里,挑别的则是直接当作该牌打出
+sgs.ai_skill_choice.saying = function(self,choices,data)
+	local items = choices:split("+")
+	local pattern = sgs.Sanguosha:getCurrentCardUsePattern()
+	if type(pattern)=="string" then
+		pattern = pattern:lower()
+		for _,cn in ipairs(items)do
+			if cn:lower()==pattern then return cn end
+		end
+	end
+	if self.player:isWounded() then
+		for _,cn in ipairs({"peach","analeptic"})do
+			if table.contains(items,cn) then return cn end
+		end
+	end
+	for _,cn in ipairs({"slash","snatch","dismantlement","duel","fire_attack","nullification","jink"})do
+		if table.contains(items,cn) then return cn end
+	end
+	return items[#items]
+end
+
+-- xisong: 出牌阶段结束后猜目标手里的一张牌 —— 依次报类别、花色、点数,
+--   三项全中才会把那张牌弃掉。这里猜的是自己的分配{in}时看不到的手牌
+sgs.ai_skill_choice.xisong = function(self,choices,data)
+	local items = choices:split("+")
+	-- 手牌里基本牌通常最多,所以类别押 basic
+	if table.contains(items,"basic") then return "basic" end
+	-- 四个花色在牌堆里基本均分,而绝大多数【杀】是黑桃,花色押黑桃
+	if table.contains(items,"spade") then return "spade" end
+	-- 点数没有可参考的分布差异,留给随机
+	return items[math.random(1,#items)]
+end
+
+-- duhai: 别人对你使用牌之后,给对方指定一个花色。
+--   对方回合结束时,手里每有一种被指定了的花色就流失 1 点体力
+sgs.ai_skill_choice.duhai = function(self,choices,data)
+	local items = choices:split("+")
+	-- 手牌内容看不到,只能押最容易留在手里的花色:
+	-- 【杀】是手牌里最常见的牌,而其中绝大多数是黑桃
+	for _,cn in ipairs({"spade","heart","club","diamond"})do
+		if table.contains(items,cn) then return cn end
+	end
+	return items[1]
+end
+
+-- jiufa: 累计使用过 9 种不同牌名之后,可以亮出牌堆顶 9 张,
+--        拿走其中所有「点数撞对了」的牌,其余全部弃掉(并把记录清零)。
+--        9 张随机牌几乎必然有点数重复,所以基本是净收益
+sgs.ai_skill_invoke.jiufa = function(self,data)
+	return true
+end
+
+-- hengwu: 自己实际用掉/打出一张牌,且手里没有同花色的牌时,
+--         可以摸「场上该花色装备数」张,无代价
+sgs.ai_skill_invoke.hengwu = function(self,data)
+	return true
+end
+
+-- thshenduan: 拼点中若有人的拼点牌点数为 13,可以让自己和那个人各从牌堆抽 1 张。
+--             data 是那个受益者,等于也要给对方一张,所以只对自己人发动
+sgs.ai_skill_invoke.thshenduan = function(self,data)
+	local to = data:toPlayer()
+	return to and self:isFriend(to)
+end
+
+--[[ ===== 以下技能的「取舍」原先没有 AI,会退化成 askForChoice 的随机选择一个选项 ===== ]]
+
+-- chaozhen: 濒死或准备阶段,从两处方池里挑一处,取其中「点数最小」的一张牌;
+--   那张牌点数为 1 就回 1 点体力,否则要减 1 点体力上限
+sgs.ai_skill_choice.chaozhen = function(self,choices,data)
+	-- 选项 1 = 全场判定区+装备区,选项 2 = 整个摸牌堆
+	-- 取的是池子里点数最小的牌,池子越大越可能包含点数 1(A)
+	local items = choices:split("+")
+	if table.contains(items,"2") then return "2" end
+	return items[1]
+end
+
+-- dixian: ① 报一个数 n,若摸牌堆里存在点数小于 n 的牌,
+--            就把摸牌堆+弃牌堆里所有点数为 13 的牌全部拿到手
+--         ② 否则摸 n 张牌,并获得 「点数 ≤ n 的牌本回合不限次数」 的标记
+sgs.ai_skill_choice.dixian = function(self,choices,data)
+	-- 分支①的结果与 n 无关(都是那堆 K),n 只在分支②里决定收益大小,
+	-- 所以报最大的 13:最差也就和别的选项一样拿 K,一旦进入分支②就是全场不限次数
+	local items = choices:split("+")
+	if table.contains(items,"13") then return "13" end
+	return items[#items]
+end
+
+--[[ ===== 以下技能的「取舍」原先没有 AI,会退化成 askForChoice 的随机选择一个选项 ===== ]]
+
+-- 这几个技能都是「把一张牌当成某个牌名的牌来用」,统一按同样的规则挑最有价值的那个牌名
+local function tenyear_xd_pickcardname(self,items)
+	local pattern = sgs.Sanguosha:getCurrentCardUsePattern()
+	if type(pattern)=="string" then
+		pattern = pattern:lower()
+		for _,cn in ipairs(items)do
+			if cn:lower()==pattern then return cn end
+		end
+	end
+	if self.player:isWounded() then
+		for _,cn in ipairs({"peach","analeptic"})do
+			if table.contains(items,cn) then return cn end
+		end
+	end
+	for _,cn in ipairs({"slash","snatch","dismantlement","duel","fire_attack","nullification","jink"})do
+		if table.contains(items,cn) then return cn end
+	end
+	return items[#items]
+end
+
+-- zhenyu: 先横置一名角色,然后挑一个牌名把这张牌用出去
+sgs.ai_skill_choice.zhenyu = function(self,choices,data)
+	return tenyear_xd_pickcardname(self,choices:split("+"))
+end
+
+-- lingshu: 挑一个牌名把这张牌用出去
+sgs.ai_skill_choice.lingshu = function(self,choices,data)
+	return tenyear_xd_pickcardname(self,choices:split("+"))
+end
+
+-- juxi: 从可选的输出型牌里挑一个牌名,随后把它用出去
+sgs.ai_skill_choice.juxi = function(self,choices,data)
+	local items = choices:split("+")
+	-- 属性杀收益最高,其次普通杀,再次需要看目标的火攻/决斗
+	for _,cn in ipairs({"fire_slash","thunder_slash","slash","fire_attack","duel"})do
+		if table.contains(items,cn) then return cn end
+	end
+	return items[1]
+end
+
+--[[ ===== 以下技能的「取舍」原先没有 AI,会退化成 askForChoice 的随机选择一个选项 ===== ]]
+
+-- 挑一个「AI 认识」的技能 —— 有 ai_skill_invoke / ai_skill_choice / ai_skill_use_func
+--   之类条目的技能,拿到手才知道怎么用;完全没有条目的技能等于白拿
+local function tenyear_xd_pickknownskill(items)
+	for _,cn in ipairs(items)do
+		for _,tb in ipairs({"ai_skill_invoke","ai_skill_choice","ai_skill_use_func","ai_skill_use","ai_skill_cardchosen"})do
+			if sgs[tb][cn] then return cn end
+		end
+	end
+	return items[1]
+end
+
+-- tenyearfuhan: 从一个蜀势力武将的技能里挑一个学到手,可以重复挑直到不想继续
+sgs.ai_skill_choice.tenyearfuhan = function(self,choices,data)
+	return tenyear_xd_pickknownskill(choices:split("+"))
+end
+
+-- huandao: 随机获得一个技能之后,要把自己身上一个已有的技能永久去掉。
+--   选项形如 "1=<技能名>",所以要挑一个本来 AI 就用不起来的技能来放弃
+sgs.ai_skill_choice.huandao = function(self,choices,data)
+	local items = choices:split("+")
+	local names = {}
+	for _,it in ipairs(items)do
+		local nm = it:split("=")
+		names[#names+1] = nm[#nm]
+	end
+	for i,cn in ipairs(names)do
+		local known = false
+		for _,tb in ipairs({"ai_skill_invoke","ai_skill_choice","ai_skill_use_func","ai_skill_use","ai_skill_cardchosen"})do
+			if sgs[tb][cn] then known = true break end
+		end
+		if not known then return items[i] end
+	end
+	return items[1]
+end
+
+--[[ ===== 以下技能的「取舍」原先没有 AI,会退化成 askForChoice 的随机选择一个选项 ===== ]]
+
+-- lishi: 回合结束阶段,每消耗 1 点 &thlin 可以发给一名其他角色一个 lishi 标记(共 5 种),
+--   第一次必须选,之后可以 cancel 收手。其中 lishi2 会让那个角色在自己判定阶段
+--   给自己贴 2 张延时锦囊(对自己是惩罚),所以优先把 lishi2 发给对手,然后收手
+sgs.ai_skill_choice.lishi = function(self,choices,data)
+	local items = choices:split("+")
+	if table.contains(items,"cancel") then return "cancel" end
+	if table.contains(items,"lishi2") then return "lishi2" end
+	return items[1]
+end
+
+-- lishi2: 拿到 lishi2 标记的角色,在自己判定阶段要从 闪电/乐不思蜀/兵粮寸断 里挑 2 张贴自己头上
+--   三选二,没挑到的那张就躲过去了。闪电不中就是 3 点雷伤、可能直接死,最危险,所以绕着它走
+sgs.ai_skill_choice.lishi2 = function(self,choices,data)
+	local items = choices:split("+")
+	if not table.contains(items,"lightning") then return items[1] end
+	for _,cn in ipairs({"indulgence","supply_shortage"})do
+		if table.contains(items,cn) then return cn end
+	end
+	return items[1]
+end
+
+-- qinqiang: 本回合连续使用同颜色的手牌达到 2 张以上时可以发动,二选一:
+--   qinqiang1  本次用牌额外造成 (连续张数-1) 点伤害
+--   qinqiang2  直接摸 (连续张数-1) 张
+--   两者每清理周期各只能用一次
+sgs.ai_skill_invoke.qinqiang = function(self,data)
+	return true
+end
+
+-- 选项在服务端是 "qinqiang1=N" / "qinqiang2=N" 的形式,按前缀判断更稳
+sgs.ai_skill_choice.qinqiang = function(self,choices,data)
+	local items = choices:split("+")
+	local use = data:toCardUse()
+	local harmful,hit_enemy = false,false
+	if use and use.card then
+		local cn = use.card:objectName()
+		harmful = use.card:isKindOf("Slash") or use.card:isKindOf("Duel")
+			or use.card:isKindOf("FireAttack") or use.card:isKindOf("ArcheryAttack")
+			or use.card:isKindOf("SavageAssault")
+		for _,to in sgs.list(use.to)do
+			if not self:isFriend(to) then hit_enemy = true break end
+		end
+	end
+	if harmful and hit_enemy then
+		for _,c in ipairs(items)do
+			if c:startsWith("qinqiang1") then return c end
+		end
+	end
+	for _,c in ipairs(items)do
+		if c:startsWith("qinqiang2") then return c end
+	end
+	return items[1]
+end
+
+-- yizhen: 受到他人伤害后可以互相「入阵」——我从对方手里选一张弃掉,对方也从我手里选一张弃掉;
+--         若这两张颜色相同,两张都归我(等于白赚对方一张)。
+--         颜色不同时只是 1 换 1,所以只挑自己手上有废牌可丢的时候用
+sgs.ai_skill_invoke.yizhen = function(self,data)
+	local from = data:toPlayer()
+	if not from or from==self.player then return false end
+	if self:isFriend(from) then return false end
+	if from:isKongcheng() or self.player:isKongcheng() then return false end
+	local valuable = 0
+	for _,c in sgs.list(self.player:getHandcards())do
+		if self:isValuableCard(c) then valuable = valuable+1 end
+	end
+	if valuable>=self.player:getHandcardNum() then return false end
+	return true
+end
+
+--[[ ===== 以下技能的「取舍」原先没有 AI,会退化成 askForChoice 的随机选择一个选项 ===== ]]
+
+-- quzhou: 逐张翻开牌堆顶的牌积累起来;翻出【杀】则全部弃掉(但可以把它用出去),
+--   在翻之前随时可以收手,把已经积累的牌全部拿到手(上限是人数-1 张)
+sgs.ai_skill_choice.quzhou = function(self,choices,data)
+	-- 杀了以后才是处罚,累计到 3 张左右收手收益最大;
+	-- 这里拿不到「已经积累了几张」,而一直翻下去的期望收益也高于第一张就收手
+	local items = choices:split("+")
+	if table.contains(items,"quzhou1") then return "quzhou1" end
+	return items[1]
+end
+
+-- zhanpan: 没有额外消耗花色的那次,直接按选择摸牌
+sgs.ai_skill_choice.zhanpan = function(self,choices,data)
+	-- 摸牌数就是报的数,没有副作用,报最大
+	local items = choices:split("+")
+	if table.contains(items,"3") then return "3" end
+	return items[#items]
+end
+
+-- jibian: 拼点时可以让自己的点数 -n,换摸 n 张牌(n=1/2/3)
+sgs.ai_skill_choice.jibian = function(self,choices,data)
+	-- 点数减得越多越容易输掉拼点,所以在「还能赢」的前提下尽量报大的数
+	local ok,pindian = pcall(function() return data:toPindian() end)
+	if ok and pindian then
+		local amFrom = pindian.from and pindian.from:objectName()==self.player:objectName()
+		local mine = amFrom and pindian.from_number or pindian.to_number
+		local his = amFrom and pindian.to_number or pindian.from_number
+		if type(mine)=="number" and type(his)=="number" then
+			for n = 3,1,-1 do
+				if mine-n>=1 and mine-n>his then return tostring(n) end
+			end
+			-- 怎么都赢不了,不如多摸 3 张
+			return "3"
+		end
+	end
+	return "1"
+end
+
+-- shugang: 这个名字被两个不同的技能共用,按选项内容区分
+--   ① 从一个actor的输出型牌里挑一个牌名把它用出去(Zhiwang 那条)
+--   ② 判定之后连挑两次数:1 = 本轮不能使用判定牌、2 = 所有同名技能者本轮
+--      不能使用某个点数区间的手牌、3 = 本轮获得「行殇」并且强化后续效果
+sgs.ai_skill_choice.shugang = function(self,choices,data)
+	local items = choices:split("+")
+	if table.contains(items,"1") or table.contains(items,"2") or table.contains(items,"3") then
+		-- 3 是唯一有收益的一档,先抢;剩下只能吃限制,1 只限一张牌、比 2 轻
+		for _,cn in ipairs({"3","1","2"})do
+			if table.contains(items,cn) then return cn end
+		end
+	end
+	for _,cn in ipairs({"fire_slash","thunder_slash","slash","fire_attack","duel"})do
+		if table.contains(items,cn) then return cn end
+	end
+	return items[1]
+end
+
+--[[ ===== 以下技能的「取舍」原先没有 AI,会退化成 askForChoice 的随机选择一个选项 ===== ]]
+
+-- hengye: 每回合叠一个自身增益(每种最多 3 次):
+--   hengye1 摸牌阶段多摸 +N、hengye2 杀次数 +1、hengye3 攻击距离 +1、hengye4 手牌上限 +1
+--   给不出绝对优劣,按「进攻 > 补给 > 距离 > 容错」的通用优先叠
+sgs.ai_skill_choice.hengye = function(self,choices,data)
+	local items = choices:split("+")
+	for _,cn in ipairs({"hengye2","hengye1","hengye3","hengye4"})do
+		if table.contains(items,cn) then return cn end
+	end
+	return items[1]
+end
+
+-- hongce2: 从所有单体锦囊里挑一个牌名,紧接着就把它用出去
+sgs.ai_skill_choice.hongce2 = function(self,choices,data)
+	local items = choices:split("+")
+	-- 干扰/输出优先:顺手 > 拆桥 > 火攻 > 决斗 > 借刀 > 无中 > 乐 > 兵粮
+	for _,cn in ipairs({"snatch","dismantlement","fire_attack","duel","collateral","ex_nihilo","indulgence","supply_shortage"})do
+		if table.contains(items,cn) then return cn end
+	end
+	return items[1]
+end
+
+-- zhenjian: 给一名角色指定一个非延时锦囊的牌名;他之后用「同名」锦囊就摸 1 张,用别的锦囊则可改它的目标
+--   指定给盟友,挑最常见的无中生有,让他经常白摸 1 张
+sgs.ai_skill_choice.zhenjian = function(self,choices,data)
+	local items = choices:split("+")
+	for _,cn in ipairs({"ex_nihilo","snatch","dismantlement","fire_attack","duel","collateral"})do
+		if table.contains(items,cn) then return cn end
+	end
+	return items[1]
+end
+
+-- shimou / junmou / yinmou: 游戏开始选技能形态(1_num / 2_num)。读完整段逻辑后,三者的 2 形态
+--   都有明显副作用或风险:shimou 的 2 形态会削「手牌最多的人」(自己牌多时反噬)、
+--   junmou 的 2 形态是铁索控制(不如 1 形态的火杀+摸牌稳)、yinmou 的 2 形态让受赠者弃牌(与送牌初衷相悖)。
+--   所以统一保留默认的 1 形态
+sgs.ai_skill_choice.shimou = function(self,choices,data) return "1_num" end
+sgs.ai_skill_choice.junmou = function(self,choices,data) return "1_num" end
+sgs.ai_skill_choice.yinmou = function(self,choices,data) return "1_num" end
 
 
 

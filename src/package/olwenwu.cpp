@@ -76,12 +76,12 @@ JinXiongzhiCard::JinXiongzhiCard()
 
 void JinXiongzhiCard::use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &) const
 {
-	room->removePlayerMark(source, "@jinxiongzhiMark");
 	room->doSuperLightbox(source, "jinxiongzhi");
+	room->removePlayerMark(source, "@jinxiongzhiMark");
 
 	while (source->isAlive()) {
 		QList<int> list = room->getNCards(1);
-		const Card *card = Sanguosha->getCard(list.first());
+		Card *card = Sanguosha->getCard(list.first());
 
 		LogMessage log;
 		log.type = "$ViewDrawPile";
@@ -89,14 +89,13 @@ void JinXiongzhiCard::use(Room *room, ServerPlayer *source, QList<ServerPlayer *
 		log.card_str = card->toString();
 		room->sendLog(log, source);
 		room->returnToTopDrawPile(list);
-		if(source->canUse(card)) {
+		if(card->isAvailable(source)) {
 			if (card->targetFixed()) {
 				room->useCard(CardUseStruct(card, source), true);
 			} else {
 				room->setPlayerMark(source, "jinxiongzhi_id-PlayClear", list.first());
 				room->notifyMoveToPile(source, list, "jinxiongzhi", true);
 				const Card *use_card = room->askForUseCard(source, "@@jinxiongzhi!", "@jinxiongzhi:" + card->objectName());
-				room->notifyMoveToPile(source, list, "jinxiongzhi", false);
 				if (!use_card) {
 					foreach (ServerPlayer *p, room->getAlivePlayers()) {
 						if (source->canUse(card, p)){

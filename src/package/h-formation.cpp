@@ -587,12 +587,12 @@ public:
 
     bool triggerable(const ServerPlayer *target) const
     {
-        return target != nullptr;
+        return target&&target->isAlive();
     }
 
     bool trigger(TriggerEvent triggerEvent, Room *room, ServerPlayer *player, QVariant &data) const
     {
-        if (triggerEvent == Damaged && player->isAlive()) {
+        if (triggerEvent == Damaged) {
 			foreach (ServerPlayer *yuji, room->findPlayersBySkillName(objectName())) {
 				if (player->askForSkillInvoke(objectName(),"choice:"+yuji->objectName(),yuji==player)) {
 					room->broadcastSkillInvoke(objectName());
@@ -634,11 +634,10 @@ public:
 						room->throwCard(id, objectName(), nullptr);
 	
 						LogMessage log;
+						log.type = "$CancelTargetNoUser";
 						if (use.from) {
 							log.type = "$CancelTarget";
 							log.from = use.from;
-						} else {
-							log.type = "$CancelTargetNoUser";
 						}
 						log.to = use.to;
 						log.arg = use.card->objectName();

@@ -183,24 +183,30 @@ yimiehaibf = sgs.CreateTargetModSkill{
     name = "#yimiehaibf",
 	distance_limit_func = function(self, from, card, to)
 		if card:getSkillName()=="yimiehai"
+		or card:getSkillName()=="tanzezhu"
+		or from:getMark("tanjifuBf_lun")>0
 		then return 999 end
 		return 0
 	end,
 	residue_func = function(self, from, card, to)
 		if card:getSkillName()=="yimiehai"
+		or card:getSkillName()=="tanzezhu"
+		or from:getMark("tanjifuBf_lun")>0
 		then return 999 end
 		local n = 0
 		if from:getPhase()==sgs.Player_Play then
-			local x = 0
 			for _,m in ipairs(from:getMarkNames())do
-				if m:startsWith("&manhuaibing+:+") and from:getMark(m)>0 then
-					x = tonumber(m:split("+")[3])-1
-				end
+				if m:startsWith("&manhuaibing+:+") and from:getMark(m)>0
+				then n = n+tonumber(m:split("+")[3])-1 end
 			end
-			n = n+x
 		end
 		return n
 	end,
+	extra_target_func = function(self,from,card)--目标数
+		if card:getSkillName()=="tanzezhu"
+		then return 9 end
+		return 0
+	end
 }
 yi_huatuo:addSkill(yimiehaibf)
 
@@ -245,6 +251,7 @@ yiqingjun = sgs.CreateTriggerSkill{
 					end
 					room:setTag("yiqingjunTo",ToData(tp))
 					tp:gainAnExtraTurn()
+					tp:gainAnExtraTurn(sgs.PhaseList(),false)
 					room:setPlayerMark(tp,"&yiqingjun",0)
 				end
 			end
@@ -324,15 +331,14 @@ yijugu = sgs.CreateTriggerSkill{
 						if i==1 then player:skillInvoked(self) end
 						room:doAnimate(1,player:objectName(),tp:objectName())
 						local ids = sgs.IntList()
-						for n=1,x do
+						for n=1,math.min(x,tp:getCardCount()) do
 							local id = room:askForCardChosen(player,tp,"he",self:objectName(),false,sgs.Card_MethodNone,ids,n>1)
 							if id<0 then break end
-							ids:append(id)
 							tp:addMark(id.."yijuguId-Clear")
-							if ids:length()>=tp:getCardCount() then break end
+							ids:append(id)
 						end
 						x = x-ids:length()
-						room:moveCardsInToDrawpile(player,ids,objectName(),1,true)
+						room:moveCardsInToDrawpile(player,ids,self:objectName(),1,true)
 						if x<1 or player:isDead() then break end
 					else
 						break
@@ -809,16 +815,6 @@ yiduibian = sgs.CreateTriggerSkill{
 yi_jiangguan:addSkill(yiduibian)
 
 
-
-
-
-
-
-
-
-
-
-
 sgs.LoadTranslationTable {
 	["shixinrumo_yi"] = "蚀心入魔·疑",
 	["demon"] = "魔",
@@ -905,7 +901,26 @@ sgs.LoadTranslationTable {
 	["yisigu"] = "似故",
 	[":yisigu"] = "出牌阶段限一次，你可以令一名其他角色进行一次判定并对其造成两次1点伤害，期间其根据判定结果视为拥有对应的“受到伤害后”的技能。",
 	["yikuxin0"] = "枯心：请选择任意张手牌展示",
-	["yikuxin1"] = "枯心：你可以点击取消获得这些牌或选择一名角色获得其未展示的牌",
+	["$yikuxin1"] = "枯心：你可以点击取消获得这些牌或选择一名角色获得其未展示的牌",
+	["$yikuxin1"] = "万山终尽，万山终竭，万世青史，终付北邙",
+	["$yikuxin2"] = "念孤少时亦以壮心入世，而今空余此枯心",
+	["$yisigu1"] = "叹诸君先孤而死，然孤先诸君而凋",
+	["$yisigu2"] = "往昔逝者如斯，梦里纷至沓来",
+	["$zhichi"] = "昔孤以不疑待公台，故招无妄之祸",
+	["$ganglie"] = "元让若终无愧于孤，何须窃汉官之嫌？",
+	["$fankui"] = "孤尝梦三马同槽而食之，仲达可解何意？",
+	["$yiji"] = "奉孝之计，成则成矣，败则孤万劫不复！",
+	["$oljieming"] = "孤与文若同路而来，奈何君竟弃孤先去！",
+	["$fangzhu"] = "子桓恒以伪心对孤，孤知此亦为诚也！",
+	["$sibei"] = "公与徒言尽忠于北，不过垂死以博孤怜耳！",
+	["$chengxiang"] = "仓舒尚幼便破衣蔽孤，及长又将有何为？",
+	["$zhiyu"] = "公达与孤帐中秘策，岂欲传之后世？",
+	["$jilei"] = "德祖欲假孤以显其才，孤岂会令之如愿？",
+	["$benyu"] = "仲德有捧日之兆，能成大业，何甘屈身事孤？",
+	["$chouce"] = "志才许孤山河功业，然竟殒身负孤！",
+	["$wuhun"] = "孤独不疑云长之忠义，只恨公忠不在孤！",
+	["~yi_caocao"] = "孤尝疑有生之荣，未尝疑有死之哀",
+	["$yi_caocao"] = "再追生之哀乐，唯此时方尽知之",
 
 }
 
@@ -2153,12 +2168,12 @@ chenbingqu = sgs.CreateTriggerSkill{
 						end
 						if #choices<1 then continue end
 						msg.from = p
-						msg.arg = room:askForChoice(p,self:objectName(),table.concat(choices,"+"),ToData((i<1 and tp or player)))
+						msg.arg = room:askForChoice(p,self:objectName(),table.concat(choices,"+"),ToData(tp))
 						p2cn[p:objectName()] = msg.arg
 						room:sendLog(msg)
 					end
 					for i,p in sgs.qlist(SPlayerList(player,tp))do
-						local cn = p2cn[(i<1 and tp:objectName() or player:objectName())]
+						local cn = p2cn[i<1 and tp:objectName() or player:objectName()]
 						room:setPlayerProperty(p,"chenbingquCn",ToData(cn))
 						room:askForUseCard(p,"@@chenbingqu!","chenbingqu1:"..cn)
 					end
@@ -2697,7 +2712,7 @@ chenyangbei = sgs.CreateTriggerSkill{
 	on_trigger = function(self,event,player,data,room)
 		if event==sgs.EventPhaseStart then
 			if player:getPhase()==sgs.Player_Finish or player:getPhase()==sgs.Player_Start then
-				if player:getMark("&chenyangbeiBan")<1 and player:askForSkillInvoke(self) then
+				if player:getMark("&chenyangbeiBan-Clear")<1 and player:askForSkillInvoke(self) then
 					player:turnOver()
 					player:drawCards(3,self:objectName())
 				end
@@ -2707,7 +2722,7 @@ chenyangbei = sgs.CreateTriggerSkill{
 			if use.to:length()==1 and (use.card:isKindOf("Slash") or use.card:isNDTrick())
 			and use.to:last():canDiscard("h") and use.to:last():askForSkillInvoke(self,ToData("0:"..player:objectName()),false) then
 				use.to:last():throwAllHandCards(self:objectName())
-				room:setPlayerMark(player,"&chenyangbeiBan",1)
+				room:setPlayerMark(player,"&chenyangbeiBan-Clear",1)
 			end
 		end
 		return false
@@ -2969,6 +2984,19 @@ chenbiyi = sgs.CreateTriggerSkill{
 					end
 				end
 			end
+		elseif event==sgs.CardUsed then
+			local use = data:toCardUse()
+			if use.card:getTypeId()==0 then
+				local pt = player:property("chenbiyi_skill"):toString()
+				if pt~="" then
+					local skill = use.card:getSkillName()
+					if skill=="xiaoji" then
+						room:setChangeSkillState(player,self:objectName(),1)
+					elseif skill==pt then
+						room:setChangeSkillState(player,self:objectName(),2)
+					end
+				end
+			end
 		end
 		for _,owner in sgs.qlist(room:findPlayersBySkillName(self:objectName()))do
 			local pt = "xiaoji"
@@ -3013,7 +3041,7 @@ sgs.LoadTranslationTable {
 	["#chen_caoren"] = "坚壳之蚌",
     ["illustrator:chen_caoren"] = "张油菜",
 	["chenyangbei"] = "佯北",
-	[":chenyangbei"] = "准备阶段和结束阶段，你可以翻面并摸三张牌。当你使用【杀】或普通锦囊牌指定唯一目标后，其可以弃置所有手牌令此技能失效。",
+	[":chenyangbei"] = "准备阶段和结束阶段，你可以翻面并摸三张牌。当你使用【杀】或普通锦囊牌指定唯一目标后，其可以弃置所有手牌令此技能本回合失效。",
 	["chenyinfeng"] = "阴锋",
 	[":chenyinfeng"] = "锁定技，当你每回合首次造成伤害后，你令受伤角色将体力上限扣减至体力值，且其造成和受到的伤害均视为失去体力，直到你下回合开始。",
 	["chenyangbeiBan"] = "佯北失效",
@@ -3101,6 +3129,1061 @@ sgs.LoadTranslationTable {
 
 }
 
+local shixinrumo_tan = sgs.Package("shixinrumo_tan",sgs.Package_GeneralPack)
+tan_lvbu = sgs.General(shixinrumo_tan,"tan_lvbu","demon",5)
+tanwuyan = sgs.CreateTriggerSkill{
+	name = "tanwuyan",
+	events = {sgs.GameStart,sgs.RoundEnd},
+	can_trigger = function(self,target)
+		return target and target:isAlive()
+	end,
+	on_trigger = function(self,event,player,data,room)
+		if event==sgs.GameStart then
+			if player:hasSkill(self:objectName()) then
+				room:sendCompulsoryTriggerLog(player,self)
+				local skills = {"wuqian","shenfen"}
+				local choices = {}
+				for _,s in sgs.list({"tenyearfencheng","yeyan","fenwei","tenyearyongjin","olluanwu","niepan"})do
+					if player:hasSkill(s,true) then continue end
+					table.insert(choices,s)
+				end
+				table.insert(choices,"cancel")
+				local x = #choices
+				for i=1,math.min(5,x)do
+					local s = room:askForChoice(player,self:objectName(),table.concat(choices,"+"),data)
+					if s=="cancel" then break end
+					player:setTag(s.."tanwuyanUp",ToData(true))
+					table.removeOne(choices,s)
+					table.insert(skills,s)
+				end
+				room:handleAcquireDetachSkills(player,table.concat(skills,"|"))
+				x = #skills-2
+				room:loseMaxHp(player,x,self:objectName())
+			end
+		elseif event==sgs.RoundEnd then
+			if player:hasSkill(self:objectName(),true) then
+				for i,s in sgs.qlist(player:getVisibleSkillList())do
+					if s:isLimitedSkill() and player:getTag(s:objectName().."tanwuyanUp"):toBool() then
+						local m = s:getLimitMark()
+						if player:getMark(m)<1 then
+							room:addPlayerMark(player,m)
+						end
+					end
+				end
+			end
+		end
+		return false
+	end
+}
+tan_lvbu:addSkill(tanwuyan)
+tanjumo = sgs.CreateTriggerSkill{
+	name = "tanjumo",
+	frequency = sgs.Skill_Compulsory,
+	events = {sgs.EventPhaseChanging},
+	on_trigger = function(self,event,player,data)
+		local room = player:getRoom()
+		if event == sgs.EventPhaseChanging then
+	     	local change = data:toPhaseChange()
+			if change.to==sgs.Player_RoundStart then
+				if player:getMark("&charge_num")>1 then
+					room:sendCompulsoryTriggerLog(player,self)
+					player:loseMark("&charge_num",2)
+					player:addMark("tanjumoBf-Clear")
+				end
+			elseif change.to==sgs.Player_Play
+			or change.to==sgs.Player_Discard then
+				if player:getMark("tanjumoBf-Clear")>1 then
+					change.to = sgs.Player_Draw
+					data:setValue(change)
+				end
+			end
+		end
+	end,
+}
+tanjumo:setProperty("ChargeNum",ToData("2/2"))
+tan_lvbu:addSkill(tanjumo)
+tanqikuan = sgs.CreateTriggerSkill{
+	name = "tanqikuan",
+	events = {sgs.EventPhaseStart},
+	can_trigger = function(self,target)
+		return target and target:isAlive() and not target:isWounded()
+		and target:getPhase()==sgs.Player_Finish
+	end,
+	on_trigger = function(self,event,player,data,room)
+		for i,p in sgs.qlist(room:findPlayersBySkillName(self:objectName()))do
+			if p:isDead() or p==player or player:getHandcardNum()<2 then continue end
+			if p:getMark("&charge_num")<getChargeMax(p) then
+				if room:askForDiscard(player,self:objectName(),2,2,true,true,"tanqikuan0:"..p:objectName(),"BasicCard") then
+					player:skillInvoked(self,0,p)
+					p:gainMark("&charge_num")
+					if p:askForSkillInvoke("tanqikuan",ToData("1:"..player:objectName()),false) then
+						room:gainMaxHp(player,1,self:objectName())
+					end
+				end
+			end
+		end
+		return false
+	end
+}
+tan_lvbu:addSkill(tanqikuan)
+tanshinie = sgs.CreateTriggerSkill{
+	name = "tanshinie",
+	events = {sgs.CardUsed},
+	on_trigger = function(self,event,player,data)
+		local room = player:getRoom()
+		if event == sgs.CardUsed then
+	     	local use = data:toCardUse()
+			if use.card:getTypeId()<1 and player:getMark("&wrath")<2 and player:getMark("tanshinieBan-Clear")<1 then
+				local x = 999
+				if use.card:isKindOf("WuqianCard") then
+					x = 2
+				elseif use.card:isKindOf("ShenfenCard") then
+					x = 6
+				end
+				local tps = sgs.SPlayerList()
+				for i,p in sgs.qlist(room:getOtherPlayers(player))do
+					if p:getMaxHp()>=x then tps:append(p) end
+				end
+				local tp = room:askForPlayerChosen(player,tps,self:objectName(),"tanshinie0:"..x,false,true)
+				if tp then
+					room:addPlayerMark(player,"tanshinieBan-Clear")
+					room:loseMaxHp(tp,x,self:objectName())
+				end
+			end
+		end
+	end,
+}
+tan_lvbu:addSkill(tanshinie)
+
+tanmeng_lvbu = sgs.General(shixinrumo_tan,"tanmeng_lvbu","wei",5)
+tanluluCard = sgs.CreateSkillCard{
+	name = "tanluluCard",
+	filter = function(self,targets,to_selec,source)
+		return #targets<1 and to_selec~=source and to_selec:getCardCount()>0
+	end,
+	about_to_use = function(self,room,use)
+		for i,p in sgs.qlist(use.to)do
+			local id = room:askForCardChosen(use.from,p,"he","tanlulu")
+			if id<0 then break end
+			local dc = dummyCard("duel","tanlulu")
+			dc:addSubcard(id)
+			if dc:isAvailable(use.from) then
+				room:setPlayerMark(use.from,"tanluluId",id)
+				room:askForUseCard(use.from,"@@tanlulu","tanlulu0")
+			end
+		end
+	end,
+}
+tanluluvs = sgs.CreateViewAsSkill{
+	name = "tanlulu",
+	response_pattern = "@@tanlulu",
+	view_as = function(self,cards)
+		if sgs.Sanguosha:getCurrentCardUsePattern()=="@@tanlulu" then
+			local dc = sgs.Sanguosha:cloneCard("duel")
+			dc:addSubcard(sgs.Self:getMark("tanluluId"))
+			dc:setSkillName("tanlulu")
+			return dc
+		end
+		return tanluluCard:clone()
+	end,
+	enabled_at_play = function(self,player)
+		return player:isKongcheng()
+	end,
+}
+tanlulu = sgs.CreateTriggerSkill{
+	name = "tanlulu",
+	events = {sgs.TargetSpecified},
+	view_as_skill = tanluluvs,
+	on_trigger = function(self,event,player,data)
+		local room = player:getRoom()
+		if event == sgs.TargetSpecified then
+	     	local use = data:toCardUse()
+			if use.card:isKindOf("Duel") and table.contains(use.card:getSkillNames(),self:objectName()) then
+				local p2c = {}
+				for i,p in sgs.qlist(room:getOtherPlayers(player))do
+					p2c[p] = room:askForCard(p,".","tanlulu1:"..player:objectName(),data,sgs.Card_MethodNone)
+				end
+				for i,p in sgs.qlist(room:getOtherPlayers(player))do
+					if p2c[p] and p:hasCard(p2c[p]) then
+						room:showCard(p,p2c[p]:getEffectiveId())
+						player:obtainCard(p2c[p])
+						if player:isDead() then break end
+					end
+				end
+			end
+		end
+	end,
+}
+tanmeng_lvbu:addSkill(tanlulu)
+tanzezhuCard = sgs.CreateSkillCard{
+	name = "tanzezhuCard",
+	filter = function(self,targets,to_selec,source)
+		local dc = dummyCard("slash","tanzezhu")
+		dc:addSubcards(self:getSubcards())
+		return CanToCard(dc,source,to_selec,targets)
+	end,
+	feasible = function(self,targets,source)
+		return #targets>=source:getAliveSiblings(true):length()/2
+	end,
+	on_validate = function(self,use)
+		local dc = dummyCard("slash","tanzezhu")
+		dc:addSubcards(self:getSubcards())
+		return dc
+	end,
+}
+tanzezhuvs = sgs.CreateViewAsSkill{
+	name = "tanzezhu",
+	response_pattern = "@@tanzezhu",
+	view_as = function(self,cards)
+		local dc = dummyCard("slash","tanzezhu")
+		dc:addSubcards(sgs.Self:getHandcards())
+		if dc:isAvailable(sgs.Self) then
+			dc = tanzezhuCard:clone()
+			dc:addSubcards(sgs.Self:getHandcards())
+			return dc
+		end
+	end,
+	enabled_at_response = function(self,player,pattern)
+		if pattern=="@@tanzezhu" then return true end
+		for i,p in sgs.qlist(player:getAliveSiblings())do
+			if p:getHandcardNum()>player:getHandcardNum()
+			then return false end
+		end
+		return string.find(pattern,"slash")
+		and sgs.Sanguosha:getCurrentCardUseReason()~=sgs.CardUseStruct_CARD_USE_REASON_RESPONSE
+	end,
+	enabled_at_play = function(self,player)
+		for i,p in sgs.qlist(player:getAliveSiblings())do
+			if p:getHandcardNum()>player:getHandcardNum()
+			then return false end
+		end
+		return true
+	end,
+}
+tanzezhu = sgs.CreateTriggerSkill{
+	name = "tanzezhu",
+	events = {sgs.CardOffset},
+	view_as_skill = tanzezhuvs,
+	on_trigger = function(self,event,player,data)
+		local room = player:getRoom()
+		if event == sgs.CardOffset then
+	     	local effect = data:toCardEffect()
+			if effect.card:isKindOf("Slash") and table.contains(effect.card:getSkillNames(),self:objectName()) then
+				room:addCardMark(effect.card,"tanzezhuNum")
+				if effect.card:getMark("tanzezhuNum")==2 and room:getCardOwner(effect.card:getEffectiveId())==nil then
+					effect.to:obtainCard(effect.card)
+				end
+			end
+		end
+	end,
+}
+tanmeng_lvbu:addSkill(tanzezhu)
+tanleixun = sgs.CreateTriggerSkill{
+	name = "tanleixun",
+	limit_mark = "@tanleixun",
+	frequency = sgs.Skill_Limited,
+	events = {sgs.EventPhaseStart,sgs.CardUsed},
+	can_trigger = function(self,target)
+		return target and target:isAlive()
+	end,
+	on_trigger = function(self,event,player,data)
+		local room = player:getRoom()
+		if event == sgs.CardUsed then
+	     	local use = data:toCardUse()
+			if use.card:isKindOf("Slash") then
+				player:addMark("tanleixunNum-Clear")
+			end
+		elseif player:getPhase()==sgs.Player_Finish
+		and player:hasSkill(self:objectName()) and player:getMark("@tanleixun")>0 then
+			local x = player:getMark("tanleixunNum-Clear")
+			if player:askForSkillInvoke(self:objectName(),ToData("0:"..x)) then
+				room:removePlayerMark(player,"@tanleixun")
+				room:doSuperLightbox(player,"tanleixun")
+				room:addSlashCishu(player,x-1,false)
+			end
+		end
+	end,
+}
+tanmeng_lvbu:addSkill(tanleixun)
+
+tan_chengong = sgs.General(shixinrumo_tan,"tan_chengong","qun",3)
+tanxiace = sgs.CreateTriggerSkill{
+	name = "tanxiace",
+	events = {sgs.EventPhaseStart,sgs.CardUsed,sgs.EventPhaseChanging},
+	can_trigger = function(self,target)
+		return target and target:isAlive()
+	end,
+	on_trigger = function(self,event,player,data)
+		local room = player:getRoom()
+		if event == sgs.CardUsed then
+	     	local use = data:toCardUse()
+			if use.card:getTypeId()>0 and player:getPhase()==sgs.Player_Play and player:getMark("&tanxiace+#bf")==1 then
+				room:setPlayerMark(player,"&tanxiace+#bf",2)
+				use.extra_use = use.extra_use+2
+				data:setValue(use)
+			end
+		elseif event == sgs.EventPhaseChanging then
+	     	local change = data:toPhaseChange()
+			if change.from==sgs.Player_Play then
+				room:setPlayerMark(player,"&tanxiace+#bf",0)
+			end
+		elseif player:getPhase()==sgs.Player_Start
+		and player:hasSkill(self:objectName()) then
+			local tp = room:askForPlayerChosen(player,room:getAlivePlayers(),self:objectName(),"tanxiace0",true,true)
+			if tp then
+				room:setPlayerMark(tp,"&tanxiace+#bf",1)
+			end
+		end
+	end,
+}
+tan_chengong:addSkill(tanleixun)
+tanxiacebf = sgs.CreateCardLimitSkill{
+	name = "#tanxiacebf",
+	limit_list = function(self,player)
+		return "use"
+	end,
+	limit_pattern = function(self,player)
+		if player:getMark("&tanxiace+#bf")==1
+		then return ".|.|.|hand" end
+	end
+}
+tan_chengong:addSkill(tanxiacebf)
+tanmangfu = sgs.CreateTriggerSkill{
+	name = "tanmangfu",
+	events = {sgs.EventPhaseStart,sgs.EventPhaseChanging},
+	can_trigger = function(self,target)
+		return target and target:isAlive()
+	end,
+	on_trigger = function(self,event,player,data)
+		local room = player:getRoom()
+		if event==sgs.EventPhaseChanging then
+	     	local change = data:toPhaseChange()
+			if change.to==sgs.Player_NotActive then
+				for i,p in sgs.qlist(room:getOtherPlayers(player))do
+					local ids = sgs.IntList()
+					for i,id in sgs.qlist(p:getPile("ambush"))do
+						if p:getMark(id.."tanmangfuId")>0
+						then ids:append(id) end
+					end
+					if ids:isEmpty() then continue end
+					room:throwCard(ids,self:objectName(),nil)
+					room:loseHp(p,ids:length(),false,p,self:objectName())
+				end
+			end
+		elseif player:getPhase()==sgs.Player_Start then
+			for i,p in sgs.qlist(room:getOtherPlayers(player))do
+				if player:isKongcheng() then continue end
+				if p:hasSkill(self:objectName()) and p:askForSkillInvoke(self) then
+					local dc = dummyCard()
+					for i=1,2 do
+						local id = room:askForCardChosen(p,player,"h",self:objectName(),false,sgs.Card_MethodNone,dc:getSubcards(),i>1)
+						if id<0 then break end
+						dc:addSubcard(id)
+						if dc:subcardsLength()>=player:getHandcardNum() then break end
+					end
+					p:obtainCard(dc,false)
+					for i=1,dc:subcardsLength() do
+						if p:isKongcheng() then continue end
+						local c = room:askForUseCard(p,"@@shefu!","@shefu-prompt")
+						if c then
+							p:addMark(c:getEffectiveId().."tanmangfuId-Clear")
+						end
+					end
+					room:getThread():addTriggerSkill(sgs.Sanguosha:getTriggerSkill("shefu"))
+				end
+			end
+		end
+	end,
+}
+tan_chengong:addSkill(tanmangfu)
+
+local function zhengsuXz(player,choice,reason)
+	local room = player:getRoom()
+	if choice=="damage_1" or choice=="beishui" then
+		local tp = room:askForPlayerChosen(player,room:getAlivePlayers(),reason,"tanshanyou0",false,false)
+		if tp then
+			room:damage(sgs.DamageStruct(reason,player,tp))
+		end
+	end
+	if choice=="obtain_1" or choice=="beishui" then
+		local tps = sgs.SPlayerList()
+		for i,p in sgs.qlist(room:getAlivePlayers())do
+			if p:getHandcardNum()>0 then tps:append(p) end
+		end
+		local tp = room:askForPlayerChosen(player,tps,reason,"tanshanyou1",false,false)
+		if tp then
+			local id = room:askForCardChosen(player,tp,"h",reason)
+			room:obtainCard(player,id,false)
+		end
+	end
+	if choice=="dis_2" or choice=="beishui" then
+		for i=1,2 do
+			local tps = sgs.SPlayerList()
+			for _,p in sgs.qlist(room:getAlivePlayers())do
+				if player:canDiscard("ej",p) then tps:append(p) end
+			end
+			local tp = room:askForPlayerChosen(player,tps,reason,"tanshanyou2",false,false)
+			if tp then
+				local id = room:askForCardChosen(player,tp,"ej",reason,false,sgs.Card_MethodDiscard)
+				room:throwCard(id,reason,tp,player)
+			end
+		end
+	end
+end
+tan_lisu = sgs.General(shixinrumo_tan,"tan_lisu","qun",3)
+tanhuiduan = sgs.CreateTriggerSkill{
+	name = "tanhuiduan",
+	events = {sgs.EventPhaseStart,sgs.EventPhaseChanging,sgs.ChoiceMade,sgs.EventForDiy},
+	can_trigger = function(self,target)
+		return target and target:isAlive()
+	end,
+	on_trigger = function(self,event,player,data)
+		local room = player:getRoom()
+		if event==sgs.ChoiceMade then
+	     	local srt = data:toString()
+			if srt:startsWith("skillChoice:zhengsu") then
+				srt = srt:split(":")
+				if srt[3]=="beishui" then
+					room:loseMaxHp(player,1,self:objectName())
+				end
+			end
+		elseif event == sgs.EventForDiy then
+	     	local srt = data:toString()
+			if srt:startsWith("zhengsu:") then
+				srt = srt:split(":")
+				if srt[4]=="beishui" then
+					local from = player:getTag("tanhuiduanFrom"):toPlayer()
+					if from then
+						from:addMark("tanhuiduanBan_lun")
+						from:drawCards(2,"zhengsu")
+						room:recover(from,sgs.RecoverStruct("zhengsu"))
+						zhengsuXz(from,"beishui","zhengsu")
+					end
+				end
+			end
+		elseif event == sgs.EventPhaseChanging then
+	     	local change = data:toPhaseChange()
+			if change.from==sgs.Player_Discard and player:getMark("tanhuiduanBf-Clear")>0 then
+				local choices = room:getTag("zhengsuChoices"):toString():split("+")
+				if #choices<2 then choices = {"drawCards_2","recover_1"} end
+				table.insert(choices,"beishui")
+				room:setTag("zhengsuChoices",ToData(table.concat(choices,"+")))
+			elseif change.to==sgs.Player_Finish and player:getMark("tanhuiduanBf-Clear")>0 then
+				local choices = room:getTag("zhengsuChoices"):toString():split("+")
+				if #choices<2 then choices = {"drawCards_2","recover_1"} end
+				table.removeOne(choices,"beishui")
+				room:setTag("zhengsuChoices",ToData(table.concat(choices,"+")))
+			end
+		elseif player:getPhase()==sgs.Player_Start then
+			for i,p in sgs.qlist(room:getOtherPlayers(player))do
+				if p:getHandcardNum()>0 and p:hasSkill(self:objectName())
+				and p:getMark("tanhuiduanBan_lun")<1 then
+					local c = room:askForCard(p,".","tanhuiduan0:"..player:objectName(),data,sgs.Card_MethodNone)
+					if c then
+						p:skillInvoked(self)
+						room:giveCard(p,player,c,self:objectName())
+						if player:isDead() then break end
+						ZhengsuChoice(player)
+						player:addMark("tanhuiduanBf-Clear")
+						player:setTag("tanhuiduanFrom",ToData(p))
+					end
+				end
+			end
+		end
+	end,
+}
+tan_lisu:addSkill(tanhuiduan)
+tanshanyou = sgs.CreateTriggerSkill{
+	name = "tanshanyou",
+	events = {sgs.EventPhaseStart,sgs.ChoiceMade},
+	can_trigger = function(self,target)
+		return target and target:isAlive()
+	end,
+	on_trigger = function(self,event,player,data)
+		local room = player:getRoom()
+		if event==sgs.ChoiceMade then
+	     	local srt = data:toString()
+			if srt:startsWith("skillChoice:zhengsu") then
+				zhengsuXz(player,srt:split(":")[3],"zhengsu")
+			end
+		elseif player:getPhase()==sgs.Player_Finish
+		and player:hasSkill(self:objectName()) then
+			local choices = {}
+			for i,c in sgs.list({"damage_1","obtain_1","dis_2"})do
+				if player:getMark(c.."tanshanyou")<1
+				then table.insert(choices,c) end
+			end
+			if #choices>0 and player:askForSkillInvoke(self:objectName(),data) then
+				local choice = room:askForChoice(player,self:objectName(),table.concat(choices,"+"),data)
+				player:addMark(choice.."tanshanyou")
+				zhengsuXz(player,choice,self:objectName())
+				local choices = room:getTag("zhengsuChoices"):toString():split("+")
+				if #choices<2 then choices = {"drawCards_2","recover_1"} end
+				table.insert(choices,choice)
+				room:setTag("zhengsuChoices",ToData(table.concat(choices,"+")))
+			end
+		end
+	end,
+}
+tan_lisu:addSkill(tanshanyou)
+
+tan_dingyuan = sgs.General(shixinrumo_tan,"tan_dingyuan","qun",4)
+tanjifu = sgs.CreateTriggerSkill{
+	name = "tanjifu",
+	events = {sgs.RoundStart,sgs.DrawNCards,sgs.RoundEnd},
+	can_trigger = function(self,target)
+		return target and target:isAlive()
+	end,
+	on_trigger = function(self,event,player,data)
+		local room = player:getRoom()
+		if event==sgs.RoundStart then
+			if player:hasSkill(self:objectName()) then
+				local tps = sgs.SPlayerList()
+				for i,p in sgs.qlist(room:getOtherPlayers(player))do
+					if p:getHandcardNum()>0 then tps:append(p) end
+				end
+				local tp = room:askForPlayerChosen(player,tps,self:objectName(),"tanjifu0",true,true)
+				if tp then
+					room:addPlayerMark(tp,"tanjifuBf_lun")
+					room:setPlayerProperty(tp,"zhanyouEquipped",ToData(player:objectName()))
+					room:handleAcquireDetachSkills(player,"#zhanyouEquipped",false,false,false)
+					tp:setTag("tanjifuFrom",ToData(player))
+					local dc = dummyCard()
+					dc:addSubcards(tp:getHandcards())
+					player:obtainCard(dc,false)
+				end
+			end
+		elseif event == sgs.RoundEnd then
+			room:setPlayerProperty(player,"zhanyouEquipped",ToData())
+		elseif event == sgs.DrawNCards then
+	     	local draw = data:toDraw()
+			if draw.num>0 and player:getMark("tanjifuBf_lun")>0 then
+				local from = player:getTag("tanjifuFrom"):toPlayer()
+				if from:isAlive() then
+					if draw.num<=from:getCardCount() then
+						local dc = dummyCard()
+						for i=1,draw.num do
+							local id = room:askForCardChosen(player,from,"he",self:objectName(),false,sgs.Card_MethodNone,dc:getSubcards())
+							if id<0 then break end
+							dc:addSubcard(id)
+						end
+						draw.num = draw.num-dc:subcardsLength()
+						data:setValue(draw)
+						player:obtainCard(dc,false)
+					end
+					if draw.num>0 then
+						room:damage(sgs.DamageStruct(self:objectName(),player,from,draw.num))
+					end
+				end
+			end
+		end
+	end,
+}
+tan_dingyuan:addSkill(tanjifu)
+zhanyouEquipped = sgs.CreateViewAsEquipSkill{
+    name = "#zhanyouEquipped",
+	view_as_equip = function(self,target)
+		local es = {}
+		for _,p in sgs.qlist(target:getAliveSiblings())do
+			if p:property("zhanyouEquipped"):toString()==target:objectName() then
+				for i,e in sgs.qlist(p:getEquips())do
+					table.insert(es,e:objectName())
+				end
+				local view = p:property("View_As_Equips_List"):toString()
+				if view~="" then
+					for i,e in sgs.list(view:split("+"))do
+						table.insert(es,e)
+					end
+				end
+				for i,s in sgs.qlist(p:getSkills(false,false))do
+					local vs = sgs.Sanguosha:getViewAsEquipSkill(s:objectName())
+					if vs then
+						view = vs:viewAsEquip(p);
+						if view~="" then
+							for i,e in sgs.list(view:split(","))do
+								table.insert(es,e)
+							end
+						end
+					end
+				end
+			end
+		end
+		if #es>0 then return table.concat(es,",") end
+	end 
+}
+shixinrumo_tan:addSkills(zhanyouEquipped)
+
+tan_diaochan = sgs.General(shixinrumo_tan,"tan_diaochan","qun",3,false)
+local p2ns = {}
+p2ns["phase1"] = sgs.Player_Start
+p2ns["phase2"] = sgs.Player_Judge
+p2ns["phase3"] = sgs.Player_Draw
+p2ns["phase4"] = sgs.Player_Play
+p2ns["phase5"] = sgs.Player_Discard
+p2ns["phase6"] = sgs.Player_Finish
+tanmihui = sgs.CreateTriggerSkill{
+	name = "tanmihui",
+	events = {sgs.RoundEnd},
+	on_trigger = function(self,event,player,data)
+		local room = player:getRoom()
+		if event==sgs.RoundEnd then
+	     	local tps = sgs.SPlayerList()
+			for _,p in sgs.qlist(room:getAlivePlayers())do
+				if p:isMale() then tps:append(p) end
+			end
+			local tp = room:askForPlayerChosen(player,tps,self:objectName(),"tanmihui0",true,true)
+			if tp then
+				local choices = {}
+				for p,n in pairs(p2ns)do
+					table.insert(choices,p)
+				end
+				local ids = {}
+				for i=1,3 do
+					local choice = room:askForChoice(player,self:objectName(),table.concat(choices,"+"))
+					table.removeOne(choices,choice)
+					table.insert(ids,p2ns[choice])
+				end
+				local function psort(a,b)
+					return a<b
+				end
+				table.sort(ids,psort)
+				local ps = sgs.PhaseList()
+				for _,n in ipairs(ids)do
+					ps:append(n)
+				end
+				player:gainAnExtraTurn(ps)
+				player:gainAnExtraTurn(ps,false)
+				ids = {}
+				for _,n in ipairs(choices)do
+					table.insert(ids,p2ns[n])
+				end
+				table.sort(ids,psort)
+				ps:clear()
+				for _,n in ipairs(ids)do
+					ps:append(n)
+				end
+				tp:gainAnExtraTurn(ps)
+				tp:gainAnExtraTurn(ps,false)
+			end
+		end
+	end,
+}
+tan_diaochan:addSkill(tanmihui)
+tansizhi = sgs.CreateTriggerSkill{
+	name = "tansizhi",
+	events = {sgs.EventPhaseStart,sgs.Damaged},
+	can_trigger = function(self,target)
+		return target and target:isAlive()
+	end,
+	on_trigger = function(self,event,player,data)
+		local room = player:getRoom()
+		if event==sgs.EventPhaseStart then
+			if player:getPhase()==sgs.Player_Finish then
+				for _,p in sgs.qlist(room:getAllPlayers())do
+					local n = p:getMark("&tansizhi-Clear")
+					if n>0 then room:loseHp(p,n,true,p,self:objectName()) end
+				end
+			end
+			if player:getPhase()~=sgs.Player_Start
+			then return end
+		end
+		if player:hasSkill(self:objectName()) and player:askForSkillInvoke(self:objectName()) then
+			while player:isAlive() do
+				player:drawCards(2,self:objectName())
+				local tps = sgs.SPlayerList()
+				for _,p in sgs.qlist(room:getOtherPlayers(player))do
+					if player:canPindian(p) then tps:append(p) end
+				end
+				local tp = room:askForPlayerChosen(player,tps,self:objectName(),"tansizhi0")
+				if tp then
+					local pd = player:PinDian(tp,self:objectName())
+					if pd.from_number<=pd.to_number then
+						room:addPlayerMark(player,"&tansizhi-Clear")
+					end
+					if pd.from_number>pd.to_number and pd.from_card:isRed()
+					or pd.from_number<pd.to_number and pd.to_card:isRed()
+					then break end
+				else
+					break
+				end
+			end
+		end
+	end,
+}
+tan_diaochan:addSkill(tansizhi)
+
+tan_erchen = sgs.General(shixinrumo_tan,"tan_erchen","qun",3)
+tanyuzhu = sgs.CreateTriggerSkill{
+	name = "tanyuzhu",
+	events = {sgs.RoundStart,sgs.Damaged},
+	can_trigger = function(self,target)
+		return target and target:isAlive()
+	end,
+	on_trigger = function(self,event,player,data)
+		local room = player:getRoom()
+		if event==sgs.RoundStart then
+			if player:hasSkill(self:objectName()) then
+				local tps = room:askForPlayersChosen(player,room:getAlivePlayers(),self:objectName(),-1,2,"tanyuzhu0",true,false)
+				if tps:length()>1 then
+					room:addPlayerMark(tps:first(),"&tanyuzhu+1_lun")
+					tps:first():addMark(player:objectName().."tanyuzhuFrom_lun")
+					room:handleAcquireDetachSkills(tps:first(),"#tanyuzhubf",false,false,false)
+					room:addPlayerMark(tps:last(),"&tanyuzhu+2_lun")
+					room:handleAcquireDetachSkills(tps:last(),"#tanyuzhubf",false,false,false)
+				end
+			end
+		elseif event == sgs.Damaged then
+			if player:getMark("&tanyuzhu+1_lun")>0 then
+				local damage = data:toDamage()
+				for i=1,damage.damage do
+					for _,p in sgs.qlist(room:getOtherPlayers(player))do
+						if player:getMark(p:objectName().."tanyuzhuFrom_lun")>0 and player:getCardCount()>0 then
+							local dc = room:askForExchange(player,self:objectName(),1,1,true,"tanyuzhu1:"..p:objectName())
+							if dc then room:giveCard(player,p,dc,self:objectName()) end
+						end
+					end
+					if damage.from and damage.from:isAlive() and damage.from~=player and player:getCardCount()>0 then
+						local dc = room:askForExchange(player,self:objectName(),1,1,true,"tanyuzhu1:"..damage.from:objectName())
+						if dc then room:giveCard(player,damage.from,dc,self:objectName()) end
+					end
+				end
+			end
+		end
+	end,
+}
+tan_erchen:addSkill(tanyuzhu)
+tanyuzhubf = sgs.CreateViewAsEquipSkill{
+    name = "#tanyuzhubf",
+	view_as_equip = function(self,target)
+		local es = {}
+		if target:getMark("&tanyuzhu+1_lun")>0 then
+			es = {"renwang_shield","eight_diagram","vine"}
+		end
+		if target:getMark("&tanyuzhu+2_lun")>0 then
+			table.insert(es,"qinggang_sword")
+		end
+		if #es>0 then return table.concat(es,",") end
+	end 
+}
+shixinrumo_tan:addSkills(tanyuzhubf)
+tanqingsangCard = sgs.CreateSkillCard{
+	name = "tanqingsangCard",
+	filter = function(self,targets,to_selec,source)
+		if #targets==1 then
+			local dc = dummyCard("duel","tanqingsang")
+			return dc:targetFilter(sgs.PlayerList(),to_selec,targets[1])
+			and dc:isAvailable(targets[1])
+		end
+		return #targets<1 and to_selec~=source
+	end,
+	feasible = function(self,targets,source)
+		return #targets==2
+	end,
+	about_to_use = function(self,room,use)
+		use.to:first():setTag("tanqingsangTo",ToData(use.to:last()))
+		use.to:removeOne(use.to:last())
+		self:cardOnUse(room,use)
+	end,
+	on_use = function(self,room,source,targets)
+		for _,p in sgs.list(targets)do
+			local tp = p:getTag("tanqingsangTo"):toPlayer()
+			local dc = dummyCard("duel","_tanqingsang")
+			if tp:isAlive() and p:canUse(dc,tp) then
+				room:useCard(sgs.CardUseStruct(dc,p,tp))
+			end
+		end
+	end
+}
+tanqingsangvs = sgs.CreateViewAsSkill{
+	name = "tanqingsang",
+	response_pattern = "@@tanqingsang",
+	view_as = function(self,cards)
+		return tanqingsangCard:clone()
+	end,
+}
+tanqingsang = sgs.CreateTriggerSkill{
+	name = "tanqingsang",
+	view_as_skill = tanqingsangvs,
+	events = {sgs.EventPhaseStart,sgs.CardResponded,sgs.DamageForseen},
+	on_trigger = function(self,event,player,data)
+		local room = player:getRoom()
+		if event == sgs.EventPhaseStart then
+			if player:getPhase()==sgs.Player_Finish then
+				room:askForUseCard(player,"@@tanqingsang","tanqingsang0")
+			end
+		elseif event == sgs.CardResponded then
+    		local res = data:toCardResponse()
+			if res.m_card:isKindOf("Slash") and res.m_toCard
+			and table.contains(res.m_toCard:getSkillNames(),self:objectName())
+			and room:getCardUser(res.m_toCard)~=player then
+				room:addCardMark(res.m_toCard,"tanqingsangDamage")
+			end
+		elseif event == sgs.DamageForseen then
+    		local damage = data:toDamage()
+			if damage.card and table.contains(damage.card:getSkillNames(),self:objectName())
+			and room:getCardUser(damage.card)==player then
+				local n = damage.card:getMark("tanqingsangDamage")
+				if n>0 then player:damageRevises(data,n) end
+			end
+		end
+	end,
+	can_trigger = function(self,target)
+		return target and target:isAlive()
+	end,
+}
+tan_erchen:addSkill(tanqingsang)
+
+tan_yanfuren = sgs.General(shixinrumo_tan,"tan_yanfuren","qun",3,false)
+tanbaocheng = sgs.CreateTriggerSkill{
+	name = "tanbaocheng",
+	events = {sgs.TargetConfirmed,sgs.CardsMoveOneTime},
+	can_trigger = function(self,target)
+		return target and target:isAlive()
+	end,
+	on_trigger = function(self,event,player,data)
+		local room = player:getRoom()
+		if event==sgs.TargetConfirmed then
+			local use = data:toCardUse()
+			if use.card:isKindOf("Slash") and use.to:length()==1
+			and use.to:contains(player) and player:getMark("tanbaochengNum-Clear")<1 then
+				player:addMark("tanbaochengNum-Clear")
+				for _,p in sgs.qlist(room:getAllPlayers())do
+					if p:distanceTo(player)<=1 and p:hasSkill(self:objectName()) and p:askForSkillInvoke(self,data) then
+						local dc = dummyCard("_ov_binglinchengxia","tanbaocheng")
+						dc:addSubcards(use.card:getSubcards())
+						room:setCardFlag(dc,p:objectName().."tanbaochengBf"..player:objectName())
+						use:changeCard(dc)
+						data:setValue(use)
+					end
+				end
+			end
+		elseif event == sgs.CardsMoveOneTime then
+			local move = data:toMoveOneTime()
+			if move.reason.m_skillName=="_ov_binglinchengxia" then
+				local card = move.reason.m_useStruct.card
+				if card:getSkillName()==self:objectName() then
+					local ids = sgs.IntList()
+					for _,id in sgs.qlist(move.card_ids)do
+						if sgs.Sanguosha:getCard(id):getSuit()==2
+						then ids:append(id) end
+					end
+					if ids:isEmpty() then return end
+					local card_ids = card:getTag("_ov_binglinchengxiaIds"):toIntList()
+					for _,q in sgs.qlist(room:getAlivePlayers())do
+						if card:hasFlag(player:objectName().."tanbaochengBf"..q:objectName())
+						and player:askForSkillInvoke(self,ToData("0:"..q:objectName()),false) then
+							for _,id in sgs.qlist(ids)do
+								card_ids:removeOne(id)
+							end
+							card:setTag("_ov_binglinchengxiaIds",ToData(card_ids))
+							local dc = dummyCard()
+							dc:addSubcards(ids)
+							q:obtainCard(dc)
+							ids = room:getNCards(ids:length()*2)
+							for _,id in sgs.qlist(ids)do
+								card_ids:append(id)
+							end
+							card:setTag("_ov_binglinchengxiaIds",ToData(card_ids))
+							local move2 = sgs.CardsMoveStruct()
+							move2.card_ids = ids
+							move2.to = move.to
+							move2.to_place = sgs.Player_PlaceTable
+							move2.reason = move.reason
+							room:moveCardsAtomic(move2,true)
+						end
+					end
+				end
+			end
+		end
+	end,
+}
+tan_yanfuren:addSkill(tanbaocheng)
+tanchangzuivs = sgs.CreateViewAsSkill{
+	name = "tanchangzui",
+	n = 1,
+	view_filter = function(self,selected,to_select)
+		return to_select:getTypeId()==3
+	end,
+	view_as = function(self,cards)
+		if #cards<1 then return end
+		local dc = sgs.Sanguosha:cloneCard("analeptic")
+		dc:setSkillName("tanchangzui")
+		for i,c in sgs.list(cards)do
+			dc:addSubcard(c)
+		end
+		return dc
+	end,
+	enabled_at_response = function(self,player,pattern)
+		if string.sub(pattern,1,1)=="." or string.sub(pattern,1,1)=="@"
+		or sgs.Sanguosha:getCurrentCardUseReason()==sgs.CardUseStruct_CARD_USE_REASON_RESPONSE
+		then return end
+		return string.find(pattern,"analeptic")
+	end,
+	enabled_at_play = function(self,player)
+		return sgs.Analeptic_IsAvailable(player)
+	end,
+}
+tanchangzui = sgs.CreateTriggerSkill{
+	name = "tanchangzui",
+	view_as_skill = tanchangzuivs,
+	events = {sgs.TargetSpecified,sgs.MarkChange},
+	can_trigger = function(self,target)
+		return target and target:isAlive()
+	end,
+	on_trigger = function(self,event,player,data,room)
+		if event==sgs.TargetSpecified then
+			local use = data:toCardUse()
+			if use.card:isKindOf("Analeptic") and player:hasSkill(self) then
+				if use.card:hasFlag("AnalepticRecover") then return end
+				for i,p in sgs.qlist(use.to)do
+					p:addMark("tanchangzuiNum-Clear")
+				end
+			end
+		else
+			local mark = data:toMark()
+			if mark.name=="drank" and mark.gain<0 and player:getPhase()~=sgs.Player_PhaseNone then
+				local n = player:getMark("tanchangzuiNum-Clear")
+				if n<1 then return end
+				mark.count = mark.count+n
+				mark.gain = mark.gain+n
+				data:setValue(mark)
+			end
+		end
+		return false
+	end
+}
+tan_yanfuren:addSkill(tanchangzui)
+
+tan_lvlingqi = sgs.General(shixinrumo_tan,"tan_lvlingqi","qun",4,false)
+tanjiayi = sgs.CreateTriggerSkill{
+	name = "tanjiayi",
+	waked_skills = "_tan_nvzhuang",
+	events = {sgs.EventPhaseStart},
+	on_trigger = function(self,event,player,data)
+		local room = player:getRoom()
+		if event==sgs.EventPhaseStart then
+			if player:getPhase()==sgs.Player_Start then
+				for i,id in sgs.qlist(sgs.Sanguosha:getRandomCards(true))do
+					if room:getCardOwner(id) then continue end
+					local c = sgs.Sanguosha:getCard(id)
+					if c:objectName()=="_tan_nvzhuang" and player:askForSkillInvoke(self) then
+						player:drawCards(2,self:objectName())
+						if c:isAvailable(player) then
+							room:useCard(sgs.CardUseStruct(c,player))
+						end
+						break
+					end
+				end
+			end
+		end
+	end,
+}
+tan_lvlingqi:addSkill(tanjiayi)
+tansiguCard = sgs.CreateSkillCard{
+	name = "tansiguCard",
+	filter = function(self,targets,to_selec,source)
+		return #targets<1 and to_selec~=source and to_selec:isMale()
+	end,
+	on_use = function(self,room,source,targets)
+		for _,p in sgs.list(targets)do
+			room:setPlayerProperty(source,"zhanyouEquipped",ToData(p:objectName()))
+			room:handleAcquireDetachSkills(p,"#zhanyouEquipped",false,false,false)
+			local ss = {}
+			for _,e in sgs.qlist(source:getEquips())do
+				if table.contains(ss,e:getSuit()) then continue end
+				table.insert(ss,e:getSuit())
+			end
+			local dc = dummyCard()
+			for i=1,math.min(#ss,p:getCardCount()) do
+				local id = room:askForCardChosen(source,p,"he","tansigu",false,sgs.Card_MethodNone,dc:getSubcards())
+				if id<0 then break end
+				dc:addSubcard(id)
+			end
+			source:obtainCard(dc,false)
+			ss = sgs.IntList()
+			for _,id in sgs.qlist(source:handCards())do
+				if dc:getSubcards():contains(id)
+				then ss:append(id) end
+			end
+			source:assignmentCards(ss,"tansigu|tansigu0",room:getOtherPlayers(source))
+		end
+	end,
+}
+tansigu = sgs.CreateViewAsSkill{
+	name = "tansigu",
+	view_as = function(self,cards)
+		return tansiguCard:clone()
+	end,
+	enabled_at_play = function(self,player)
+		return player:usedTimes("#tansiguCard")<1
+	end,
+}
+tan_lvlingqi:addSkill(tansigu)
+
+tan_nvzhuangTr = sgs.CreateTriggerSkill{
+	name = "_tan_nvzhuang",
+	global = true,
+	frequency = sgs.Skill_Compulsory,
+	events = {sgs.TargetConfirmed,sgs.DamageForseen,sgs.Predamage},
+	can_trigger = function(self,target)
+		return target and target:hasArmorEffect(self:objectName())
+	end,
+	on_trigger = function(self,event,player,data,room)
+    	if event==sgs.TargetConfirmed then
+			local use = data:toCardUse()
+			if use.card:isKindOf("Slash")
+			and use.to:contains(player) and player:isMale() then
+	         	room:setEmotion(player,"armor/_tan_nvzhuang")
+                room:sendCompulsoryTriggerLog(player,self:objectName())
+				local judge = sgs.JudgeStruct()
+				judge.pattern = ".|black"
+				judge.good = false
+				judge.negative = true
+				judge.reason = self:objectName()
+				judge.who = player
+				room:judge(judge)
+				if judge:isBad() then
+					room:setCardFlag(use.card,"tan_nvzhuang_debuff")
+				end
+			end
+    	elseif event==sgs.Predamage then
+ 		    local damage = data:toDamage()
+			room:sendCompulsoryTriggerLog(player,self:objectName())
+			room:loseHp(damage.to,damage.damage,true,player,self:objectName())
+            return true
+    	elseif event==sgs.DamageForseen then
+ 		    local damage = data:toDamage()
+            if damage.card and damage.card:hasFlag("tan_nvzhuang_debuff") then
+				player:damageRevises(data,1)
+			end
+		end
+		return false
+	end
+}
+tan_nvzhuang = sgs.CreateArmor{
+	name = "_tan_nvzhuang",
+	class_name = "Nvzhuang",
+	is_gift = true,
+--	target_fixed = false,
+	suit = 2,
+	number = 9,
+	equip_skill = tan_nvzhuangTr,
+	filter = function(self,targets,to_select,source)
+	    return to_select~=source
+	end,
+	on_install = function(self,player)
+		local room = player:getRoom()
+		room:acquireSkill(player,tan_nvzhuangTr,true,true,false)
+		return false
+	end,
+	on_uninstall = function(self,player)
+		local room = player:getRoom()
+		room:detachSkillFromPlayer(player,"_tan_nvzhuang",true,true)
+		return false
+	end,
+}
+tan_nvzhuang:addCharTag("present_card")
+tan_nvzhuang:setParent(shixinrumo_tan)
 
 
 
@@ -3108,6 +4191,114 @@ sgs.LoadTranslationTable {
 
 
 
+sgs.LoadTranslationTable {
+	["shixinrumo_tan"] = "蚀心入魔·贪",
+
+	["_tan_nvzhuang"] = "女装",
+	[":_tan_nvzhuang"] = "装备牌/防具<br/><b>防具技能</b>：锁定技，你成为【杀】的目标后，若你为男性，你判定，若为黑色，此【杀】伤害+1。<br/>锁定技，你即将造成的伤害改为失去等量体力。",
+
+	["tan_lvlingqi"] = "贪吕灵绮",
+	["#tan_lvlingqi"] = "落花逐流",
+    ["illustrator:tan_lvlingqi"] = "曲夜雀",
+	["tanjiayi"] = "嫁衣",
+	[":tanjiayi"] = "准备阶段，你可以摸两张牌，然后使用游戏外或弃牌堆中的带有“绝情”的【女装】。",
+	["tansigu"] = "饲骨",
+	[":tansigu"] = "出牌阶段限一次，你可以令一名男性角色占有你的装备区，然后获得其X张牌（X为你装备区的花色数），你可以将其中任意张牌交给其他角色。",
+	["tansigu0"] = "饲骨：你可以将其中任意张牌交给其他角色",
+
+	["tan_yanfuren"] = "贪严夫人",
+	["#tan_yanfuren"] = "醉生梦死",
+    ["illustrator:tan_yanfuren"] = "曲夜雀",
+	["tanbaocheng"] = "保城",
+	[":tanbaocheng"] = "每名与你距离1以内的角色每回合首次成为【杀】的唯一目标后，你可以令此【杀】改为【兵临城下】，此牌亮出牌时，你可以令其获得其中的♥牌，再亮出两倍获得的牌（可重复获得）。",
+	["tanchangzui"] = "长醉",
+	[":tanchangzui"] = "你使用的【酒】对一回合内的【杀】均生效；你可以一张装备牌当【酒】使用。",
+	["tanbaocheng:0"] = "保城：你可以让%src获得其中♥牌",
+
+	["tan_erchen"] = "贪陈珪&陈登",
+	["#tan_erchen"] = "股掌戏虎",
+    ["illustrator:tan_erchen"] = "曲夜雀",
+	["tanyuzhu"] = "鬻主",
+	[":tanyuzhu"] = "每轮开始时，你可以选择两名角色，本轮内：你令第一名角色同时视为装备着【仁王盾】、【八卦阵】和【藤甲】，每次其受到1点伤害后，交给你和来源各一张牌；第二名角色视为装备着【青釭剑】。",
+	["tanqingsang"] = "请丧",
+	[":tanqingsang"] = "结束阶段，你可以令一名其他角色视为对你选择的目标使用【决斗】，每当目标打出【杀】响应时，此【决斗】对使用者造成的伤害+1。",
+	["tanyuzhu0"] = "你可以发动“鬻主”选择两名角色",
+	["tanqingsang0"] = "你可以发动“请丧”选择【决斗】来源与目标",
+	["tanyuzhu1"] = "鬻主：请选择一张牌交给%src",
+
+	["tan_diaochan"] = "贪貂蝉",
+	["#tan_diaochan"] = "受困仙子",
+    ["illustrator:tan_diaochan"] = "曲夜雀",
+	["tanmihui"] = "秘会",
+	[":tanmihui"] = "每轮结束时，你可以选择一名男性角色，你执行一个仅含你选择的3个阶段的额外回合，然后其执行一个仅含其余3个阶段的额外回合。",
+	["tansizhi"] = "死志",
+	[":tansizhi"] = "准备阶段或你受到伤害时，你可以摸两张牌，并进行拼点：除非赢的牌为红色，否则重复此流程，然后本回合结束阶段，你失去等量没赢次数的体力。",
+	["tanmihui0"] = "你可以发动“秘会”选择男性角色执行回合",
+	["tansizhi0"] = "死志：请选择角色拼点",
+
+	["tan_dingyuan"] = "贪丁原",
+	["#tan_dingyuan"] = "虎子无犬父",
+    ["illustrator:tan_dingyuan"] = "小刀",
+	["tanjifu"] = "羁缚",
+	[":tanjifu"] = "每轮开始时，你可以获得一名其他所有手牌并占有其装备区直到本轮结束；期间其使用牌无距离和次数限制且每次摸牌时，改为获得你等量张牌，若你的牌不足，改为对你造成等量伤害。",
+	["tanjifu0"] = "你可以发动“羁缚”选择获得一名其他所有手牌",
+
+	["tan_lisu"] = "贪李肃",
+	["#tan_lisu"] = "拨云见日",
+    ["illustrator:tan_lisu"] = "小刀",
+	["tanhuiduan"] = "挥断",
+	[":tanhuiduan"] = "其他角色出牌阶段开始时，你可以交给其一张牌令其整肃；其选择整肃奖励时，其可以背水：扣减1点体力上限且你获得相同奖励，此技能本轮失效。",
+	["tanshanyou"] = "善诱",
+	[":tanshanyou"] = "结束阶段，你可以选择一项执行并移除，然后将之加入本局整肃奖励选项：1.造成1点伤害；2.获得一名角色一张手牌；3.弃置场上两张牌。",
+	["tanhuiduan0"] = "你可以发动“挥断”将交给%src一张牌令其整肃",
+	["damage_1"] = "造成1点伤害",
+	["obtain_1"] = "获得一名角色一张手牌",
+	["dis_2"] = "弃置场上两张牌",
+	["tanshanyou0"] = "请选择角色造成1点伤害",
+	["tanshanyou1"] = "请选择角色一张手牌",
+	["tanshanyou2"] = "请选择角色弃置场上两张牌",
+
+	["tan_chengong"] = "贪陈宫",
+	["#tan_chengong"] = "暴怒的军师",
+    ["illustrator:tan_chengong"] = "张油菜",
+	["tanxiace"] = "狭策",
+	[":tanxiace"] = "准备阶段，你可以令一名角色于其下个出牌阶段仅能使用一张手牌，且此牌额外结算两次。",
+	["tanmangfu"] = "莽伏",
+	[":tanmangfu"] = "其他角色准备阶段，你可以获得其至多两张手牌并发动等量“设伏”，此回合结束时，你移去你的剩余“伏兵”并失去等量体力。",
+	["tanxiace0"] = "你可以发动“狭策”选择角色",
+
+	["tanmeng_lvbu"] = "贪梦吕布",
+	["#tanmeng_lvbu"] = "饥鹰饱虎",
+    ["illustrator:tanmeng_lvbu"] = "小刀",
+	["tanlulu"] = "辘辘",
+	[":tanlulu"] = "若你没有手牌，你可以将其他角色的一张牌当【决斗】使用；指定目标后，所有角色同时选择是否展示并交给你一张手牌。",
+	["tanzezhu"] = "择主",
+	[":tanzezhu"] = "若你手牌为场上最多，你可以将所有手牌当做无距离与次数限制的【杀】对至少半数角色使用；此牌结算中被第二次抵消时，抵消角色获得之。",
+	["tanleixun"] = "累勋",
+	[":tanleixun"] = "限定技，结束阶段，你可以将你出牌阶段内【杀】的使用次数上限改为你本回合使用的【杀】。",
+	["tanleixun:0"] = "你可以发动“累勋”令你出【杀】次数为%src",
+	["tanlulu0"] = "辘辘：请选择【决斗】目标",
+	["tanlulu1"] = "辘辘：你可以选择一张手牌展示并交给%src",
+
+	["tan_lvbu"] = "贪吕布",
+	["#tan_lvbu"] = "口吞三世佛",
+    ["illustrator:tan_lvbu"] = "小罗没想好",
+	["tanwuyan"] = "无厌",
+	[":tanwuyan"] = "游戏开始时，你获得“无前”、“神愤”和至多五个由你选择的不同限定技；然后你将获得的限定技改为每轮限一次并减少等量等量体力上限。",
+	["tanjumo"] = "拘魔",
+	[":tanjumo"] = "锁定技，<b>蓄力技（2/2），</b>回合开始时，你消耗2点蓄力点，将本回合出牌和弃牌阶段改为摸牌阶段。",
+	["tanqikuan"] = "乞宽",
+	[":tanqikuan"] = "其他角色结束阶段，若其未受伤，其可以弃置两张基本牌令你获得1点蓄力点；然后你可以令其增加1点体力上限。",
+	["tanshinie"] = "噬啮",
+	[":tanshinie"] = "每回合限一次，当你需要移除“暴怒”标记时，你可以将一名其他角色的等量体力上限当“暴怒”移除。",
+	["tanqikuan0"] = "乞宽：你弃置两张基本牌令%src获得1点蓄力点",
+	["tanqikuan:1"] = "乞宽：你可以令%src增加1点体力上限",
+	["tanshinie0"] = "噬啮：请选择角色移除%src点体力上限",
+
+
+
+
+}
 
 
 
@@ -3115,10 +4306,4 @@ sgs.LoadTranslationTable {
 
 
 
-
-
-
-
-
-
-return{shixinrumo_yi,shixinrumo_man,shixinrumo_chen}
+return{shixinrumo_yi,shixinrumo_man,shixinrumo_chen,shixinrumo_tan}

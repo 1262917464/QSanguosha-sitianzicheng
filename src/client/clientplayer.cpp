@@ -2,6 +2,8 @@
 #include "client.h"
 #include "engine.h"
 #include "serverinfostruct.h"
+#include "markbadge.h"
+#include <QFile>
 
 ClientPlayer*Self = nullptr;
 
@@ -269,12 +271,18 @@ void ClientPlayer::setMark(const QString &mark, int value)
 		}
 		QString text;
 		foreach (QString key, keys) {
-			if (key.startsWith("@")&&marks[key]>0) {
-				text.append(QString("<img src='image/mark/%1.png' />").arg(key));/*
-				QString key2 = key.toLower();
-				key2.remove("mark");
-				key2 = Sanguosha->translate(key2.remove("@"));
-				text.append(QString("<font color=red><b>[%1]</b></font>").arg(key2));*/
+			if (key.startsWith("@")) {
+				QString file = "image/mark/" + key + ".png";
+				if (QFile::exists(file))
+					text.append(QString("<img src='%1' />").arg(file));
+				else {
+					// 限定技等 mark 图片缺失时,自动生成「圆点 + 文字」徽标,省去制图。
+					QString name = key.mid(1).toLower();
+					name.remove("mark");
+					QString label = Sanguosha->translate(name);
+					if (label == name) label = "限定";
+					text.append(generateMarkBadgeDataUri(label));
+				}
 				if (marks[key]>1) text.append(QString("%1").arg(marks[key]));
 				if (this != Self) text.append("<br>");
 				if (key == "@substitute") {
@@ -293,4 +301,9 @@ void ClientPlayer::setMark(const QString &mark, int value)
 	} else if (mark.startsWith("&"))
 		emit mark_changed(mark, value);
 }
+
+
+
+
+
 

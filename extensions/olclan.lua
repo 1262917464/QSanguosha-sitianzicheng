@@ -5461,6 +5461,7 @@ zuhuntianyiTr = sgs.CreateTriggerSkill{
 	name = "_zuhuntianyi",
 	events = {sgs.DamageInflicted},
 	frequency = sgs.Skill_Compulsory,
+	global = true,
 	can_trigger = function(self,target)
 		return target and target:hasTreasure("_zuhuntianyi")
 	end,

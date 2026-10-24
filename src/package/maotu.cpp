@@ -4687,8 +4687,8 @@ public:
                 room->changeTranslation(player, objectName(), 1);
             }
 
-            max++;
             hp++;
+            max++;
             hp = qMin(max, hp);
 
             if (!player->askForSkillInvoke(this, QString("dying:%1:%2").arg(max).arg(hp))) return false;
@@ -4722,22 +4722,20 @@ public:
     {
         if (event == DamageCaused) {
             DamageStruct damage = data.value<DamageStruct>();
-            int d = player->tag["MTZhanhuaDamage"].toInt(), dd = damage.damage;
-            if (dd > d) {
-                player->tag["MTZhanhuaDamage"] = dd;
-                player->setSkillDescriptionSwap("mtzhanhua", "%arg1", QString::number(dd));
+            if (damage.damage > player->tag["MTZhanhuaDamage"].toInt()) {
+                player->tag["MTZhanhuaDamage"] = damage.damage;
+                player->setSkillDescriptionSwap("mtzhanhua", "%arg1", QString::number(damage.damage));
                 room->changeTranslation(player, "mtzhanhua", 1);
             }
-            if (!player->hasSkill(this) || player->getMark("MTZhanhuaDamageCaused") > 0) return false;
+            if (!player->hasSkill(objectName()) || player->getMark("MTZhanhuaDamageCaused") > 0) return false;
 
             player->tag["MTZhanhuaDamageCaused"] = data;
-            bool invoke = player->askForSkillInvoke("mtzhanhua", QString("damage:%1:%2").arg(damage.to->objectName()).arg(qMax(dd, d) + 1));
-            player->tag.remove("MTZhanhuaDamageCaused");
-            if (!invoke) return false;
+            int d = qMax(damage.damage, player->tag["MTZhanhuaDamage"].toInt()) + 1;
+            if (!player->askForSkillInvoke("mtzhanhua", QString("damage:%1:%2").arg(damage.to->objectName()).arg(d)))
+				return false;
 
             player->peiyin("mtzhanhua");
             room->setPlayerMark(player, "MTZhanhuaDamageCaused", 1);
-            d = qMax(dd, d) + 1;
             player->tag["MTZhanhuaDamage"] = d;
             player->setSkillDescriptionSwap("mtzhanhua", "%arg1", QString::number(d));
             room->changeTranslation(player, "mtzhanhua", 1);
@@ -4763,26 +4761,26 @@ public:
         } else if (event == CardsMoveOneTime) {
             CardsMoveOneTimeStruct move = data.value<CardsMoveOneTimeStruct>();
             if (move.to == player && move.to_place == Player::PlaceHand) {
-                int num = player->tag["MTZhanhuaHandcardNum"].toInt(), hand = player->getHandcardNum();
-                if (hand > num) {
-                    player->tag["MTZhanhuaHandcardNum"] = hand;
+                int hand = player->getHandcardNum();
+                if (hand > player->tag["MTZhanhuaHandcardNum"].toInt()) {
                     player->setSkillDescriptionSwap("mtzhanhua", "%arg2", QString::number(hand));
                     room->changeTranslation(player, "mtzhanhua", 1);
+                    player->tag["MTZhanhuaHandcardNum"] = hand;
                 }
             }
         } else if (event == MaxHpChanged) {
-            int max = player->tag["MTZhanhuaMaxHp"].toInt(), maxhp = player->getMaxHp();
-            if (maxhp > max) {
-                player->tag["MTZhanhuaMaxHp"] = maxhp;
+            int maxhp = player->getMaxHp();
+            if (maxhp > player->tag["MTZhanhuaMaxHp"].toInt()) {
                 player->setSkillDescriptionSwap("mtzhanhua", "%arg3", QString::number(maxhp));
                 room->changeTranslation(player, "mtzhanhua", 1);
+                player->tag["MTZhanhuaMaxHp"] = maxhp;
             }
         } else if (event == HpChanged) {
-            int hp = player->tag["MTZhanhuaHp"].toInt(), hpp = player->getMaxHp();
-            if (hpp > hp) {
-                player->tag["MTZhanhuaHp"] = hpp;
+            int hpp = player->getMaxHp();
+            if (hpp > player->tag["MTZhanhuaHp"].toInt()) {
                 player->setSkillDescriptionSwap("mtzhanhua", "%arg4", QString::number(hpp));
                 room->changeTranslation(player, "mtzhanhua", 1);
+                player->tag["MTZhanhuaHp"] = hpp;
             }
         }
         return false;

@@ -5580,17 +5580,640 @@ sgs.ai_skill_cardask["olchenzhi0"] = function(self,data,pattern)
 	end
 end
 
+sgs.ai_skill_playerchosen.zhijie = function(self,players)
+	local destlist = sgs.QList2Table(players) -- 将列表转换为表
+	self:sort(destlist)
+    for _,p in sgs.list(destlist)do
+		if self:damageIsEffective(p,"N",self.player) then
+			return p
+		end
+	end
+end
 
+sgs.ai_skill_playerchosen.yanjing = function(self,players)
+	local destlist = sgs.QList2Table(players) -- 将列表转换为表
+	self:sort(destlist)
+    for _,p in sgs.list(destlist)do
+		if self:isWeak(p) and self:damageIsEffective(p,"F",self.player) then
+			return p
+		end
+	end
+end
 
+sgs.ai_skill_invoke.olfenyue = function(self,data)
+	return self:canDraw()
+end
 
+addAiSkills("olmouzhijian").getTurnUseCard = function(self)
+	return sgs.Card_Parse("@OLMouZhijianCard=.")
+end
 
+sgs.ai_skill_use_func["OLMouZhijianCard"] = function(card,use,self)
+	use.card = card
+end
 
+sgs.ai_use_value.OLMouZhijianCard = 5.4
+sgs.ai_use_priority.OLMouZhijianCard = 8.2
 
+sgs.ai_skill_use["@@olmouzhijian!"] = function(self,prompt)
+    local cards = self.player:getCards("he")
+    cards = self:sortByKeepValue(cards) -- 按保留值排序
+	local destlist = sgs.QList2Table(self.room:getOtherPlayers(self.player)) -- 将列表转换为表
+	local tp = self.player:property("olmouzhijianTo"):toString()
+	if tp~="" then
+		for _,p in sgs.list(destlist)do
+			if p:objectName()==tp then
+				destlist = {p}
+				break
+			end
+		end
+	end
+	local c,p = self:getCardNeedPlayer(cards,false,destlist)
+	if c and p then
+		return "@OLMouZhijianCard="..c:toString().."->"..p:objectName()
+	end
+	self:sort(self.friends_noself)
+	for _,p in sgs.list(self.friends_noself)do
+		if self:canDraw(p) then
+			return "@OLMouZhijianCard="..cards[1]:toString().."->"..p:objectName()
+		end
+	end
+	self:sort(destlist)
+	for _,p in sgs.list(destlist)do
+		if not self:isEnemy(p) then
+			return "@OLMouZhijianCard="..cards[1]:toString().."->"..p:objectName()
+		end
+	end
+	return "@OLMouZhijianCard="..cards[1]:toString().."->"..destlist[1]:objectName()
+end
 
+sgs.ai_skill_invoke.olxiaojie = function(self,data)
+	local use = data:toCardUse()
+	local n = self:ajustDamage(use.from,self.player,1,use.card)
+	return not self:isWeak() and n<2 or n==0
+end
 
+sgs.ai_skill_use["@@olxiaojie"] = function(self,prompt)
+    local dc = dummyCard(self.player:property("olxiaojieCn"):toString())
+	dc:setSkillName("_olxiaojie")
+    local dummy = self:aiUseCard(dc)
+   	if dummy.card then
+      	local tos = {}
+       	for _,p in sgs.list(dummy.to)do
+       		table.insert(tos,p:objectName())
+       	end
+       	return dc:toString().."->"..table.concat(tos,"+")
+    end
+end
 
+-- dujin: 摸牌阶段多摸「装备数/2 + 1」张,无代价纯收益
+sgs.ai_skill_invoke.dujin = function(self,data)
+	return true
+end
 
+-- dingcuo: 每清理周期一次,造成伤害或受到伤害时可以摸 2 张,
+--          若这 2 张颜色不同还需补弃 1 张 —— 净收益至少 +1,必发动
+sgs.ai_skill_invoke.dingcuo = function(self,data)
+	return true
+end
 
+-- yishe: 结束阶段且「粮」堆为空时摸 2 张,然后把 2 张牌放进「粮」堆。
+--        之后粮被领空会回 1 点体力。受伤或手牌溢出时才划算
+sgs.ai_skill_invoke.yishe = function(self,data)
+	if not self.player:getPile("rice"):isEmpty() then return false end
+	return self.player:isWounded() or self:getOverflow()>0
+end
+
+-- olqirang: 自己装上装备后可以顺手从牌堆里拿走一张锦囊,纯收益
+sgs.ai_skill_invoke.olqirang = function(self,data)
+	return true
+end
+
+-- olmeibu 属于 ol_ccxh 包(孙鲁育),AI 写在 ol_ccxh-ai.lua 里
+
+-- chijie: 自己受到伤害之后可以把那张牌标记为「持节」,此后这张牌再也不能伤害任何人(自己除外)。
+--         等于给全场挡了一下来,敌人比自己人多的局面下挡的多半是敌人,不划算
+sgs.ai_skill_invoke.chijie = function(self,data)
+	local damage = data:toDamage()
+	if not damage or not damage.card then return false end
+	if damage.card:isKindOf("SkillCard") then return false end
+	return #self.friends>=#self.enemies
+end
+
+-- fenglve: 用本技能拼点取胜后可以退回自己的拼点牌给对方,
+--          data 为 "fenglve_invoke:<目标>::<拼点牌>"
+sgs.ai_skill_invoke.fenglve = function(self,data)
+	local s = data:toString()
+	local to = BeMan(self.room,s:split("::")[1]:split(":")[2])
+	if not to then return false end
+	-- 己方也可以借此把牌送回来
+	return to==self.player or self:isFriend(to)
+end
+
+-- huiyun30: 「回运」结算中额外摸 1 张,纯收益
+sgs.ai_skill_invoke["huiyun30"] = function(self,data)
+	return true
+end
+
+-- guliang: 自己成为他人用牌的目标时可以单方面把这张牌对自己无效化。
+--          好处很明显,但也会把队友的好牌一起免掉,所以只挡敌人打来的伤害/负面牌
+sgs.ai_skill_invoke.guliang = function(self,data)
+	local use = data:toCardUse()
+	if not use or not use.card or not use.from then return false end
+	if use.from==self.player then return false end
+	local hit = false
+	for _,to in sgs.list(use.to)do
+		if to==self.player then hit = true break end
+	end
+	if not hit then return false end
+	if self:isFriend(use.from) then return false end
+	-- 只挡有害的牌
+	return use.card:isKindOf("Slash") or use.card:isKindOf("Duel")
+	or use.card:isKindOf("Dismantlement") or use.card:isKindOf("Snatch")
+	or use.card:isKindOf("FireAttack") or use.card:isKindOf("Indulgence")
+	or use.card:isKindOf("SupplyShortage") or use.card:isKindOf("Lightning")
+	or use.card:isKindOf("ArcheryAttack") or use.card:isKindOf("SavageAssault")
+end
+
+-- nilan: 自己造成伤害后可以二选一 —— 摸 2 张,或弃光手牌并按其中的【杀】数量追加伤害。
+--        之后自己受伤时会把同样的效果再结算一次,所以选择相当于"预约"
+sgs.ai_skill_invoke.nilan = function(self,data)
+	return true
+end
+
+-- nilan1: 弃光手牌并按手牌中【杀】的数量追加伤害 / nilan2: 摸 2 张
+sgs.ai_skill_choice.nilan = function(self,choices,data)
+	local items = choices:split("+")
+	if not table.contains(items,"nilan1") then return "nilan2" end
+	if #self.enemies<1 then return "nilan2" end
+	local hands = self.player:getHandcards()
+	local num,valuable = 0,0
+	for _,c in sgs.list(hands)do
+		if c:isKindOf("Slash") then num = num+1
+		elseif self:isValuableCard(c) then valuable = valuable+1 end
+	end
+	-- 弃光手牌代价很大:至少要有 2 张【杀】且没有舍不得丢的牌才换
+	if num>=2 and valuable<1 then return "nilan1" end
+	return "nilan2"
+end
+
+-- qujia: 限定技。回合结束后可以再爽一次 —— 要么多一个额外的出牌回合,要么补一张【杀】
+sgs.ai_skill_invoke.qujia = function(self,data)
+	-- 限定技只有一次,自己杀了人的那一轮会被禁用,所以挑有价值的时机
+	if #self.enemies<1 then return false end
+	if self.player:isSkipped(sgs.Player_Play) then return false end
+	-- 手上没牌可打就不要急着换回合
+	return self.player:getCardCount()>0
+end
+
+-- qujia 取舍: "1" 额外回合 / "2" 获得一张【杀】并加量
+sgs.ai_skill_choice.qujia = function(self,choices,data)
+	local items = choices:split("+")
+	if self.player:getCardCount()>=2 and table.contains(items,"1") then return "1" end
+	if table.contains(items,"2") then return "2" end
+	return items[1]
+end
+
+-- olshuliang: 结束阶段可以把自己「粮」里的牌分配给其他角色(也能留存自用)
+sgs.ai_skill_invoke.olshuliang = function(self,data)
+	if self.player:getPile("jy_liang"):length()<1 then return false end
+	for _,p in sgs.list(self.room:getOtherPlayers(self.player))do
+		if self:isFriend(p) and self:canDraw(p) then return true end
+	end
+	return false
+end
+
+-- qianfu: 本技能结算后可以把受影响的牌塞回牌堆,之后有机会重新摸到
+sgs.ai_skill_invoke.qianfu = function(self,data)
+	return true
+end
+
+-- olmouzhijian: 每次发动可以摸 3-n 张(n = 本清理周期已发动的次数),越用越少
+sgs.ai_skill_invoke.olmouzhijian = function(self,data)
+	return self.player:getMark("olmouzhijianNum-Clear")<3
+end
+
+-- ===== qingya: 用【杀】指定一名角色时,若双方之间还有别人,可以沿较短的一侧
+--       依次各弃一张手牌(服务端按座位顺序比较两侧人数后自动选边) =====
+
+-- 取「从 who 的下一名角色起,沿座位顺序走到 stop(含)为止」的一串角色
+local function qingya_arc(from,stop)
+	local list = {}
+	local ap = from:getNextAlive()
+	local guard = 0
+	while ap~=from and guard<24 do
+		table.insert(list,ap)
+		if ap==stop then break end
+		ap = ap:getNextAlive()
+		guard = guard+1
+	end
+	return list
+end
+
+local function qingya_score(self,list)
+	local good,bad = 0,0
+	for _,p in ipairs(list)do
+		if p~=self.player then
+			if self:isFriend(p) then good = good+1 else bad = bad+1 end
+		end
+	end
+	return good,bad
+end
+
+sgs.ai_skill_invoke.qingya = function(self,data)
+	local use = data:toCardUse()
+	if not use or not use.card or use.to:length()~=1 then return false end
+	if not use.card:isKindOf("Slash") then return false end
+	local to = use.to:at(0)
+	if not to or to==self.player then return false end
+
+	local arc1 = qingya_arc(self.player,to)          -- 我方 -> 目标方向
+	local arc2 = qingya_arc(to,self.player)          -- 目标 -> 我方方向
+	-- 服务端取角色较少的一条;玩家只在两边一样多时才能选
+	local arc = (#arc1<=#arc2) and arc1 or arc2
+	local good,bad = qingya_score(self,arc)
+	if #arc1==#arc2 then
+		local g1,b1 = qingya_score(self,arc1)
+		local g2,b2 = qingya_score(self,arc2)
+		if (b1-g1)>=(b2-g2) then
+			arc = arc1
+			good,bad = g1,b1
+		else
+			arc = arc2
+			good,bad = g2,b2
+		end
+	end
+	if #arc<1 then return false end
+	return bad>good
+end
+
+-- qingya1 = 走「自己 -> 目标」一侧, qingya2 = 走另一侧;尽量挑敌人多的一侧
+sgs.ai_skill_choice.qingya = function(self,choices,data)
+	local items = choices:split("+")
+	local use = data:toCardUse()
+	if use and use.to:length()==1 then
+		local to = use.to:at(0)
+		local g1,b1 = qingya_score(self,qingya_arc(self.player,to))
+		local g2,b2 = qingya_score(self,qingya_arc(to,self.player))
+		if (b1-g1)>=(b2-g2) and table.contains(items,"qingya1") then return "qingya1" end
+		if table.contains(items,"qingya2") then return "qingya2" end
+	end
+	if table.contains(items,"qingya1") then return "qingya1" end
+	return items[1]
+end
+
+--[[ ===== 以下技能的「取舍」原先没有 AI,会退化成 askForChoice 的随机选择一个选项 ===== ]]
+
+-- quxi: 把某一个标记从 first 身上整体转给 last。
+--   feng 是「被别人抽牌」的人拿到的补偿,会让持有者摸牌数变多
+--   qian 是「抽别人牌」的人留下的亏欠,会让持有者摸牌数变少
+--   实际效果见 getDrawNum():n + feng - qian
+sgs.ai_skill_choice.quxi = function(self,choices,data)
+	local items = choices:split("+")
+	if #items<2 then return items[1] end
+	local ok,first = pcall(function() return data:toPlayer() end)
+	if ok and first and self:isFriend(first) then
+		-- 自己人身上只值得把坏的 qian 转走
+		if table.contains(items,"qian") then return "qian" end
+		if table.contains(items,"feng") then return "feng" end
+	end
+	-- 对方身上的 feng 是它的优势,优先挪走
+	if table.contains(items,"feng") then return "feng" end
+	return items[1]
+end
+
+-- lucun: 把一张牌当成 user_string 里列出来的某张牌来使用
+sgs.ai_skill_choice.lucun = function(self,choices,data)
+	local items = choices:split("+")
+	-- 被动响应的时候,先满足当前被要求的那张牌
+	local pattern = sgs.Sanguosha:getCurrentCardUsePattern()
+	if type(pattern)=="string" then
+		pattern = pattern:lower()
+		for _,cn in ipairs(items)do
+			if cn:lower()==pattern then return cn end
+		end
+	end
+	-- 主动用时按价值排序:先处理致命伤,再看能不能转化为有效的攻击/干扰牌
+	if self.player:isWounded() then
+		for _,cn in ipairs({"peach","analeptic"})do
+			if table.contains(items,cn) then return cn end
+		end
+	end
+	for _,cn in ipairs({"slash","snatch","dismantlement","duel","fire_attack","nullification","jink"})do
+		if table.contains(items,cn) then return cn end
+	end
+	return items[1]
+end
+
+-- zhijue: 从手牌能转化成的那些基本牌/非延时锦囊里挑一张,紧接着把它用出去
+sgs.ai_skill_choice.zhijue = function(self,choices,data)
+	local items = choices:split("+")
+	if self.player:isWounded() then
+		for _,cn in ipairs({"peach","analeptic"})do
+			if table.contains(items,cn) then return cn end
+		end
+	end
+	if table.contains(items,"slash") then
+		for _,p in sgs.list(self.enemies)do
+			if self.player:distanceTo(p)<=self.player:getAttackRange() then return "slash" end
+		end
+	end
+	for _,cn in ipairs({"snatch","dismantlement","duel","fire_attack","nullification","jink"})do
+		if table.contains(items,cn) then return cn end
+	end
+	return items[1]
+end
+
+-- danchi: 受伤时指定一种牌类别,对方下一次使用的牌类别与它不同,
+--         自己就能补一张无中生有(还有机会再追加一张)
+--         对方下一次大概率是用基本牌(杀),所以指「锦囊」最容易触发
+sgs.ai_skill_choice.danchi = function(self,choices,data)
+	local items = choices:split("+")
+	for _,cn in ipairs({"trick","equip"})do
+		if table.contains(items,cn) then return cn end
+	end
+	return items[1]
+end
+
+--[[ ===== 以下技能的「取舍」原先没有 AI,会退化成 askForChoice 的随机选择一个选项 ===== ]]
+
+-- liangzhu: 别人出牌阶段触发,自己选「draw」(自己摸 1)或「letdraw」(让当前角色摸 1)。
+--   给自己摸牌最直接,选 draw
+sgs.ai_skill_choice.liangzhu = function(self,choices,data)
+	if table.contains(choices:split("+"),"draw") then return "draw" end
+	return choices:split("+")[1]
+end
+
+-- qisi: 摸牌阶段少摸一张,改从牌堆/弃牌堆拿一张指定部位的装备。优先拿自己没装的、
+--   收益最高的部位(武器>宝物>防具>防马>攻马)
+sgs.ai_skill_choice.qisi = function(self,choices,data)
+	local items = choices:split("+")
+	local pri = {"0","4","1","2","3"}
+	for _,a in ipairs(pri)do
+		if table.contains(items,a) then
+			local id = self.player:getEquip(tonumber(a))
+			if not id or id<0 then return a end
+		end
+	end
+	for _,a in ipairs(pri)do if table.contains(items,a) then return a end end
+	return items[1]
+end
+
+-- quanyu: 给一名角色贴一个「战旗」标记(quanyu1~6),之后你用牌时若目标贴的同款旗,
+--   你就摸 2 张。作为持有者,固定贴同一面(quanyu1)最利于别人跟你凑同款;被问的目标
+--   看不到你的旗,也统一选 quanyu1 即可
+sgs.ai_skill_choice.quanyu = function(self,choices,data)
+	local items = choices:split("+")
+	if table.contains(items,"quanyu1") then return "quanyu1" end
+	return items[1]
+end
+
+-- moxie: 获得一个衍生技,zhuobang/youbi 二选一(cancel 则不要)。拿到一个技能总比没有强,
+--   优先 zhuobang
+sgs.ai_skill_choice.moxie = function(self,choices,data)
+	local items = choices:split("+")
+	if table.contains(items,"__zhuobang") then return "__zhuobang" end
+	if table.contains(items,"__youbi") then return "__youbi" end
+	return items[1]
+end
+
+-- luanchao: 全场每人从牌堆里挑一张【杀】或【闪】拿到手。
+--   选【杀】还会额外拿到本轮多出一张【杀】的标记,收益更直接
+sgs.ai_skill_choice.luanchao = function(self,choices,data)
+	local items = choices:split("+")
+	-- 已经被打到残血、手里又没闪的时候才优先考虑防守
+	if self:isWeak() and self:getCardsNum("Jink")<1 and table.contains(items,"jink")
+	then return "jink" end
+	if table.contains(items,"slash") then return "slash" end
+	return items[1]
+end
+
+--[[ ===== 以下技能的「取舍」原先没有 AI,会退化成 askForChoice 的随机选择一个选项 ===== ]]
+
+-- jinming: 回合开始挑一个 jinmingN(每轮一种),回合结束就摸 N 张。N 越大越赚,挑可用里数字最大的
+sgs.ai_skill_choice.jinming = function(self,choices,data)
+	local items = choices:split("+")
+	local best = items[1]
+	for _,cn in ipairs(items)do
+		local n = tonumber(cn:match("(%d+)")) or 0
+		local bn = tonumber(best:match("(%d+)")) or 0
+		if n>bn then best = cn end
+	end
+	return best
+end
+
+-- jingxian: 你塞给目标一张牌后,目标挑 jingxian1(你和目标各摸 1)或 jingxian2(你从牌堆拿一张杀)。
+--   被问的是目标,两种都利好你,但 jingxian1 目标自己也摸 1,目标当然选它
+sgs.ai_skill_choice.jingxian = function(self,choices,data)
+	if table.contains(choices:split("+"),"jingxian1") then return "jingxian1" end
+	return choices:split("+")[1]
+end
+
+--[[ ===== 以下技能的「取舍」原先没有 AI,会退化成 askForChoice 的随机选择一个选项 ===== ]]
+
+-- 通用:从若干「牌名」里挑一个最有用的(响应优先 > 缺血补桃 > 干扰/输出)
+local function thc_pickname(self,items)
+	local pat = sgs.Sanguosha:getCurrentCardUsePattern()
+	if type(pat)=="string" then
+		pat = pat:lower()
+		for _,cn in ipairs(items)do
+			if cn:lower()==pat then return cn end
+		end
+	end
+	if self.player:isWounded() then
+		for _,cn in ipairs({"peach","analeptic"})do
+			if table.contains(items,cn) then return cn end
+		end
+	end
+	for _,cn in ipairs({"slash","snatch","dismantlement","duel","fire_attack","nullification","jink"})do
+		if table.contains(items,cn) then return cn end
+	end
+	return items[1]
+end
+
+-- huanpei / oljinjin: 把这张牌当成某个牌名用出去(guhuo 式),挑有用的牌名
+sgs.ai_skill_choice.huanpei = function(self,choices,data)
+	return thc_pickname(self, choices:split("+"))
+end
+sgs.ai_skill_choice.oljinjin = function(self,choices,data)
+	return thc_pickname(self, choices:split("+"))
+end
+
+-- olchenzhi: 给目标(通常是队友)的某个限定技回充一次。挑第一个可用的限定技即可
+sgs.ai_skill_choice.olchenzhi = function(self,choices,data)
+	return choices:split("+")[1]
+end
+
+-- olshenxian: 每清理周期一次,其他角色弃掉基本牌(手牌或装备)时可以摸 1 张,纯收益
+sgs.ai_skill_invoke.olshenxian = function(self,data)
+	return true
+end
+
+-- olmeibu: 其他角色出牌阶段开始时,若其不在自己攻击范围内可以发动:
+--          对方会获得对自己出牌的限制,但也能把我当成攻击范围内的目标
+--          所以只针对敌人,且自己血量要能挨得住
+sgs.ai_skill_invoke.olmeibu = function(self,data)
+	local cur = self.room:getCurrent()
+	if not cur or cur==self.player then return false end
+	if self:isFriend(cur) then return false end
+	if cur:inMyAttackRange(self.player) then return false end
+	return not self:isWeak()
+end
+
+--[[ ===== 以下技能的「取舍」原先没有 AI,会退化成 askForChoice 的随机选择一个选项 ===== ]]
+
+-- olmumu: 对一个角色(可以是自己)使用,武器or防具二选一
+--   weapon 把它的武器弃掉,自己摸 1 张
+--   armor  直接把它的防具挪到自己的防具栏上(同时顶掉自己原有的防具)
+sgs.ai_skill_choice.olmumu = function(self,choices,data)
+	local items = choices:split("+")
+	-- 抢防具既是削减对方防御又是补自身的防御,明显比「弃武器 + 摸一张」划算
+	if table.contains(items,"armor") then return "armor" end
+	return "weapon"
+end
+
+-- olmumu2: 已经选中对方的一件防具之后,是弃掉它换摸 1 张,还是直接拿到手上自己穿
+sgs.ai_skill_choice.olmumu2 = function(self,choices,data)
+	local ok,id = pcall(function() return data:toInt() end)
+	if ok and id then
+		local c = sgs.Sanguosha:getCard(id)
+		-- 自己没穿防具时就把它拿过来穿上
+		if c and not self.player:getArmor() then return "obtain" end
+	end
+	return "discard"
+end
+
+-- Juanxia: 对同一个目标反复使用各种单体锦囊,每次都要再挑一个新的牌名,
+--   从第二次起额外多一个 cancel 可以收手
+sgs.ai_skill_choice.Juanxia = function(self,choices,data)
+	local items = choices:split("+")
+	-- 牌名大小写不确定,统一转成小写来比对
+	local low = {}
+	for _,it in ipairs(items)do low[it:lower()] = it end
+	local ok,to = pcall(function() return data:toPlayer() end)
+	if ok and to and self:isFriend(to) then
+		-- 这些牌清一色是对目标不利的,打自己人没有意义,能收手就收手
+		for _,cn in ipairs({"befriendattacking","cancel"})do
+			if low[cn] then return low[cn] end
+		end
+	end
+	for _,cn in ipairs({"duel","fire_attack","fireattack","dismantlement","snatch","collateral",
+		"indulgence","supply_shortage","supplyshortage","iron_chain","ironchain"})do
+		if low[cn] then return low[cn] end
+	end
+	if low["cancel"] then return low["cancel"] end
+	return items[1]
+end
+
+-- jinchuanwu: 从「主/副」两套技能里挑一套,换上的新技能有几张就摸几张
+sgs.ai_skill_choice.jinchuanwu = function(self,choices,data)
+	-- 选项形如 "zhu=3"、"fu=2",数字就是能换上手的技能数,也是能摸的牌数
+	local items = choices:split("+")
+	local best,bn = items[1],-1
+	for _,it in ipairs(items)do
+		local n = tonumber(it:split("=")[2] or "")
+		if n and n>bn then best,bn = it,n end
+	end
+	return best
+end
+
+-- fenrui: 弃一张牌获得一个自己还没有的装备栏,并把牌堆里该类型的一件装备装上
+--   0 武器 1 防具 2 防御马 3 进攻马 4 宝物
+sgs.ai_skill_choice.fenrui = function(self,choices,data)
+	local items = choices:split("+")
+	local order = {"0","4","1","3","2"}
+	if self:isWeak() then order = {"1","0","4","2","3"} end
+	for _,a in ipairs(order)do
+		if table.contains(items,a) then return a end
+	end
+	return items[1]
+end
+
+--[[ ===== 以下技能的「取舍」原先没有 AI,会退化成 askForChoice 的随机选择一个选项 ===== ]]
+
+-- fulve: 给这张牌打 fulve1 / fulve2 标记(每种每轮一次)。
+--   fulve2 = 用牌后从每个目标手里摸一张牌(赚牌);fulve1 = 用牌后逼每个目标对你出杀(挨打)。
+--   明显 fulve2 更划算
+sgs.ai_skill_choice.fulve = function(self,choices,data)
+	local items = choices:split("+")
+	if table.contains(items,"fulve2") then return "fulve2" end
+	return items[1]
+end
+
+-- qiumu: 队友濒死时,挑一个自己的技能「黑化」,然后拿走濒死者手里所有黑牌。
+--   实际收益(拿黑牌)与挑哪个技能无关,选没黑化过的那个即可
+sgs.ai_skill_choice.qiumu = function(self,choices,data)
+	return choices:split("+")[1]
+end
+
+--[[ ===== 以下技能的「取舍」原先没有 AI,会退化成 askForChoice 的随机选择一个选项 ===== ]]
+
+-- bojue: 你和一名目标各自在「bojue1」(摸 1)和「bojue2」(弃 1)里选。被问的是你自己时,
+--   摸牌稳赚、弃牌亏,永远选 bojue1
+sgs.ai_skill_choice.bojue = function(self,choices,data)
+	if table.contains(choices:split("+"),"bojue1") then return "bojue1" end
+	return choices:split("+")[1]
+end
+
+-- shisuan: 你打伤别人后,对方(被问者)从三个惩罚里挑一个施加给你:
+--   shisuan1 掉 1 血(永久)/ shisuan2 送你一件装备(可回收)/ shisuan3 翻面(暂失一回合)。
+--   作为被问的受害者,送装备最轻、翻面次之、掉血最重,所以 2>3>1
+sgs.ai_skill_choice.shisuan = function(self,choices,data)
+	local items = choices:split("+")
+	if table.contains(items,"shisuan2") then return "shisuan2" end
+	if table.contains(items,"shisuan3") then return "shisuan3" end
+	return "shisuan1"
+end
+
+-- deru: 猜对方手里的「基本牌」名字,猜中回 1 血、猜错拿对方一张基本牌——两种都对你有利。
+--   所以能选就全选(不点 cancel),优先猜最可能有的【杀】
+sgs.ai_skill_choice.deru = function(self,choices,data)
+	local items = choices:split("+")
+	if table.contains(items,"slash") then return "slash" end
+	for _,cn in ipairs(items)do if cn~="cancel" then return cn end end
+	return "cancel"
+end
+
+-- pengbi: 自己挑 yintian / biri 其一常驻,另一个送给别人。yintian=每次造成伤害 +1(强),
+--   biri=每轮首次靠效果得牌时摸 1(弱),所以自己留 yintian
+sgs.ai_skill_choice.pengbi = function(self,choices,data)
+	if table.contains(choices:split("+"),"yintian") then return "yintian" end
+	return choices:split("+")[1]
+end
+
+--[[ ===== 以下技能的「取舍」原先没有 AI,会退化成 askForChoice 的随机选择一个选项 ===== ]]
+
+-- 通用:从若干「牌名」里挑一个最有用的(响应优先 > 缺血补桃 > 干扰/输出)
+local function thc_pickname(self,items)
+	local pat = sgs.Sanguosha:getCurrentCardUsePattern()
+	if type(pat)=="string" then
+		pat = pat:lower()
+		for _,cn in ipairs(items)do
+			if cn:lower()==pat then return cn end
+		end
+	end
+	if self.player:isWounded() then
+		for _,cn in ipairs({"peach","analeptic"})do
+			if table.contains(items,cn) then return cn end
+		end
+	end
+	for _,cn in ipairs({"slash","snatch","dismantlement","duel","fire_attack","nullification","jink"})do
+		if table.contains(items,cn) then return cn end
+	end
+	return items[1]
+end
+
+-- xiewei: 把这张牌当成某个牌名用出去(guhuo 式),挑有用的牌名
+sgs.ai_skill_choice.xiewei = function(self,choices,data)
+	return thc_pickname(self, choices:split("+"))
+end
+
+-- zexing: 被问的是目标 tp。选「1」= 你(技能持有者)看 tp 手牌并拿走 2 张(对 tp 亏);
+--   选「2」= tp 只掉 1 点体力(对 tp 更轻),所以 tp 选 2
+sgs.ai_skill_choice.zexing = function(self,choices,data)
+	if table.contains(choices:split("+"),"2") then return "2" end
+	return choices:split("+")[1]
+end
 
 
 

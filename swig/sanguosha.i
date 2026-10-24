@@ -319,6 +319,7 @@ public:
 	QList<const Player*> getAliveSiblings(bool include_self = false) const;
 
 	static bool isNostalGeneral(const Player*p, const char*general_name);
+    int getChargeMax() const;
 
 	void drawCard(const Card*card);
 	int getRandomHandCardId() const;
@@ -1433,7 +1434,7 @@ public:
 	void clearPlayerCardLimitation(ServerPlayer*player, bool single_turn);
 	void addCardMark(int card_id, const char*mark, int add_num = 1, ServerPlayer*who = nullptr);
 	void addCardMark(const Card*card, const char*mark, int add_num = 1, ServerPlayer*who = nullptr);
-	void removeCardMark(int card_id, const char*, int remove_num = 1);
+	void removeCardMark(int card_id, const char*mark, int remove_num = 1);
 	void removeCardMark(const Card*card, const char*mark, int remove_num = 1);
 	void setCardMark(const Card*card, const char*mark, int value, ServerPlayer*who = nullptr);
 	void setCardMark(int card_id, const char*mark, int value, ServerPlayer*who = nullptr);

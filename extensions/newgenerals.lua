@@ -5788,10 +5788,14 @@ end
 olluanwuCard = sgs.CreateSkillCard{
 name = "olluanwu",
 target_fixed = true,
-on_use = function(self,room,source)
+about_to_use = function(self,room,use)
+	use.to = room:getOtherPlayers(use.from)
+	self:cardOnUse(room,use)
+end,
+on_use = function(self,room,source,tos)
 	room:removePlayerMark(source,"@olluanwuMark")
 	room:doSuperLightbox(source,"olluanwu")
-	for _,p in sgs.qlist(room:getOtherPlayers(source))do
+	for _,p in sgs.list(tos)do
 		if p:isDead() then continue end
 		room:cardEffect(self,source,p)
         room:getThread():delay()
@@ -5812,24 +5816,21 @@ on_effect = function(self,effect)
 	local from,to = effect.from,effect.to
 	local room = from:getRoom()
 	
-	local distance_list,players = sgs.IntList(),room:getOtherPlayers(to)
-	local nearest = to:distanceTo(players:first())
+	local players = room:getOtherPlayers(to)
+	local nearest = to:distanceTo(players:last())
 	for _,p in sgs.qlist(players)do
-		local distance = to:distanceTo(p)
-		distance_list:append(distance)
-		nearest = math.min(nearest,distance)
+		nearest = math.min(nearest,to:distanceTo(p))
 	end
 	
 	local luanwu_targets = sgs.SPlayerList()
-	for i = 0,distance_list:length() - 1 do
-		if distance_list:at(i) == nearest and to:canSlash(players:at(i),nil,false) then
-			luanwu_targets:append(players:at(i))
+	for _,p in sgs.qlist(players)do
+		if to:distanceTo(p) == nearest then
+			luanwu_targets:append(p)
 		end
 	end
 	
-	if luanwu_targets:isEmpty() or not room:askForUseSlashTo(to,luanwu_targets,"@luanwu-slash") then
-		room:loseHp(sgs.HpLostStruct(to,1,"olluanwu",from))
-	end
+	if room:askForUseSlashTo(to,luanwu_targets,"@luanwu-slash") then return end
+	room:loseHp(sgs.HpLostStruct(to,1,"olluanwu",from))
 end
 }
 
@@ -7139,6 +7140,7 @@ sgs.LoadTranslationTable {
 --装备技能
 taipingyaoshuskill = sgs.CreateTriggerSkill{
 	name = "_taipingyaoshu",
+	global = true,
 	frequency = sgs.Skill_Compulsory,
 	events = {sgs.DamageInflicted},
 	can_trigger = function(self,target)
@@ -9773,6 +9775,7 @@ keolmou_yuanshao:addSkill(keolshenli)
 --思召剑
 keolsizhaojianskill = sgs.CreateTriggerSkill{
 	name = "_keolsizhaojian",
+	global = true,
 	frequency = sgs.Skill_Compulsory,
 	events = {sgs.TargetSpecified,sgs.CardFinished},
 	on_trigger = function(self,event,player,data)
@@ -9789,10 +9792,9 @@ keolsizhaojianskill = sgs.CreateTriggerSkill{
 				for _,p in sgs.qlist(use.to)do
 					room:setPlayerMark(p,"Sizhaojian-Clear",n)
 				end
-				data:setValue(use)
 			end
-		elseif event == sgs.CardFinished and use.card:hasFlag("Sizhaojian") then
-			for _,p in sgs.qlist(room:getAllPlayers())do
+		elseif use.card:hasFlag("Sizhaojian") then
+			for _,p in sgs.qlist(room:getAlivePlayers())do
 				room:setPlayerMark(p,"Sizhaojian-Clear",0)
 			end
 		end
@@ -14438,6 +14440,7 @@ _crossbow:setParent(exclusive_cards)
 _crossbow:clone(3,1):setParent(exclusive_cards)
 _eight_diagramSkill = sgs.CreateTriggerSkill{
 	name = "_eight_diagram",
+	global = true,
 	events = {sgs.CardAsked},
 	can_trigger = function(self,target)
 		return target and target:hasArmorEffect("_eight_diagram")
@@ -14488,6 +14491,7 @@ _eight_diagram:clone(1,2):setParent(exclusive_cards)
 _renwang_shieldSkill = sgs.CreateTriggerSkill{
 	name = "_renwang_shield",
 	frequency = sgs.Skill_Compulsory,
+	global = true,
 	events = {sgs.CardEffected},
 	can_trigger = function(self,target)
 		return target and target:hasArmorEffect("_renwang_shield")
@@ -14526,6 +14530,7 @@ _renwang_shield = sgs.CreateArmor{
 _renwang_shield:setParent(exclusive_cards)
 _silver_lionSkill = sgs.CreateTriggerSkill{
 	name = "_silver_lion",
+	global = true,
 	frequency = sgs.Skill_Compulsory,
 	events = {sgs.DamageInflicted,sgs.CardEffected,sgs.CardAsked},
 	can_trigger = function(self,target)
@@ -14569,6 +14574,7 @@ _silver_lion = sgs.CreateArmor{
 _silver_lion:setParent(exclusive_cards)
 _vineSkill = sgs.CreateTriggerSkill{
 	name = "_vine",
+	global = true,
 	frequency = sgs.Skill_Compulsory,
 	events = {sgs.DamageInflicted,sgs.CardEffected,sgs.ChainStateChange},
 	can_trigger = function(self,target)
@@ -18757,6 +18763,7 @@ wuqibingfaskill = sgs.CreateTriggerSkill{
 	view_as_skill = wuqibingfaskillvs,
 	events = {sgs.BeforeCardsMove,sgs.EventPhaseChanging},
 	priority = {0},
+	global = true,
 	can_trigger = function(self,target)
 		return target and target:isAlive()
 	end,
@@ -18765,7 +18772,7 @@ wuqibingfaskill = sgs.CreateTriggerSkill{
 			local move = data:toMoveOneTime()
 			if move.from_places:contains(sgs.Player_PlaceEquip) and move.reason.m_skillName~="BreakCard"
 			and move.from:objectName()==player:objectName() then
-				for i,id in sgs.list(move.card_ids)do
+				for i,id in sgs.qlist(move.card_ids)do
 					if move.from_places:at(i)==sgs.Player_PlaceEquip
 					and sgs.Sanguosha:getCard(id):isKindOf("Wuqibingfa") then
 						room:sendCompulsoryTriggerLog(player,self:objectName())
@@ -19802,6 +19809,7 @@ chunqiubivs = sgs.CreateViewAsSkill{
 chunqiubiskill = sgs.CreateTriggerSkill{
     name = "_chunqiubi",
 	view_as_skill = chunqiubivs,
+	global = true,
 	events = {sgs.BeforeCardsMove},
 	can_trigger = function(self,player)
 		return true
@@ -21205,6 +21213,7 @@ _ofhun_crossbow:setParent(extension)
 
 _ofhun_eight_diagramSkill = sgs.CreateTriggerSkill{
 	name = "_ofhun_eight_diagram",
+	global = true,
 	events = {sgs.CardAsked},
 	can_trigger = function(self,target)
 		return target and target:isAlive()
@@ -21270,6 +21279,7 @@ _ofhun_eight_diagram:setParent(extension)
 
 _of_linglingSkill = sgs.CreateTriggerSkill{
 	name = "_of_lingling",
+	global = true,
 	events = {sgs.EventPhaseStart,sgs.RoundEnd},
 	can_trigger = function(self,target)
 		return target and target:hasOffensiveHorse("_of_lingling")
@@ -21839,7 +21849,7 @@ oftianxiang = sgs.CreateTriggerSkill{
 				end
 			end
 		elseif player:canDiscard("he") and player:hasSkill(self)
-		and room:askForCard(player,".|heart","oftianxiang0",data,objectName()) then
+		and room:askForCard(player,".|heart","oftianxiang0",data,self:objectName()) then
 			local damage = data:toDamage()
 			return player:damageRevises(data,-damage.damage)
 		end
@@ -22263,9 +22273,10 @@ ofzongma = sgs.CreateTriggerSkill{
 				local ids = room:getTag("ofzongmaId"):toIntList()
 				for i,id in sgs.qlist(move.card_ids)do
 					if ids:contains(id) and move.from_places:at(i)==sgs.Player_PlaceEquip then
-						room:removeTag("ZhizheFilter_"..id)
 						ids:removeOne(id)
+						room:removeTag("ZhizheFilter_"..id)
 						room:setTag("ofzongmaId",ToData(ids))
+						room:broadcastResetCard(room:getAlivePlayers(),id)
 					end
 				end
 			end

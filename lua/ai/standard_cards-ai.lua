@@ -716,8 +716,7 @@ sgs.ai_skill_cardask["slash-jink"] = function(self,data,pattern,target)
 	then return "." end
 	function getJink()
 		if sgs.AIHumanized then
-			local d = sgs.GetCurrentAIDelay()
-			self.room:getThread():delay(math.random(d*0.3,d*1.3))
+			self.room:getThread():delay(sgs.GetCurrentAIDelay()*(0.3+math.random()))
 		end
 		local js = self:getCard("Jink",true)
 		if j>#js then return "." end
@@ -728,8 +727,7 @@ sgs.ai_skill_cardask["slash-jink"] = function(self,data,pattern,target)
 		if sgs.AIHumanized and math.random()<0.5 and #self.friends_noself>0
 		and self:getCardsNum("Peach,Analeptic")<1 and self.player:getHp()<=math.abs(n) then
 			self:speak("noJink")
-			local d = sgs.GetCurrentAIDelay()
-			self.room:getThread():delay(math.random(d*0.5,d*1.5))
+			self.room:getThread():delay(sgs.GetCurrentAIDelay()*(0.5+math.random()))
 		end
 		return "."
 	end
@@ -1427,6 +1425,34 @@ sgs.ai_use_priority.SilverLion = 1.0
 sgs.ai_use_priority.EightDiagram = 0.8
 sgs.ai_use_priority.RenwangShield = 0.85
 sgs.ai_use_priority.DefensiveHorse = 2.75
+
+-- =====================================================================
+-- 装备牌价值补全：原代码只为装备设了 ai_use_priority，
+-- 而 getUseValue / getKeepValue 对“手持装备”会落到 sgs.ai_use_value / ai_keep_value 的默认值 0。
+-- 这会导致 AI 在弃牌阶段把非常好的武器/防具随手弃掉、也不会主动想摸装备。
+-- 下面按“装上收益 / 留手价值”给出合理基线（use > keep，鼓励装上而非留着）。
+-- 注意：键名必须与 card:getClassName() 完全一致（首字母大写），否则查不到。
+-- =====================================================================
+-- 武器
+sgs.ai_use_value.Crossbow = 6.0        sgs.ai_keep_value.Crossbow = 5.0      -- 连弩：杀多时极强
+sgs.ai_use_value.Axe = 5.0             sgs.ai_keep_value.Axe = 4.0           -- 贯石斧：可弃牌强命
+sgs.ai_use_value.Halberd = 5.0         sgs.ai_keep_value.Halberd = 4.0       -- 方天画戟：空手额外杀
+sgs.ai_use_value.KylinBow = 4.5        sgs.ai_keep_value.KylinBow = 3.5      -- 麒麟弓：强拆+1马
+sgs.ai_use_value.Blade = 5.2           sgs.ai_keep_value.Blade = 4.2         -- 青龙偃月刀：追杀
+sgs.ai_use_value.GudingBlade = 4.8     sgs.ai_keep_value.GudingBlade = 3.8   -- 古锭刀：空城额外伤
+sgs.ai_use_value.DoubleSword = 5.2     sgs.ai_keep_value.DoubleSword = 4.2   -- 雌雄双股剑：异性伤+摸牌
+sgs.ai_use_value.Spear = 5.0           sgs.ai_keep_value.Spear = 4.0         -- 丈八蛇矛：两牌当杀
+sgs.ai_use_value.IceSword = 5.0        sgs.ai_keep_value.IceSword = 4.0      -- 寒冰剑：弃牌不伤
+sgs.ai_use_value.QinggangSword = 5.5   sgs.ai_keep_value.QinggangSword = 4.5 -- 青釭剑：无视防具
+-- 防具
+sgs.ai_use_value.SilverLion = 3.5      sgs.ai_keep_value.SilverLion = 3.0    -- 白银狮子：减伤+回血(怕火)
+sgs.ai_use_value.Vine = 4.0            sgs.ai_keep_value.Vine = 3.0          -- 藤甲：免普通AOE(怕火)
+sgs.ai_use_value.EightDiagram = 5.0    sgs.ai_keep_value.EightDiagram = 4.5  -- 八卦阵：判定闪
+sgs.ai_use_value.RenwangShield = 5.0   sgs.ai_keep_value.RenwangShield = 4.5 -- 仁王盾：挡黑杀
+-- 马匹 / 特殊装备
+sgs.ai_use_value.DefensiveHorse = 4.0  sgs.ai_keep_value.DefensiveHorse = 3.5
+sgs.ai_use_value.OffensiveHorse = 4.0  sgs.ai_keep_value.OffensiveHorse = 3.5
+sgs.ai_use_value.WoodenOx = 4.0        sgs.ai_keep_value.WoodenOx = 4.0      -- 木牛流马：存牌
 
 sgs.dynamic_value.damage_card.ArcheryAttack = true
 sgs.dynamic_value.damage_card.SavageAssault = true
@@ -2396,6 +2422,15 @@ sgs.ai_keep_value.Indulgence = 3.5
 
 sgs.dynamic_value.control_usecard.Indulgence = true
 
+-- 原代码缺失的锦囊基线价值（否则 getUseValue 默认 0，AI 几乎不会主动使用）
+sgs.ai_use_value.FireAttack = 3.5     -- 火攻：逼弃牌+1伤+暴露手牌
+sgs.ai_use_priority.FireAttack = 3.4
+sgs.ai_keep_value.FireAttack = 2.5
+sgs.ai_use_value.GodSalvation = 4     -- 桃园：全场回血（队友受伤时 getUseValue 额外 +3）
+sgs.ai_use_priority.GodSalvation = 1.2
+sgs.ai_keep_value.GodSalvation = 3
+
+
 function SmartAI:willUseLightning(card)
 	if self.player:isProhibited(self.player,card) then return end
 	-- 主公此刻不能死(内奸残局/忠臣):闪电会绕场飘到主公头上、3 点雷伤可能劈死主公 ->
@@ -2444,6 +2479,8 @@ function SmartAI:useCardLightning(card,use)
 end
 
 sgs.ai_use_priority.Lightning = 0
+sgs.ai_use_value.Lightning = 1
+sgs.ai_keep_value.Lightning = 1.5
 sgs.dynamic_value.lucky_chance.Lightning = true
 
 sgs.ai_keep_value.Lightning = -1

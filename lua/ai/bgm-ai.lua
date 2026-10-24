@@ -238,12 +238,13 @@ sgs.ai_skill_askforag.manjuan = function(self,card_ids)
 end
 
 function hasManjuanEffect(player,manjuan_only)
-	if player:hasSkill("manjuan")
-	and player:getPhase()==sgs.Player_NotActive
-	then return true end
-	if not manjuan_only and player:hasSkill("zishu")
-	and player:getPhase()==sgs.Player_NotActive
-	then return true end
+	if player:getPhase()==sgs.Player_NotActive then
+		if player:hasSkill("manjuan") then
+			return true
+		end
+		if not manjuan_only and player:hasSkill("zishu")
+		then return true end
+	end
 	return false
 end
 
@@ -1256,3 +1257,9 @@ sgs.ai_skill_use["@@diyyicong"] = function(self,prompt)
 	end
 	return "."
 end
+
+-- shude: 结束阶段手牌少于体力上限时补牌至上限,纯收益
+sgs.ai_skill_invoke.shude = function(self,data)
+	return self.player:getHandcardNum()<self.player:getMaxHp()
+end
+

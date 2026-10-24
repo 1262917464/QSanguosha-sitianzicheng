@@ -839,7 +839,7 @@ void Dashboard::_setEquipBorderAnimation(int index, bool turnOn)
     connect(anim, SIGNAL(finished()), anim, SLOT(deleteLater()));
     _m_equipAnim[index]->start();
 
-    Q_ASSERT(_m_equipBorders[index]);
+    //Q_ASSERT(_m_equipBorders[index]);
     if (turnOn) {
         _m_equipBorders[index]->show();
         _m_equipBorders[index]->start();

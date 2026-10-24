@@ -16,8 +16,7 @@ NatureSlash::NatureSlash(Suit suit, int number, DamageStruct::Nature nature)
 
 bool NatureSlash::match(const QString &pattern) const
 {
-    QStringList patterns = pattern.split("+");
-    if (patterns.contains("slash")) return true;
+    if (pattern.contains("slash")) return true;
     return Slash::match(pattern);
 }
 
@@ -38,7 +37,7 @@ FireSlash::FireSlash(Suit suit, int number)
     single_target = true;
 }
 
-Analeptic::Analeptic(Card::Suit suit, int number)
+Analeptic::Analeptic(Suit suit, int number)
     : BasicCard(suit, number)
 {
     setObjectName("analeptic");
@@ -74,12 +73,9 @@ bool Analeptic::targetFilter(const QList<const Player *> &targets, const Player 
 
 void Analeptic::onUse(Room *room, CardUseStruct &use) const
 {
-    if (use.to.isEmpty()) use.to << use.from;
-	foreach (ServerPlayer *p, use.to) {
-		if(p->hasFlag("Global_Dying") && Sanguosha->getCurrentCardUseReason() != CardUseStruct::CARD_USE_REASON_PLAY)
-			setFlags("AnalepticRecover");
-		break;
-	}
+    if(use.to.isEmpty()) use.to << use.from;
+	if(use.to.first()->hasFlag("Global_Dying") && Sanguosha->getCurrentCardUseReason() != CardUseStruct::CARD_USE_REASON_PLAY)
+		setFlags("AnalepticRecover");
     BasicCard::onUse(room, use);
 }
 
@@ -298,7 +294,7 @@ SilverLion::SilverLion(Suit suit, int number)
 void SilverLion::onUninstall(ServerPlayer *player) const
 {
     EquipCard::onUninstall(player);
-	if (player->isAlive()&&player->hasArmorEffect(objectName(),false)&&player->isWounded()){
+	if (player->isAlive()&&player->isWounded()&&player->hasArmorEffect(objectName(),false)){
 		Room *room = player->getRoom();
 		room->setEmotion(player, "armor/silver_lion");
 		room->notifySkillInvoked(player, objectName());
@@ -324,16 +320,16 @@ bool FireAttack::isAvailable(const Player *player) const
 
 bool FireAttack::targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const
 {
-    return !to_select->isKongcheng() && (to_select != Self || !Self->isLastHandCard(this, true))
+    return !to_select->isKongcheng()// && (to_select != Self || !Self->isLastHandCard(this, true))
 	&& targets.length() <= Sanguosha->correctCardTarget(TargetModSkill::ExtraTarget, Self, this)
 	&& !Self->isProhibited(to_select, this, targets);
 }
 
 void FireAttack::onEffect(CardEffectStruct &effect) const
 {
-    Room *room = effect.from->getRoom();
     if (effect.to->isKongcheng())
         return;
+    Room *room = effect.from->getRoom();
 
     const Card *card = room->askForCardShow(effect.to, effect.from, objectName());
     room->showCard(effect.to, card->getEffectiveId());
@@ -384,7 +380,7 @@ bool IronChain::targetsFeasible(const QList<const Player *> &targets, const Play
 			if (subcards.contains(id))
 				return false;
 		}
-		return can_recast && getSkillName() != "sangu"//暂时先这样解决吧
+		return canRecast() && getSkillName() != "sangu"//暂时先这样解决吧
 		&& Sanguosha->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_PLAY;
 	}
 	return true;

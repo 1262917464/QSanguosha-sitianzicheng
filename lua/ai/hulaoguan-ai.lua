@@ -267,6 +267,10 @@ sgs.ai_use_priority.Lianjunshengyan = 1.4
 sgs.ai_keep_value.Lianjunshengyan = 4
 sgs.ai_use_value.Lianjunshengyan = 2.7
 
+-- shenqu: 每轮开始时若手牌数不超过体力上限,可以摸 2 张,没有代价
+sgs.ai_skill_invoke.shenqu = function(self,data)
+	return self.player:getHandcardNum()<=self.player:getMaxHp()
+end
 
 
 

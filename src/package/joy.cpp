@@ -128,7 +128,7 @@ public:
 
 // -----------  Deluge -----------------
 
-Deluge::Deluge(Card::Suit suit, int number)
+Deluge::Deluge(Suit suit, int number)
     :Disaster(suit, number)
 {
     setObjectName("deluge");
@@ -170,7 +170,7 @@ void Deluge::takeEffect(ServerPlayer *target) const
 
 // -----------  Typhoon -----------------
 
-Typhoon::Typhoon(Card::Suit suit, int number)
+Typhoon::Typhoon(Suit suit, int number)
     :Disaster(suit, number)
 {
     setObjectName("typhoon");
@@ -194,7 +194,7 @@ void Typhoon::takeEffect(ServerPlayer *target) const
 
 // -----------  Earthquake -----------------
 
-Earthquake::Earthquake(Card::Suit suit, int number)
+Earthquake::Earthquake(Suit suit, int number)
     :Disaster(suit, number)
 {
     setObjectName("earthquake");
@@ -217,7 +217,7 @@ void Earthquake::takeEffect(ServerPlayer *target) const
 
 // -----------  Volcano -----------------
 
-Volcano::Volcano(Card::Suit suit, int number)
+Volcano::Volcano(Suit suit, int number)
     :Disaster(suit, number)
 {
     setObjectName("volcano");
@@ -253,7 +253,7 @@ void Volcano::takeEffect(ServerPlayer *target) const
 }
 
 // -----------  MudSlide -----------------
-MudSlide::MudSlide(Card::Suit suit, int number)
+MudSlide::MudSlide(Suit suit, int number)
     :Disaster(suit, number)
 {
     setObjectName("mudslide");
@@ -320,7 +320,7 @@ public:
     }
 };
 
-Monkey::Monkey(Card::Suit suit, int number)
+Monkey::Monkey(Suit suit, int number)
     :OffensiveHorse(suit, number)
 {
     setObjectName("monkey");
@@ -472,7 +472,7 @@ public:
     }
 };
 
-FiveLines::FiveLines(Card::Suit suit, int number)
+FiveLines::FiveLines(Suit suit, int number)
     : Armor(suit, number)
 {
     setObjectName("five_lines");

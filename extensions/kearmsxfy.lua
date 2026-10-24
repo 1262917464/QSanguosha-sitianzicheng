@@ -6775,6 +6775,7 @@ sxfy_zhencang = sgs.Package("sxfy_zhencang",sgs.Package_GeneralPack)
 
 _zc_xuanhuafuTr = sgs.CreateTriggerSkill{
 	name = "_zc_xuanhuafu",
+	global = true,
 	frequency = sgs.Skill_Compulsory,
 	events = {sgs.TargetSpecifying},
 	can_trigger = function(self,target)
@@ -6883,6 +6884,7 @@ zc_zhengcong:addSkill(zcjieji)
 _zc_baipishuangbiTr = sgs.CreateTriggerSkill{
 	name = "_zc_baipishuangbi",
 	frequency = sgs.Skill_Compulsory,
+	global = true,
 	events = {sgs.TargetSpecified,sgs.ConfirmDamage},
 	can_trigger = function(self,target)
 		return target and target:hasWeapon("_zc_baipishuangbi")

@@ -251,8 +251,8 @@ function SmartAI:initialize(player)
 			sgs.roleValue[ap:objectName()] = {lord=0,loyalist=0,rebel=0,renegade=0}
 			sgs.roleValue[ap:objectName()][ap:getRole()] = 0
 			if ap:getRole()=="lord" then
-				sgs.roleValue[ap:objectName()]["lord"] = 99999
-				sgs.roleValue[ap:objectName()]["loyalist"] = 65535
+				sgs.roleValue[ap:objectName()].lord = 99999
+				sgs.roleValue[ap:objectName()].loyalist = 65535
 				sgs.ai_role[ap:objectName()] = "loyalist"
 			elseif isRolePredictable() then
 				if ap:getRole()=="renegade" then sgs.explicit_renegade = true end
@@ -701,6 +701,31 @@ function SmartAI:getUseValue(card)
 		if card:isKindOf("Duel") then v = v+self:getCardsNum("Slash")*2
 		elseif card:isKindOf("Collateral") and self.player:getWeapon()
 		and not self:loseEquipEffect() then v = 2 end
+		-- 情境化增值：仅在确有收益时小幅提升，不改变基础排序方向
+		if card:isKindOf("FireAttack") then
+			if #self.enemies>0 and self.player:getHandcardNum()>1 then
+				for _,e in ipairs(self.enemies)do
+					if not e:isKongcheng() then v = v+1.5 break end
+				end
+			end
+		elseif card:isKindOf("Snatch") then
+			for _,e in ipairs(self.enemies)do
+				if self.player:distanceTo(e)<=1 and e:getCards("he"):length()>0 then
+					v = v+1 break
+				end
+			end
+		elseif card:isKindOf("Dismantlement") then
+			if #self.enemies>0 then v = v+0.8 end
+		elseif card:isKindOf("GodSalvation") then
+			local wounded = false
+			for _,f in ipairs(self.friends)do
+				if f:isWounded() then wounded = true break end
+			end
+			if wounded then v = v+3 end
+		elseif card:isKindOf("SavageAssault") or card:isKindOf("ArcheryAttack") then
+			local net = #self.enemies - #self.friends_noself
+			if net>0 then v = v+math.min(net*0.4, 2) end
+		end
 	end
 	if self.player:isLastHandCard(card)
 	and self.player:hasSkills(sgs.need_kongcheng)
@@ -809,6 +834,13 @@ function SmartAI:getDynamicUsePriority(card)
 			else dv = dv+((p:getHandcardNum()+p:getHp())/p:getHp())*dv end
 		end
 		value = value+dv
+	elseif card:isKindOf("Peach") and self.player:isWounded() then
+		-- 受伤时优先吃桃自救（useCardPeach 内部仍会挑最需要的人）
+		value = value+3.5
+	elseif card:isKindOf("AOE") then
+		-- 敌多友少时优先放 AOE
+		local net = #self.enemies - #self.friends_noself
+		if net>0 then value = value+math.min(net*0.3, 2) end
 	end
 	return value
 end
@@ -1140,9 +1172,8 @@ function sgs.updateIntention(from,to,level)
 	-- random(0,0)=0,导致所有敌意值增量恒被乘 0、整套身份判断长期失灵(见 sanguosha.lua 垫片注释)。
 	level = level*(0.3+math.random()*0.2)
 	-- LuaAI 调试器:记下变更前的忠/内值,函数末尾算真实增量推飘字
-	local _dbgName = from:objectName()
-	local _dbgL0 = sgs.roleValue[_dbgName] and sgs.roleValue[_dbgName].loyalist or 0
-	local _dbgR0 = sgs.roleValue[_dbgName] and sgs.roleValue[_dbgName].renegade or 0
+	local _dbgL0 = sgs.roleValue[from:objectName()].loyalist or 0
+	local _dbgR0 = sgs.roleValue[from:objectName()].renegade or 0
 	if from:getRole()=="lord" then
 		if level>0 and sgs.ai_role[to:objectName()]~="rebel" and math.random()<0.2
 		and AIChat(to) and sgs.roleValue[to:objectName()].loyalist>-level/2 then
@@ -1177,8 +1208,8 @@ function sgs.updateIntention(from,to,level)
 				local n,below = 0,0
 				for _,p in sgs.qlist(global_room:getAlivePlayers())do
 					if p:getRole()~="lord" and p:objectName()~=to:objectName() then
-						n = n+1
 						if (sgs.roleValue[p:objectName()] and sgs.roleValue[p:objectName()].loyalist or 0)<tl then below = below+1 end
+						n = n+1
 					end
 				end
 				local scale = n<1 and 1 or below/n
@@ -1238,11 +1269,13 @@ function sgs.updateIntention(from,to,level)
 			end
 		elseif sgs.ai_role[to:objectName()]=="rebel" then
 			sgs.roleValue[from:objectName()].loyalist = sgs.roleValue[from:objectName()].loyalist+level
+			--qUp(sgs.roleValue[from:objectName()].loyalist,level)
 			if sgs.playerRoles.renegade>0 and (sgs.ai_role[from:objectName()]~="loyalist" and level>0 or sgs.ai_role[from:objectName()]~="rebel" and level<0)
 			then sgs.roleValue[from:objectName()].renegade = sgs.roleValue[from:objectName()].renegade+math.abs(level) end
 		else
-			if to:getRole()~="lord" and (sgs.UnknownRebel or sgs.roleValue[from:objectName()].renegade>0 and not sgs.explicit_renegade) then
-			elseif sgs.playerRoles.rebel+sgs.playerRoles.renegade>0 then sgs.roleValue[from:objectName()].loyalist = sgs.roleValue[from:objectName()].loyalist-level end
+			if to:getRole()~="lord" and (sgs.UnknownRebel or not sgs.explicit_renegade and sgs.roleValue[from:objectName()].renegade>0) then
+			elseif sgs.playerRoles.rebel+sgs.playerRoles.renegade>0
+			then sgs.roleValue[from:objectName()].loyalist = sgs.roleValue[from:objectName()].loyalist-level end
 			if sgs.playerRoles.renegade>0 then
 				if sgs.UnknownRebel and level>0 and sgs.playerRoles.loyalist>0 then --反装忠
 				elseif to:getRole()~="lord" and not sgs.explicit_renegade
@@ -1257,16 +1290,16 @@ function sgs.updateIntention(from,to,level)
 		end
 		outputRoleValues(from,level)
 		-- LuaAI 调试器:算本次忠/内真实增量,非零则推飘字(优先忠值)
-		if global_room and global_room:isAIDebugOn() and sgs.roleValue[_dbgName] then
-			local _dl = math.floor((sgs.roleValue[_dbgName].loyalist or 0) - _dbgL0)
-			local _dr = math.floor((sgs.roleValue[_dbgName].renegade or 0) - _dbgR0)
+		if global_room:isAIDebugOn() then
+			local _dl = math.floor(sgs.roleValue[from:objectName()].loyalist - _dbgL0)
+			local _dr = math.floor(sgs.roleValue[from:objectName()].renegade - _dbgR0)
 			if _dl~=0 or _dr~=0 then
 				local _fld, _dv = 1, _dl
 				if _dl==0 then _fld, _dv = 2, _dr end
-				global_room:notifyDebugAIValue(_dbgName,
-					sgs.Sanguosha:translate(sgs.ai_role[_dbgName] or "neutral"),
-					math.floor(sgs.roleValue[_dbgName].loyalist or 0),
-					math.floor(sgs.roleValue[_dbgName].renegade or 0), _fld, _dv)
+				global_room:notifyDebugAIValue(from:objectName(),
+					sgs.Sanguosha:translate(sgs.ai_role[from:objectName()] or "neutral"),
+					math.floor(sgs.roleValue[from:objectName()].loyalist or 0),
+					math.floor(sgs.roleValue[from:objectName()].renegade or 0), _fld, _dv)
 			end
 		end
 	end
@@ -1932,7 +1965,7 @@ function SmartAI:filterEvent(event,player,data)
 				self.aoeTos = nil
 			end
 		end
-		--player:speak("type="..(string.find(struct.card:objectName(),"slash") or "nil"))
+		--player:speak("type="..math.random(0.3,0.9))
 		sgs.ai_collateral = struct.card:objectName()=="collateral"
 		if struct.to:length()>0 and sgs.UsedData.card==struct.card and sgs.UsedData.from==player then
 			local call = sgs.ai_card_intention[struct.card:getClassName()]
@@ -3610,7 +3643,7 @@ function SmartAI:askForSinglePeach(dying)
 		end
 		return peach_str or "."
 	elseif sgs.ai_humanized then
-		self.room:getThread():delay(sgs.GetCurrentAIDelay()*math.random(1.5,2.5))
+		self.room:getThread():delay(sgs.GetCurrentAIDelay()*(1.5+math.random()))
 	end
 	local lord = getLord(self.player)
 	local process = sgs.gameProcess()
@@ -4774,7 +4807,7 @@ function getLord(player)
 	local gl = global_room:getLord()
 	if gl then return gl
 	elseif player:getRole()~="renegade" then
-		for _,p in sgs.list(global_room:getOtherPlayers(player))do
+		for _,p in sgs.qlist(global_room:getOtherPlayers(player))do
 			if p:getRole()==player:getRole() then return p end
 		end
 	end
@@ -7573,11 +7606,9 @@ sgs.ai_use_revises.zhulou = function(self,card,use)
 end
 
 sgs.ai_use_revises.taichen = function(self,card,use)
-	if card:isKindOf("Weapon")
-	then
+	if card:isKindOf("Weapon") then
 		local same = self:getSameEquip(card)
-		if same
-		then
+		if same then
 			same = sgs.Card_Parse("@TaichenCard="..same:getEffectiveId())
 			if self:aiUseCard(same).card
 			then return false end
@@ -7587,11 +7618,9 @@ end
 
 sgs.ai_use_revises.qiangxi = function(self,card,use)
 	if card:isKindOf("Weapon")
-	and not self.player:hasUsed("QiangxiCard")
-	then
+	and not self.player:hasUsed("QiangxiCard") then
 		local same = self:getSameEquip(card)
-		if same
-		then
+		if same then
 			same = sgs.Card_Parse("@QiangxiCard="..same:getEffectiveId())
 			same = self:aiUseCard(same)
 			if same.card and same.card:subcardsLength()==1

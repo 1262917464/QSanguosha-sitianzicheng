@@ -908,12 +908,19 @@ Room*Engine::currentRoom()
 
 RoomState*Engine::currentRoomState()
 {
-    QObject*roomObject = currentRoomObject();
+    QObject*roomObject = currentRoomObject();/*
     Room*room = qobject_cast<Room*>(roomObject);
     if (room) return room->getRoomState();
 	Client*client = qobject_cast<Client*>(roomObject);
 	//Q_ASSERT(client);
-	return client->getRoomState();
+	return client->getRoomState();*/
+	if(roomObject){
+		if(roomObject->inherits("Room"))
+			return qobject_cast<Room*>(roomObject)->getRoomState();
+		else if(roomObject->inherits("Client"))
+			return qobject_cast<Client*>(roomObject)->getRoomState();
+	}
+	return nullptr;
 }
 
 const Player*Engine::getCardOwner(int card_id)
@@ -1254,8 +1261,7 @@ int Engine::getPlayerCount(const QString &mode) const
     } else {
         // scenario mode
         const Scenario*scenario = getScenario(mode);
-        Q_ASSERT(scenario);
-        return scenario->getPlayerCount();
+        if (scenario) return scenario->getPlayerCount();
     }
     return -1;
 }

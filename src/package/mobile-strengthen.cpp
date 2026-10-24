@@ -1437,7 +1437,7 @@ public:
             }
         } else if (triggerEvent == DamageCaused) {
             DamageStruct damage = data.value<DamageStruct>();
-            if (!damage.from->hasSkill(objectName()) || damage.to->isDead()) return false;
+            if (!damage.from||!damage.from->hasSkill(objectName()) || damage.to->isDead()) return false;
             if (!damage.card || !damage.card->isKindOf("Slash") || !damage.by_user) return false;
             if (damage.from->getHandcardNum() < damage.to->getHandcardNum()) return false;
             if (damage.from->getEquips().length() < damage.to->getEquips().length()) return false;

@@ -282,7 +282,7 @@ QString Card::getFullName(bool include_suit) const
 
 QString Card::getLogName() const
 {
-	QString suit_char, number_string;
+	QString suit_char, number_string = getNumberString();
 
 	switch (getSuit()) {
 	case Spade:
@@ -308,8 +308,7 @@ QString Card::getLogName() const
 		break;
 	}
 
-	int num = getNumber();
-	if (num > 0) number_string = getNumberString();
+	if (number_string=="0") number_string = "";
 
 	return QString("%1[%2%3]").arg(getName()).arg(suit_char).arg(number_string);
 }
@@ -369,7 +368,7 @@ void Card::setDamageCard(bool flag)
 bool Card::isSingleTargetCard() const
 {
 	return isKindOf("EquipCard") || isKindOf("DelayedTrick")
-	|| (isKindOf("SingleTargetTrick") && !isKindOf("Nullification"))
+	|| isKindOf("SingleTargetTrick")
 	|| getRealCard()->single_target;
 }
 
@@ -536,9 +535,7 @@ Card*Card::Parse(const QString &str)
 		dummy->deleteLater();
 		return dummy;
 	} else if (str.startsWith("#")) {
-		LuaSkillCard*card = LuaSkillCard::Parse(copy);
-		card->deleteLater();
-		return card;
+		return LuaSkillCard::Parse(copy);
 	} else if (str.contains("=")) {
 		static QRegExp pattern("(\\w+):(\\w*)\\[(\\w+):(.+)\\]=(.+)");
 		if (pattern.exactMatch(copy)){

@@ -3021,6 +3021,8 @@ end
 
 sgs.weapon_range.Kezhuan_chixueqingfeng = 2
 sgs.ai_use_priority.Kezhuan_chixueqingfeng = 3
+sgs.ai_use_value.Kezhuan_chixueqingfeng = 5
+sgs.ai_keep_value.Kezhuan_chixueqingfeng = 4
 
 
 --庞统

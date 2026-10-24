@@ -2649,8 +2649,8 @@ ny_tenth_dagongche_slashCard = sgs.CreateSkillCard
 ny_tenth_dagongche_slashtr = sgs.CreateTriggerSkill{
     name = "ny_tenth_dagongche_slashtr",
     events = {sgs.EventPhaseStart, sgs.Damage},
-    frequency = sgs.Skill_NotFrequent,
     view_as_skill = ny_tenth_dagongche_slash,
+	global = true,
     on_trigger = function(self, event, player, data)
         local room = player:getRoom()
         if event == sgs.EventPhaseStart then
@@ -4266,17 +4266,11 @@ ny_tenth_piliche = sgs.CreateTreasure
     subtype = "ny_10th_liuye_card",
 	on_install = function(self,player)
 		local room = player:getRoom()
-        room:acquireSkill(player, "ny_tenth_piliche_target", false, false, false)
-        room:acquireSkill(player, "ny_tenth_piliche_buff", false, false, false)
-        room:acquireSkill(player, "ny_tenth_piliche_destory", false, false, false)
-        room:acquireSkill(player, "ny_tenth_piliche_recover", false, false, false)
+        room:acquireSkill(player, "_ny_tenth_piliche", false, false, false)
 	end,
 	on_uninstall = function(self,player)
 		local room = player:getRoom()
-        room:detachSkillFromPlayer(player, "ny_tenth_piliche_target", true, true, false)
-        room:detachSkillFromPlayer(player, "ny_tenth_piliche_buff", true, true, false)
-        room:detachSkillFromPlayer(player, "ny_tenth_piliche_recover", true, true, false)
-        --room:detachSkillFromPlayer(player, "ny_tenth_piliche_buff", true, true, false)
+        room:detachSkillFromPlayer(player, "_ny_tenth_piliche", true, true, false)
 	end,
 }
 ny_tenth_piliche:setParent(extension)
@@ -4285,45 +4279,24 @@ ny_tenth_piliche_target = sgs.CreateTargetModSkill{
     name = "ny_tenth_piliche_target",
     pattern = "BasicCard",
     distance_limit_func = function(self, from, card)
-        if from:getEquip(4) and from:getEquip(4):objectName() == "_ny_tenth_piliche" 
-        and from:getPhase() ~= sgs.Player_NotActive then return 1000 end
+        if from:hasFlag("CurrentPlayer")
+		and from:hasTreasure("_ny_tenth_piliche")
+        then return 999 end
         return 0
     end,
 }
 
 ny_tenth_piliche_buff = sgs.CreateTriggerSkill{
-    name = "ny_tenth_piliche_buff",
-    events = {sgs.CardUsed, sgs.CardResponded, sgs.DamageCaused},
+    name = "_ny_tenth_piliche",
+    events = {sgs.CardUsed, sgs.CardResponded, sgs.DamageCaused,sgs.PreHpRecover,sgs.BeforeCardsMove},
     frequency = sgs.Skill_Compulsory,
-    priority = 8,
+	global = true,
     on_trigger = function(self, event, player, data)
         local room = player:getRoom()
-        if event == sgs.CardUsed or event == sgs.CardResponded then
-            local card
-            if event == sgs.CardUsed then
-                card = data:toCardUse().card
-            elseif event == sgs.CardResponded then
-                card = data:toCardResponse().m_card
-            end
-            if (not card) or (not card:isKindOf("BasicCard")) then return false end
-            if player:getPhase() == sgs.Player_NotActive then
-                room:sendCompulsoryTriggerLog(player, "_ny_tenth_piliche", true)
-                player:drawCards(1, self:objectName())
-            end
-            if player:getPhase() ~= sgs.Player_NotActive then
-                if card:isKindOf("Analeptic") and player:getHp() >= 1 then
-                    local ana = player:getMark("drank")
-                    ana = ana + 1
-                    room:setPlayerMark(player, "drank", ana)
-                end
-                room:setCardFlag(card, "ny_tenth_piliche_buff")
-            end
-        end
         if event == sgs.DamageCaused then
             local damage = data:toDamage()
             if damage.chain then return false end
-            if player:getPhase() == sgs.Player_NotActive then return false end
-            if damage.card and damage.card:isKindOf("BasicCard") then
+            if player:hasFlag("CurrentPlayer") and damage.card and damage.card:hasFlag("ny_tenth_piliche_buff") then
                 local log = sgs.LogMessage()
                 log.type = "$ny_tenth_piliche_damage"
                 log.from = damage.from
@@ -4336,21 +4309,7 @@ ny_tenth_piliche_buff = sgs.CreateTriggerSkill{
                 damage.damage = damage.damage + 1
                 data:setValue(damage)
             end
-        end
-    end,
-    can_trigger = function(self, target)
-        return target and target:hasSkill(self:objectName())
-        and target:getEquip(4) and target:getEquip(4):objectName() == "_ny_tenth_piliche"
-    end,
-}
-
-ny_tenth_piliche_recover = sgs.CreateTriggerSkill{
-    name = "ny_tenth_piliche_recover",
-    events = {sgs.PreHpRecover},
-    frequency = sgs.Skill_Compulsory,
-    on_trigger = function(self, event, player, data)
-        local room = player:getRoom()
-        if event == sgs.PreHpRecover then
+        elseif event == sgs.PreHpRecover then
             local recover = data:toRecover()
             if recover.card and recover.card:hasFlag("ny_tenth_piliche_buff") then
                 local log = sgs.LogMessage()
@@ -4365,10 +4324,40 @@ ny_tenth_piliche_recover = sgs.CreateTriggerSkill{
                 recover.recover = recover.recover + 1
                 data:setValue(recover)
             end
+        elseif event == sgs.BeforeCardsMove then
+			local move = data:toMoveOneTime()
+			if move.from_places:contains(sgs.Player_PlaceEquip)
+			and move.reason.m_skillName~="BreakCard" and move.from:objectName()==player:objectName() then
+				local ids = sgs.IntList()
+				for _,id in sgs.qlist(move.card_ids) do
+					if sgs.Sanguosha:getCard(id):objectName() == "_ny_tenth_piliche"
+					then ids:append(id) end
+				end
+				if ids:length()>0 then
+					move:removeCardIds(ids)
+					data:setValue(move)
+					room:breakCard(ids,player)
+				end
+			end
+		else
+            local card
+            if event == sgs.CardUsed then
+                card = data:toCardUse().card
+            elseif event == sgs.CardResponded then
+                card = data:toCardResponse().m_card
+            end
+            if card and card:isKindOf("BasicCard") then
+				if player:hasFlag("CurrentPlayer") then
+					room:setCardFlag(card, "ny_tenth_piliche_buff")
+				else
+					room:sendCompulsoryTriggerLog(player, "_ny_tenth_piliche", true)
+					player:drawCards(1, self:objectName())
+				end
+			end
         end
     end,
     can_trigger = function(self, target)
-        return target ~= nil
+        return target and target:hasTreasure(self:objectName())
     end,
 }
 
@@ -7016,7 +7005,7 @@ ny_10th_yingmou = sgs.CreateTriggerSkill{
     on_trigger = function(self, event, player, data)
         local room = player:getRoom()
         if event == sgs.GameStart then
-			if room:askForChoice(player,self:objectName(),"1_num+2_num")=="2_num" then
+			if player:hasSkill(self) and room:askForChoice(player,self:objectName(),"1_num+2_num")=="2_num" then
                 room:setChangeSkillState(player, self:objectName(), 2)
 			end
 		elseif event == sgs.CardFinished then
@@ -14066,10 +14055,7 @@ if not sgs.Sanguosha:getSkill("#ny_tenth_dagongche_destory") then skills:append(
 if not sgs.Sanguosha:getSkill("ny_tenth_dagongche_buff") then skills:append(ny_tenth_dagongche_buff) end
 if not sgs.Sanguosha:getSkill("ny_10th_paiyi") then skills:append(ny_10th_paiyi) end
 if not sgs.Sanguosha:getSkill("ny_10th_shoutan") then skills:append(ny_10th_shoutantr) end
-if not sgs.Sanguosha:getSkill("ny_tenth_piliche_target") then skills:append(ny_tenth_piliche_target) end
-if not sgs.Sanguosha:getSkill("ny_tenth_piliche_buff") then skills:append(ny_tenth_piliche_buff) end
-if not sgs.Sanguosha:getSkill("ny_tenth_piliche_destory") then skills:append(ny_tenth_piliche_destory) end
-if not sgs.Sanguosha:getSkill("ny_tenth_piliche_recover") then skills:append(ny_tenth_piliche_recover) end
+if not sgs.Sanguosha:getSkill("_ny_tenth_piliche") then skills:append(ny_tenth_piliche_target) end
 if not sgs.Sanguosha:getSkill("ny_10th_shouze") then skills:append(ny_10th_shouze) end
 if not sgs.Sanguosha:getSkill("ny_10th_aoshi_give") then skills:append(ny_10th_aoshi_give) end
 if not sgs.Sanguosha:getSkill("ny_10th_fudou") then skills:append(ny_10th_fudou) end

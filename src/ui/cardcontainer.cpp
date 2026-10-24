@@ -38,7 +38,7 @@ QRectF CardContainer::boundingRect() const
     return _m_boundingRect;
 }
 
-void CardContainer::fillCards(const QList<int> &card_ids, const QList<int> &disabled_ids)
+void CardContainer::fillCards(QList<int> card_ids, QList<int> disabled_ids)
 {
     if (card_ids.isEmpty() && items.isEmpty())
         return;
@@ -337,7 +337,7 @@ void GuanxingBox::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWi
     }
 }
 
-void GuanxingBox::doGuanxing(const QList<int> &card_ids, int type, const QString &reason)
+void GuanxingBox::doGuanxing(QList<int> card_ids, int type, const QString &reason)
 {
     if (card_ids.isEmpty()) {
         clear();

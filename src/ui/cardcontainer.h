@@ -47,7 +47,7 @@ public:
     void setSubtitle(const QString &subtitle);
 
 public slots:
-    void fillCards(const QList<int> &card_ids = QList<int>(), const QList<int> &disabled_ids = QList<int>());
+    void fillCards(QList<int> card_ids = QList<int>(), QList<int> disabled_ids = QList<int>());
     void clear();
     void freezeCards(bool is_disable);
 
@@ -89,8 +89,8 @@ public:
                        QWidget *widget);
 
 public slots:
-    void doGuanxing(const QList<int> &card_ids, int type,
-                    const QString &reason = QStringLiteral("guanxing"));
+    void doGuanxing(QList<int> card_ids, int type,
+                    const QString &reason = "guanxing");
     void adjust();
 
 private:

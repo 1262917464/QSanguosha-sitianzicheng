@@ -591,7 +591,7 @@ void RecAnalysis::initialDesignation()
                 least_recover = s->m_recover;
                 leastRecoverPlayer.clear();
             }
-            maxRecoverPlayer << objectName;
+            leastRecoverPlayer << objectName;
         }
         if (s->m_kill <= least_kill) {
             if (s->m_kill < least_kill) {

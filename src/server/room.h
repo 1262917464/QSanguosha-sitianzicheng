@@ -570,13 +570,11 @@ private:
         inline bool operator == (const _MoveSourceClassifier&other) const
         {
             return m_from == other.m_from && m_from_place == other.m_from_place
-				// && m_from_player_name == other.m_from_player_name
                 && m_from_pile_name == other.m_from_pile_name;
         }
         inline bool operator < (const _MoveSourceClassifier&other) const
         {
             return m_from < other.m_from || m_from_place < other.m_from_place
-				//|| m_from_player_name < other.m_from_player_name
                 || m_from_pile_name < other.m_from_pile_name;
         }
         Player*m_from;
@@ -650,7 +648,7 @@ private:
     };
 
     int _m_lastMovementId;
-    void _fillMoveInfo(CardsMoveStruct&moves, int id) const;
+    void _fillMoveInfo(CardsMoveStruct&move, int id) const;
     QList<CardsMoveOneTimeStruct> _mergeMoves(QList<CardsMoveStruct> cards_moves);
     QList<CardsMoveStruct> _separateMoves(QList<CardsMoveOneTimeStruct> moveOneTimes);
     QString _chooseDefaultGeneral(ServerPlayer*player) const;

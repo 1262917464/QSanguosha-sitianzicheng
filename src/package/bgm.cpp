@@ -2193,18 +2193,18 @@ public:
                     log.type = "$ViewAllCards";
                     log.from = simazhao;
                     log.to << damage.from;
-                    log.card_str = ListI2S(langgu_discard+other).join("+");
+                    log.card_str = ListI2S(damage.from->handCards()).join("+");
                     room->sendLog(log, simazhao);
 
-                    while (!langgu_discard.isEmpty()||ids.isEmpty()) {
-                        room->fillAG(langgu_discard+other, simazhao, other, simazhao, objectName());
+					room->fillAG(damage.from->handCards(), simazhao, other, simazhao, objectName());
+                    while (!langgu_discard.isEmpty()) {
                         int id = room->askForAG(simazhao, langgu_discard, true, objectName());
-						room->clearAG(simazhao);
                         if (id == -1) break;
+						room->takeAG(simazhao,id,false,QList<ServerPlayer*>()<<simazhao);
                         langgu_discard.removeOne(id);
-                        other.prepend(id);
 						ids << id;
                     }
+					room->clearAG(simazhao);
 
                     room->throwCard(ids, objectName(), damage.from, simazhao);
                 }

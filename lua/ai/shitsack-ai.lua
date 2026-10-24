@@ -115,7 +115,7 @@ function SmartAI:useCardshit(card,use)
 	        end
 		    local value = 0
 		    for _,player in sgs.qlist(self.room:getOtherPlayers(self.player))do
-			    value = value+self:getGuixinValue(player)
+			    value = value+getGuixinValue(self,player)
 		    end
 		    if value>=1.3 then
 			    a = true

@@ -85,6 +85,7 @@ void StartScene::switchToServer(Server *server)
 	}
 	buttons.clear();
 
+	if(server_log) delete server_log;
 	server_log = new QTextEdit();
 	server_log->setReadOnly(true);
 	server_log->resize(700, 420);

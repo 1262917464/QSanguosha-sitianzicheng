@@ -1412,7 +1412,7 @@ public:
 					}
 				}
 			}
-			if (move.from==player&&player->hasTreasure("wooden_ox")&&move.from_pile_names.contains("wooden_ox")
+			if (move.from==player&&move.from_pile_names.contains("wooden_ox")&&player->hasTreasure("wooden_ox")
 				&&(move.reason.m_reason==CardMoveReason::S_REASON_RESPONSE||(move.reason.m_reason&CardMoveReason::S_MASK_BASIC_REASON)==CardMoveReason::S_REASON_USE)){
 				int count = 0;
 				for (int i = 0; i < move.card_ids.length(); i++)
@@ -1428,11 +1428,9 @@ public:
 				}
 			}
 		}else if (move.from==player&&move.to_place!=Player::PlaceEquip&&move.from_places.contains(Player::PlaceEquip)){
-			int i = 0;
-			foreach (int id, move.card_ids) {
-				if (move.from_places.at(i) == Player::PlaceEquip && Sanguosha->getCard(id)->objectName()=="wooden_ox")
+			for (int i = 0; i < move.card_ids.length(); i++){
+				if (move.from_places.at(i)==Player::PlaceEquip&&Sanguosha->getCard(move.card_ids.at(i))->objectName()=="wooden_ox")
 					room->throwCard(player->getPile("wooden_ox"),"wooden_ox",nullptr);
-				i++;
 			}
 		}
         return false;

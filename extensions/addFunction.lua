@@ -1085,6 +1085,12 @@ function string:contains(substr)
 	end
 	return self==substr
 end
+function qUp(n,...)
+	for _,t in ipairs({...})do
+		n = n+t
+	end
+	return n
+end
 
 function delayedPingdian(self,player,target,from_card)
 	if self and type(self)~="string" then self = self:objectName() end
@@ -1174,9 +1180,9 @@ function verifyPindian(pd)
 		pd.reason
 	}
 	room:doBroadcastNotify(sgs.CommandType.S_COMMAND_LOG_EVENT,json.encode(jsonLog))
+    log.type = pd.success and "#PindianSuccess" or "#PindianFailure"
 	log.from = pd.from
 	log.to:append(pd.to)
-    log.type = pd.success and "#PindianSuccess" or "#PindianFailure"
 	room:sendLog(log)
 	room:getThread():delay()
 	data:setValue(pd)
@@ -1227,15 +1233,13 @@ end
 
 --[[
 化身特效错误
-启用拖拽用牌时，牌多的上排牌选择多目标（铁索）会直接使用
 神杀未实现功能：
 控制回合
 额外武器栏
 一张坐骑占两栏
 蓄谋牌在判定区和移动时不可见
 自动调用原画生成武将制图&&半身图
-自动生成图片标记
-本体只有基础资源，音频、武将图和卡牌图都托管到仓库，当需要调用时才从仓库下载对应文件来保存并显示
+本体只有基础资源，音频、武将图和卡牌图都托管到gitee仓库，当需要调用时才从仓库下载对应文件来保存并显示，以节省体积
 正式安卓版
 在对局中增加座次
 lua创建剧情模式闪退
@@ -1289,11 +1293,11 @@ OnSkillTrigger = sgs.CreateTriggerSkill{
 			if move.to_place==sgs.Player_DiscardPile
 			and (move.reason.m_reason&sgs.CardMoveReason_S_MASK_BASIC_REASON)==sgs.CardMoveReason_S_REASON_DISCARD
 			and player:getPhase()==sgs.Player_Discard and player:getTag("zhengsu3"):toBool() then
-				local suits = player:getTag("zhengsu-3"):toIntList()
+				local suits = player:getTag("zhengsu_3"):toIntList()
 				for _,id in sgs.qlist(move.card_ids)do
 					suits:append(sgs.Sanguosha:getEngineCard(id):getSuit())
 				end
-				player:setTag("zhengsu-3",ToData(suits))
+				player:setTag("zhengsu_3",ToData(suits))
 			end
    		elseif event==sgs.HpChanged then
 		    local damage = data:toDamage()
@@ -1319,12 +1323,13 @@ OnSkillTrigger = sgs.CreateTriggerSkill{
 			room:removeTag("damage_caused_"..use.card:toString())
 			if use.from==player and use.card:getTypeId()>0
 			and player:getPhase()==sgs.Player_Play then
+				--player:speak("patterns="..tx)
 				for i=1,2 do
 					if player:getTag("zhengsu"..i):toBool() then
-						local zhengsu = player:getTag("zhengsu-"..i):toIntList()
+						local zhengsu = player:getTag("zhengsu_"..i):toIntList()
 						if i<2 then zhengsu:append(use.card:getNumber())
 						else zhengsu:append(use.card:getSuit()) end
-						player:setTag("zhengsu-"..i,ToData(zhengsu))
+						player:setTag("zhengsu_"..i,ToData(zhengsu))
 					end
 				end
 			end
@@ -1371,7 +1376,7 @@ OnSkillTrigger = sgs.CreateTriggerSkill{
 			elseif change.from==sgs.Player_Discard then
 				for i=1,3 do
 					if player:getTag("zhengsu"..i):toBool() then
-						local ids = player:getTag("zhengsu-"..i):toIntList()
+						local ids = player:getTag("zhengsu_"..i):toIntList()
 						local can = true
 						if i==1 then
 							local n = 0
@@ -1390,8 +1395,8 @@ OnSkillTrigger = sgs.CreateTriggerSkill{
 						elseif i==3 then
 							local n = {}
 							for _,c in sgs.qlist(ids)do
-								if table.contains(n,c) then can = false end
-								table.insert(n,c)
+								if n[c] then can = false end
+								n[c] = true
 							end
 							can = can and ids:length()>1
 						end
@@ -1405,14 +1410,16 @@ OnSkillTrigger = sgs.CreateTriggerSkill{
 						if can then
 							msg.arg2 = "zhengsu_successful"
 							room:sendLog(msg)
-							msg = room:askForChoice(player,"zhengsu","drawCards_2+recover_1")
-							if msg=="drawCards_2" then player:drawCards(2,"zhengsu")
-							else room:recover(player,sgs.RecoverStruct("zhengsu")) end
+							msg = room:getTag("zhengsuChoices"):toString()
+							if msg=="" then msg = "drawCards_2+recover_1" end
+							msg = room:askForChoice(player,"zhengsu",msg,data)
+							if msg=="drawCards_2" or msg=="beishui" then player:drawCards(2,"zhengsu") end
+							if msg=="recover_1" or msg=="beishui" then room:recover(player,sgs.RecoverStruct("zhengsu")) end
 							ids = "zhengsu:"..i..":zhengsu_successful:"..msg
 						else room:sendLog(msg) end
-						player:removeTag("zhengsu-"..i)
-						local data = ToData(ids)
-						room:getThread():trigger(sgs.EventForDiy,room,player,data)
+						local data2 = ToData(ids)
+						player:removeTag("zhengsu_"..i)
+						room:getThread():trigger(sgs.EventForDiy,room,player,data2)
 						room:setPlayerMark(player,"&zhengsu+-+zhengsu"..i,0)
 					end
 				end

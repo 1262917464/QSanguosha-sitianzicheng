@@ -378,6 +378,25 @@ sgs.ai_skill_invoke.pimi = function(self,data)
 end
 
 
+-- lianwu: 有人使用【杀】指定单一目标时(或自己成为该目标时),
+--         出杀者可以拆掉目标一张牌;若这张杀是「酒杀」再拆一张。
+--         纯收益,但只对敌人才拆(被询问者是 use.from)
+sgs.ai_skill_invoke.lianwu = function(self,data)
+	local use = data:toCardUse()
+	if not use or not use.from or not use.card then return false end
+	if use.to:length()~=1 then return false end
+	if not use.card:isKindOf("Slash") then return false end
+	local to = use.to:at(0)
+	if not to or to==self.player then return false end
+	return not self:isFriend(to)
+end
+
+-- ddzchengxiang: 受到伤害后,可以按受到的伤害点数多次结算:
+--                展示牌堆若干张,挑点数和 <=13 的牌入手(凑到正好 13 下次还能多给一张),
+--                没挑走的牌全部弃置。受伤已是既成事实,拿牌基本不会有损失
+sgs.ai_skill_invoke.ddzchengxiang = function(self,data)
+	return true
+end
 
 
 

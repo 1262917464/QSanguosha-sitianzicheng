@@ -3709,7 +3709,7 @@ public:
 	}
 	bool trigger(TriggerEvent event, Room *room, ServerPlayer *player, QVariant &data) const
 	{
-		if (event == TargetConfirming) {
+		if (event == TargetSpecified) {
 			CardUseStruct use = data.value<CardUseStruct>();
 			if(use.card->isKindOf("Slash")){
 				foreach (ServerPlayer *p, room->getOtherPlayers(player)) {
@@ -12629,7 +12629,8 @@ public:
 					room->fillAG(ag_ids, nullptr, QList<int>(), player, xingluan);
 					int id = room->askForAG(player, ag_ids, true, xingluan);
 					room->clearAG();
-					room->obtainCard(player, id, true);
+					if(id>=0)
+						room->obtainCard(player, id, true);
 				}
 			}
 			return false;
@@ -17823,7 +17824,7 @@ public:
 		DeathStruct death = data.value<DeathStruct>();
 		if(event==BeforeGameOverJudge){
 			if(player->hasShownRole()) return false;
-			if(death.damage&&death.damage->from&&death.damage->from->isAlive()
+			if(death.damage&&death.damage->from&&death.damage->from->isAlive()&&death.damage->from->hasSkill(objectName())
 			&&death.damage->from->askForSkillInvoke(objectName()+"$-1",data)){
 				QString choice = "1";
 				if(!death.damage->from->hasShownRole()) choice = "1+2";
@@ -21010,16 +21011,6 @@ public:
 	}
 };
 
-	static int getChargeMax(const Player *player)
-	{
-		int n = 0;
-		foreach (const Skill*s, player->getVisibleSkillList()){
-			QString cn = s->property("ChargeNum").toString();
-			if(cn.contains("/")) n += cn.split("/").last().toInt();
-		}
-		return n;
-	}
-
 BsTuntianCard::BsTuntianCard()
 {
 }
@@ -21088,7 +21079,7 @@ public:
 			CardsMoveOneTimeStruct move = data.value<CardsMoveOneTimeStruct>();
 			if(move.from==player&&!player->hasFlag("CurrentPlayer")&&player->hasSkill(objectName())){
 				if(move.from_places.contains(Player::PlaceHand)||move.from_places.contains(Player::PlaceEquip)||move.from_pile_names.contains("bstun_tian")){
-					int n = getChargeMax(player)-player->getMark("&charge_num");
+					int n = player->getChargeMax()-player->getMark("&charge_num");
 					if(n>0) player->gainMark("&charge_num");
 				}
 			}
@@ -21494,7 +21485,7 @@ public:
 	bool trigger(TriggerEvent triggerEvent, Room *room, ServerPlayer *player, QVariant &data) const
 	{
 		if(triggerEvent==HpChanged){
-			int n = getChargeMax(player)-player->getMark("&charge_num");
+			int n = player->getChargeMax()-player->getMark("&charge_num");
 			if(n<1) return false;
 			int x = 0;
 			if(data.canConvert<DamageStruct>()){

@@ -2223,6 +2223,56 @@ sgs.ai_target_revises.oljieyizhong = function(to,card,self)
 end
 
 
+-- oldanxin: 受到伤害后摸 1 张并把「矫诏」升级一档,无代价
+sgs.ai_skill_invoke.oldanxin = function(self,data)
+	return true
+end
+
+-- oljieiqiangshi: 出牌阶段开始时先偷看一名角色的一张手牌并记录其类别,
+--                本阶段再使用同类别的牌时可以摸 1 张,纯收益
+sgs.ai_skill_invoke.oljieiqiangshi = function(self,data)
+	return true
+end
+
+-- oljiexiantu: 任意角色出牌阶段开始时,可以先摸 n 张(1 或 2)再立刻把同样数量的牌交给对方。
+--              data 是那个角色。代价:对方本阶段造成的伤害若少于 n,自己要失去 1 点体力。
+--              所以只给自己能用得上牌的队友(或者自己)去发动
+sgs.ai_skill_invoke.oljiexiantu = function(self,data)
+	local to = data:toPlayer()
+	if not to then return false end
+	if to~=self.player and not self:isFriend(to) then return false end
+	-- 对方本回合多半打不出伤害时,自己会白白掉血
+	if self.player:getHp()<=1 then
+		local can_hit = to:getCardsNum("Slash")>0
+			or to:getCardsNum("ArcheryAttack")>0
+			or to:getCardsNum("SavageAssault")>0
+			or to:getCardsNum("Duel")>0
+		if not can_hit then return false end
+	end
+	return true
+end
+
+-- oljiexiantu 取舍: 给 1 张还是给 2 张(同时也是"至少造成多少伤害"的门槛)
+sgs.ai_skill_choice.oljiexiantu = function(self,choices,data)
+	local items = choices:split("+")
+	-- 给得多收益大,但自己血线不够时赌不起
+	if table.contains(items,"2") and self.player:getHp()>2 then return "2" end
+	if table.contains(items,"1") then return "1" end
+	return items[1]
+end
+
+-- oljijiang: 主公技。被要求打出一张【杀】(且不是响应)时可以号令蜀势力角色替自己出战,
+--            data 是被要求出的牌的花色/原因串。对自己毫无代价,必定发动
+sgs.ai_skill_invoke["oljijiang"] = function(self,data)
+	return true
+end
+
+-- oljizhi: 使用真实锦囊牌后可以摸 1 张,若摸到的是基本牌还能再换 1 点手牌上限,纯收益
+sgs.ai_skill_invoke.oljizhi = function(self,data)
+	local use = data:toCardUse()
+	if not use or not use.card then return false end
+	return use.card:isKindOf("TrickCard")
+end
 
 
 

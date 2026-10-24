@@ -361,3 +361,14 @@ sgs.ai_skill_cardask["@zhendu-discard"] = function(self,data)
 	end
 	return "."
 end
+
+-- shengxi: 出牌阶段结束且本阶段未造成过伤害时摸 2 张,纯收益
+sgs.ai_skill_invoke.shengxi = function(self,data)
+	return true
+end
+
+-- qiluan: 每击杀 1 名角色累计 1 次,在回合结束时每次可以摸 3 张
+--         注意:标记在询问前已清零,拒绝即作废,且一旦拒绝就中断剩余的发动次数
+sgs.ai_skill_invoke.qiluan = function(self,data)
+	return true
+end

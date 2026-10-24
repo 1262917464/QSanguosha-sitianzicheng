@@ -181,6 +181,12 @@ sgs.ai_ajustdamage_to["_taipingyaoshu"] = function(self,from,to,card,nature)
 end
 
 
+-- _xishu: 判定阶段开始时可以跳过「判定阶段」或「弃牌阶段」中的一个。
+--         有延时锦囊压着就跳判定,否则手牌溢出时跳弃牌把牌留住
+sgs.ai_skill_invoke._xishu = function(self,data)
+	if self.player:getJudgingArea():length()>0 then return true end
+	return self.player:getHandcardNum()>self.player:getMaxCards()
+end
 
 
 

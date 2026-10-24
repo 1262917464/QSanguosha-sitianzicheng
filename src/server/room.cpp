@@ -1198,21 +1198,12 @@ const Card*Room::isCanceled(const CardEffectStruct&effect)
 	if (effect.offset_num<1||effect.no_offset||effect.no_respond) return nullptr;
 	if (effect.card->isKindOf("Slash")){
 		tag["SlashData"] = QVariant::fromValue(effect);
-		if (effect.offset_num==1){
-			const Card*jink = askForUseCard(effect.to,"jink","slash-jink:"+effect.from->objectName(),-1,Card::MethodUse,true,effect.from,effect.card);
-			if (jink&&!useNullified(jink))
-				return jink;
-		} else {
-			//Card*jinks = Sanguosha->cloneCard("jink");
-			//jinks->deleteLater();
-			for (int i=effect.offset_num;i>0;i--){
-				QString prompt = QString("@multi-jink%1:%2::%3").arg(i==effect.offset_num?"-start":"").arg(effect.from->objectName()).arg(i);
-				const Card*jink = askForUseCard(effect.to,"jink",prompt,-1,Card::MethodUse,true,effect.from,effect.card);
-				if (jink&&!useNullified(jink)){
-					//jinks->addSubcard(jink);
-					if (i==1) return jink;
-				}else break;
-			}
+		for (int i=effect.offset_num;i>0;i--){
+			QString prompt = QString("slash-jink:%1::%2").arg(effect.from->objectName()).arg(i);
+			const Card*jink = askForUseCard(effect.to,"jink",prompt,-1,Card::MethodUse,true,effect.from,effect.card);
+			if (jink&&!useNullified(jink)){
+				if (i==1) return jink;
+			}else break;
 		}
 	}else if (effect.card->isKindOf("TrickCard")&&effect.card->isCancelable(effect)){
 		effect.to->tag["TrickEffectData"] = QVariant::fromValue(effect);
@@ -1984,8 +1975,7 @@ void Room::addCardMark(int card_id, const QString&mark, int add_num, ServerPlaye
 
 void Room::addCardMark(const Card*card, const QString&mark, int add_num, ServerPlayer*who)
 {
-	if (!card) return;
-	setCardMark(card, mark, card->getMark(mark)+add_num, who);
+	if (card) setCardMark(card, mark, card->getMark(mark)+add_num, who);
 }
 
 void Room::removeCardMark(int card_id, const QString&mark, int remove_num)
@@ -1995,14 +1985,12 @@ void Room::removeCardMark(int card_id, const QString&mark, int remove_num)
 
 void Room::removeCardMark(const Card*card, const QString&mark, int remove_num)
 {
-	if (!card) return;
-	setCardMark(card, mark, qMax(0, card->getMark(mark)-remove_num));
+	if (card) setCardMark(card, mark, qMax(0, card->getMark(mark)-remove_num));
 }
 
 void Room::setCardMark(const Card*card, const QString&mark, int value, ServerPlayer*who)
 {
-	if (card->getMark(mark)==value)
-		return;
+	if (card->getMark(mark)==value) return;
 	card->setMark(mark, value);
 	if (card->isVirtualCard()) return;
 	setCardMark(card->getId(), mark, value, who);
@@ -2087,7 +2075,7 @@ bool Room::isFinished() const
 bool Room::canPause(ServerPlayer*player) const
 {
 	if (player&&player->isOwner()&&isFull()){
-		foreach(ServerPlayer*p, m_alivePlayers){
+		foreach(ServerPlayer*p,m_alivePlayers){
 			if (p!=player&&p->getState()!="robot")
 				return true;
 		}
@@ -2929,8 +2917,7 @@ void Room::processClientPacket(const QString&request)
 			processResponse(player,&packet);
 		} else if (packet.getPacketType() == S_TYPE_REQUEST || packet.getPacketType() == S_TYPE_NOTIFICATION){
 			Callback callback = m_callbacks[packet.getCommandType()];
-			if (!callback) return;
-			(this->*callback)(player, packet.getMessageBody());
+			if (callback) (this->*callback)(player, packet.getMessageBody());
 		}
 	}
 }
@@ -3915,10 +3902,10 @@ void Room::speakCommand(ServerPlayer*player, const QVariant&arg)
 void Room::processResponse(ServerPlayer*player, const Packet*packet)
 {
 	player->acquireLock(ServerPlayer::SEMA_MUTEX);
-	bool success = false;
+	bool success = false;/*
 	if (player == nullptr)
 		emit room_message(tr("Unable to parse player"));
-	else if (!player->m_isWaitingReply || player->m_isClientResponseReady)
+	else */if (!player->m_isWaitingReply || player->m_isClientResponseReady)
 		emit room_message(tr("Server is not waiting for reply from %1").arg(player->objectName()));
 	else if (packet->getCommandType()!=player->m_expectedReplyCommand)
 		emit room_message(tr("Reply command should be %1 instead of %2")
@@ -4720,20 +4707,20 @@ bool CompareByActionOrder(CardsMoveStruct move1, CardsMoveStruct move2)
 	return sa->getRoom()->getFront(sa, (ServerPlayer*)b) == sa;
 }
 
-void Room::_fillMoveInfo(CardsMoveStruct&moves, int id) const
+void Room::_fillMoveInfo(CardsMoveStruct&move, int id) const
 {
 	ServerPlayer*owner = getCardOwner(id);
-	if(owner&&moves.from!=owner) moves.from = owner;
-	moves.from_place = getCardPlace(id);
-	if (moves.from){ // Hand/Equip/Judge
-		moves.from_player_name = moves.from->objectName();
-		if (moves.from_place == Player::PlaceSpecial || moves.from_place == Player::PlaceTable)
-			moves.from_pile_name = moves.from->getPileName(id);
+	if(owner&&move.from!=owner) move.from = owner;
+	move.from_place = getCardPlace(id);
+	if (move.from){ // Hand/Equip/Judge
+		move.from_player_name = move.from->objectName();
+		if (move.from_place == Player::PlaceSpecial || move.from_place == Player::PlaceTable)
+			move.from_pile_name = move.from->getPileName(id);
 	}
-	if (moves.to){
-		moves.to_player_name = moves.to->objectName();
-		if (moves.to_place == Player::PlaceSpecial || moves.to_place == Player::PlaceTable)
-			moves.to_pile_name = moves.to->getPileName(id);
+	if (move.to){
+		move.to_player_name = move.to->objectName();
+		if (move.to_place == Player::PlaceSpecial || move.to_place == Player::PlaceTable)
+			move.to_pile_name = move.to->getPileName(id);
 	}
 }
 
@@ -4784,9 +4771,9 @@ QList<CardsMoveOneTimeStruct> Room::_mergeMoves(QList<CardsMoveStruct> cards_mov
 			}
 		}
 		result.append(moveOneTime);
-	}
+	}/*
 	if (result.length()>1)
-		std::sort(result.begin(), result.end(), CompareByActionOrder_OneTime);
+		std::sort(result.begin(), result.end(), CompareByActionOrder_OneTime);*/
 	return result;
 }
 
@@ -4871,9 +4858,9 @@ QList<CardsMoveStruct> Room::_separateMoves(QList<CardsMoveOneTimeStruct> moveOn
 			card_move.is_last_handcard = hands.isEmpty();
 		}
 		card_moves.append(card_move);
-	}
+	}/*
 	if (card_moves.length()>1)
-		std::sort(card_moves.begin(), card_moves.end(), CompareByActionOrder);
+		std::sort(card_moves.begin(), card_moves.end(), CompareByActionOrder);*/
 	return card_moves;
 }
 

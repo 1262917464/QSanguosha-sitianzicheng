@@ -1368,7 +1368,7 @@ void GameRule::changeGeneralXMode(ServerPlayer *player) const
     QStringList backup = leader->tag["XModeBackup"].toStringList();
     QString general_name = room->askForGeneral(leader,backup);
     if(backup.contains(general_name)) backup.removeOne(general_name);
-    else backup.takeFirst();
+    else if(backup.length()>0) backup.takeFirst();
     leader->tag["XModeBackup"] = backup;
 
     if(player->getPhase() != Player::NotActive)

@@ -1368,6 +1368,7 @@ void ServerPlayer::gainAnExtraTurn(QList<Phase> phases, bool add_turn)
 		try {
 			while(aps.length()>0){
 				ServerPlayer*p = room->findChild<ServerPlayer*>(aps.takeFirst());
+				if(p==nullptr) continue;
 				room->setTag("ExtraTurnPlayers",aps);
 				if(p->isAlive()){
 					QVariantList Qphases;

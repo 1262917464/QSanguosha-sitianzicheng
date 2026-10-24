@@ -4,6 +4,8 @@
 ]]--
 sgs.weapon_range.YitianSword = 2
 sgs.ai_use_priority.YitianSword = 2.625
+sgs.ai_use_value.YitianSword = 5.5
+sgs.ai_keep_value.YitianSword = 4.5
 --room->askForPlayerChosen(player,room->getAlivePlayers(),"yitian_sword","@YitianSword-lost",true,true)
 sgs.ai_skill_playerchosen["yitian_sword"] = sgs.ai_skill_playerchosen["damage"]
 --[[

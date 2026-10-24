@@ -3,45 +3,36 @@ local dev_lvedong = {}
 dev_lvedong.name = "dev_lvedong"
 table.insert(sgs.ai_skills,dev_lvedong)
 dev_lvedong.getTurnUseCard = function(self)
-    if self.player:getMark("dev_lvedongUse-PlayClear")>0
-	then
+    if self.player:getMark("dev_lvedongUse-PlayClear")>0 then
 		for i=0,1+self.player:getLostHp() do
 			local id = self.room:getDrawPile():at(i)
 			local c = sgs.Sanguosha:getCard(id)
-			if c:isKindOf("BasicCard")
-			then
+			if c:isKindOf("BasicCard") then
 				local dummy = self:aiUseCard(c)
-				if dummy.card and c:isAvailable(self.player)
-				then
+				if dummy.card and c:isAvailable(self.player) then
 					self.DevLvedong = dummy
 					sgs.ai_use_priority.DevLvedongCard = sgs.ai_use_priority[c:getClassName()]
 					return sgs.Card_Parse("@DevLvedongCard=.:"..c:objectName())
 				end
-			elseif c:getSuit()==3
-			then
+			elseif c:getSuit()==3 then
 				local card = dummyCard()
 				card:setSkillName("dev_lvedong")
 				card:addSubcard(c)
-				if card:isAvailable(self.player)
-				then
+				if card:isAvailable(self.player) then
 					local dummy = self:aiUseCard(card)
-					if dummy.card
-					then
+					if dummy.card then
 						self.DevLvedong = dummy
 						sgs.ai_use_priority.DevLvedongCard = sgs.ai_use_priority[card:getClassName()]
 						return sgs.Card_Parse("@DevLvedongCard=.:slash")
 					end
 				end
-			elseif c:getSuit()==0
-			then
+			elseif c:getSuit()==0 then
 				local card = dummyCard("analeptic")
 				card:setSkillName("dev_lvedong")
 				card:addSubcard(c)
-				if card:isAvailable(self.player)
-				then
+				if card:isAvailable(self.player) then
 					local dummy = self:aiUseCard(card)
-					if dummy.card
-					then
+					if dummy.card then
 						self.DevLvedong = dummy
 						sgs.ai_use_priority.DevLvedongCard = sgs.ai_use_priority[card:getClassName()]
 						return sgs.Card_Parse("@DevLvedongCard=.:analeptic")
@@ -54,12 +45,10 @@ dev_lvedong.getTurnUseCard = function(self)
 	for _,name in sgs.list(patterns())do
         local card = dummyCard(name)
         if card and card:isKindOf("BasicCard")
-		and card:isAvailable(self.player)
-		then
+		and card:isAvailable(self.player) then
             card:setSkillName("dev_lvedong")
          	local dummy = self:aiUseCard(card)
-			if dummy.card
-			then
+			if dummy.card then
 				self.DevLvedong = dummy
 				sgs.ai_use_priority.DevLvedongCard = sgs.ai_use_priority[card:getClassName()]
 				return sgs.Card_Parse("@DevLvedongCard=.:"..name)
@@ -1156,3 +1145,15 @@ sgs.ai_skill_invoke.dev_koujiao = function(self,data)
 	local tp = data:toPlayer()
 	return self:canDraw(tp) and self:isFriend(tp)
 end
+
+-- dev_xiancheng: 结束阶段从弃牌堆里捡一张【杀】回手里,没有代价
+sgs.ai_skill_invoke.dev_xiancheng = function(self,data)
+	return true
+end
+
+-- dev_xiancheng 的选牌:候选全是【杀】,随便拿一张即可
+sgs.ai_skill_askforag.dev_xiancheng = function(self,card_ids)
+	return card_ids[1]
+end
+
+

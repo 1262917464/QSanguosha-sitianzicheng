@@ -69,6 +69,7 @@ end
 
 sgs.ai_use_value.Drowning = 5
 sgs.ai_use_priority.Drowning = 7
+sgs.ai_keep_value.Drowning = 3
 
 sgs.card_damage_nature.Drowning = "T"
 
@@ -574,3 +575,22 @@ sgs.ai_skill_invoke.renwang = function(self,data)
 	end
 	return
 end
+
+
+-- botu: 1v1 模式下累计满 4 轮后可换取一个额外回合,纯收益
+sgs.ai_skill_invoke.botu = function(self,data)
+	-- 轮次标记未满时服务端根本不会询问
+	if self.player:getMark("botu_lun")~=0xF then return false end
+	return true
+end
+
+-- wanrong: 自己成为【杀】的目标时摸 1 张,纯收益
+sgs.ai_skill_invoke.wanrong = function(self,data)
+	return true
+end
+
+-- liewei: 有角色死亡时摸 3 张,纯收益
+sgs.ai_skill_invoke.liewei = function(self,data)
+	return true
+end
+

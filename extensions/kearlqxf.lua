@@ -2064,6 +2064,7 @@ ty_shamoke:addSkill(tymanyong)
 tytiejiliguduoTr = sgs.CreateTriggerSkill{
 	name = "_tytiejiliguduo",
 	events = {sgs.EventPhaseStart,sgs.BeforeCardsMove},
+	global = true,
 	priority = {2,0},
 	can_trigger = function(self,target)
 		return target and target:isAlive()

@@ -1026,7 +1026,7 @@ local function getShenfenUseValueOfHECards(self,to)
 		if jwfy and self:isFriend(jwfy,to) and (not self:isWeak(jwfy) or jwfy:getHp()>1) then hcard = hcard-0.9 end
 	end
 	value_h = (hcard>4) and 16/hcard or hcard
-	if to:hasSkills("tuntian+zaoxian") then value = value*0.95 end
+	if to:hasSkills("tuntian+zaoxian") then value_h = value_h*0.95 end
 	if (to:hasSkill("kongcheng") or (to:hasSkill("zhiji") and to:getHp()>2 and to:getMark("zhiji")==0)) and not to:isKongcheng() then value_h = value_h*0.7 end
 	if to:hasSkills("jijiu|qingnang|leiji|nosleiji|jieyin|beige|kanpo|liuli|qiaobian|zhiheng|guidao|longhun|xuanfeng|tianxiang|noslijian|lijian") then value_h = value_h*0.95 end
 	value = value+value_h
@@ -1064,7 +1064,7 @@ sgs.ai_skill_use_func.ShenfenCard = function(card,use,self)
 	local benefit = 0
 	for _,player in sgs.list(self.room:getOtherPlayers(self.player))do
 		if self:isFriend(player) then benefit = benefit-getShenfenUseValueOfHECards(self,player) end
-		if self:isFriend(player) then benefit = benefit+getShenfenUseValueOfHECards(self,player) end
+		if self:isEnemy(player) then benefit = benefit+getShenfenUseValueOfHECards(self,player) end
 	end
 	local friend_save_num = self:getSaveNum(true)
 	local enemy_save_num = self:getSaveNum(false)

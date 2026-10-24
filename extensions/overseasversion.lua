@@ -181,6 +181,7 @@ ov_lingbaoxianhuTr = sgs.CreateTriggerSkill{
 	name = "_ov_lingbaoxianhu",
 	frequency = sgs.Skill_Compulsory,
 	events = {sgs.Death,sgs.DamageCaused},
+	global = true,
 	can_trigger = function(self,target)
 		return target and target:hasWeapon("_ov_lingbaoxianhu")
 	end,
@@ -220,6 +221,7 @@ ov_taijifuchenTr = sgs.CreateTriggerSkill{
 	name = "_ov_taijifuchen",
 	frequency = sgs.Skill_Compulsory,
 	events = {sgs.CardUsed},
+	global = true,
 	can_trigger = function(self,target)
 		return target and target:hasWeapon("_ov_taijifuchen")
 	end,
@@ -237,8 +239,8 @@ ov_taijifuchenTr = sgs.CreateTriggerSkill{
 			room:setEmotion(player,"weapon/_ov_taijifuchen")
 			room:sendCompulsoryTriggerLog(player,"_ov_taijifuchen")
 			can = use.no_respond_list
-			for _,to in sgs.list(use.to)do
-				if to:objectName()~=player:objectName() then
+			for _,to in sgs.qlist(use.to)do
+				if to~=player then
 					local c = room:askForDiscard(to,"_ov_taijifuchen",1,1,true,true,"_ov_taijifuchen0:")
 					if c then
 						if c:getSuit()==use.card:getSuit()
@@ -273,6 +275,7 @@ ov_taijifuchen = sgs.CreateWeapon{
 ov_taijifuchen:clone(2,1):setParent(extensionSp)
 ov_chongyingshenfuTr = sgs.CreateTriggerSkill{
 	name = "_ov_chongyingshenfu",
+	global = true,
 	frequency = sgs.Skill_Compulsory,
 	events = {sgs.Damaged,sgs.DamageForseen},
 	can_trigger = function(self,target)
@@ -4141,61 +4144,33 @@ ov_youye = sgs.CreateTriggerSkill{
 		local room = player:getRoom()
 		local xu = player:getPile("ov_xu")
 		local function ov_youyePREVIEW()
-			local sp = sgs.SPlayerList()
-			sp:append(room:getCurrent())
-	    	local guojias = sgs.SPlayerList()
-	    	guojias:append(player)
-	    	local move = sgs.CardsMoveStruct(xu,player,player,sgs.Player_PlaceSpecial,sgs.Player_PlaceHand,
-	    	sgs.CardMoveReason(sgs.CardMoveReason_S_REASON_PREVIEW,player:objectName(),self:objectName(),nil))
+			local sp = SPlayerList(room:getCurrent())
+			local reason = sgs.CardMoveReason(sgs.CardMoveReason_S_REASON_GIVE,player:objectName(),self:objectName(),"")
+	    	local move = sgs.CardsMoveStruct(xu,player,player,sgs.Player_PlaceSpecial,sgs.Player_PlaceHand,reason)
 	    	move.from_pile_name = "ov_xu"
-			local moves = sgs.CardsMoveList()
-	    	moves:append(move)
+			local moves = MoveList(move)
+	    	local guojias = SPlayerList(player)
 	    	room:notifyMoveCards(true,moves,false,guojias)
 	    	room:notifyMoveCards(false,moves,false,guojias)
 			local ids = sgs.IntList()
 			for i,id in sgs.qlist(xu)do
 				ids:append(id)
 			end
-			player:setFlags("Current")
-			local reason = sgs.CardMoveReason(sgs.CardMoveReason_S_REASON_GIVE,player:objectName(),self:objectName(),nil)
-			room:askForYiji(player,xu,self:objectName(),true,true,false,xu:length(),sp,reason,"ov_youye0:"..sp:at(0):objectName())
-			move = sgs.CardsMoveStruct(sgs.IntList(),player,nil,sgs.Player_PlaceHand,sgs.Player_PlaceTable,
-			sgs.CardMoveReason(sgs.CardMoveReason_S_REASON_PREVIEW,player:objectName(),self:objectName(),nil))
-			for i,id in sgs.qlist(ids)do
-				if room:getCardPlace(id)~=sgs.Player_PlaceSpecial or room:getCardOwner(id)~=player
-				then move.card_ids:append(id) xu:removeOne(id) end
-			end
-			player:setFlags("-Current")
-			ids = sgs.IntList()
-			for i,id in sgs.qlist(xu)do
-				ids:append(id)
-			end
-	    	moves = sgs.CardsMoveList()
-	    	moves:append(move)
-	    	room:notifyMoveCards(true,moves,false,guojias)
-	    	room:notifyMoveCards(false,moves,false,guojias)
-	    	if player:isDead() or xu:isEmpty() then return end
-			sp = room:getAlivePlayers()
-			while room:askForYiji(player,xu,self:objectName(),true,true,false,-1,sp,reason,"ov_youye1:")do
-				move = sgs.CardsMoveStruct(sgs.IntList(),player,nil,sgs.Player_PlaceHand,sgs.Player_PlaceTable,
-				sgs.CardMoveReason(sgs.CardMoveReason_S_REASON_PREVIEW,player:objectName(),self:objectName(),nil))
-				for i,id in sgs.qlist(ids)do
-					if room:getCardPlace(id)~=sgs.Player_PlaceSpecial or room:getCardOwner(id)~=player
-					then move.card_ids:append(id) xu:removeOne(id) end
-				end
-				ids = sgs.IntList()
-				for i,id in sgs.qlist(xu)do
-					ids:append(id)
-				end
-				moves = sgs.CardsMoveList()
+			moves:clear()
+			while xu:length()>0 do
+				move = room:askForYijiStruct(player,xu,self:objectName(),true,true,moves:length()>0,xu:length(),sp,sgs.CardMoveReason(),"ov_youye1",false,false)
+				if move.card_ids:isEmpty() then break end
+				sp = room:getAlivePlayers()
 				moves:append(move)
-				room:notifyMoveCards(true,moves,false,guojias)
-				room:notifyMoveCards(false,moves,false,guojias)
-				if player:isDead() or xu:isEmpty() then return end
 			end
-			sp = dummyCard()
-			sp:addSubcards(xu)
-			room:obtainCard(player,sp)
+	    	move = sgs.CardsMoveStruct(ids,player,player,sgs.Player_PlaceHand,sgs.Player_PlaceSpecial,reason)
+	    	move.to_pile_name = "ov_xu"
+			local moves2 = MoveList(move)
+	    	room:notifyMoveCards(true,moves2,false,guojias)
+	    	room:notifyMoveCards(false,moves2,false,guojias)
+	    	move = sgs.CardsMoveStruct(xu,player,player,sgs.Player_PlaceSpecial,sgs.Player_PlaceHand,reason)
+			moves:append(move)
+			room:moveCardsAtomic(moves,false)
 		end
 		if event==sgs.Damage then
 			local damage = data:toDamage()
@@ -8721,35 +8696,37 @@ ov_binglinchengxia = sgs.CreateTrickCard{
 	subtype = "ov_xunchen_card",
 --	damage_card = true,
     available = function(self,player)
-    	for _,to in sgs.list(player:getAliveSiblings())do
+    	for _,to in sgs.qlist(player:getAliveSiblings())do
 			if CanToCard(self,player,to) then
 				return self:cardIsAvailable(player)
 			end
 		end
     end,
 	filter = function(self,targets,to_select,source)
-	    return to_select:objectName()~=source:objectName()
+	    return to_select~=source and not source:isProhibited(to_select,self)
 		and #targets<=sgs.Sanguosha:correctCardTarget(sgs.TargetModSkill_ExtraTarget,source,self)
-		and not source:isProhibited(to_select,self)
 	end,
 	on_effect = function(self,effect)
-		local from,to,room = effect.from,effect.to,effect.to:getRoom()
+		local room = effect.to:getRoom()
 		local card_ids = room:getNCards(4,false)
 		local move = sgs.CardsMoveStruct()
 		move.card_ids = card_ids
-		move.to = from
+		move.to = effect.from
 		move.to_place = sgs.Player_PlaceTable
-		move.reason = sgs.CardMoveReason(sgs.CardMoveReason_S_REASON_TURNOVER,from:objectName(),self:objectName(),nil)
+		move.reason = sgs.CardMoveReason(sgs.CardMoveReason_S_REASON_TURNOVER,effect.from:objectName(),self:objectName(),"")
+		move.reason.m_useStruct = room:getUseStruct(self)
+		self:setTag("_ov_binglinchengxiaIds",ToData(card_ids))
 		room:moveCardsAtomic(move,true)
 		room:getThread():delay(1111)
-		local ids = sgs.IntList()
+		card_ids = self:getTag("_ov_binglinchengxiaIds"):toIntList()
+		move.card_ids:clear()
 		for _,id in sgs.qlist(card_ids)do
-			ids:append(id)
+			move.card_ids:append(id)
 		end
-		for _,id in sgs.qlist(ids)do
+		for _,id in sgs.qlist(move.card_ids)do
 			local c = sgs.Sanguosha:getCard(id)
-			if c:isKindOf("Slash") and from:canSlash(to,c,false) then
-				room:useCard(sgs.CardUseStruct(c,from,to))
+			if c:isKindOf("Slash") and effect.from:canSlash(effect.to,c,false) then
+				room:useCard(sgs.CardUseStruct(c,effect.from,effect.to))
 				card_ids:removeOne(id)
 			end
 		end
@@ -9750,8 +9727,7 @@ ov_wanweibf = sgs.CreateTriggerSkill{
 		return target and target:isAlive()
 	end,
 	on_trigger = function(self,event,player,data,room)
-		if event==sgs.EventPhaseChanging
-		then
+		if event==sgs.EventPhaseChanging then
 			local change = data:toPhaseChange()
 			if change.to~=sgs.Player_NotActive then return end
 			for _,ap in sgs.list(room:getAlivePlayers())do
@@ -9771,7 +9747,8 @@ ov_wanweibf = sgs.CreateTriggerSkill{
 				local c = sgs.Sanguosha:getCard(change:at(0))
 				if c:isAvailable(ap) then
 					if room:askForUseCard(ap,"@@ov_wanwei!","ov_wanweibf0:"..c:objectName()) then
-					elseif c:targetFixed() then room:useCard(sgs.CardUseStruct(c,ap,sgs.SPlayerList()))
+					elseif c:targetFixed() then
+						room:useCard(sgs.CardUseStruct(c,ap,sgs.SPlayerList()))
 					else
 						for _,p in sgs.list(room:getCardTargets(ap,c))do
 							room:useCard(sgs.CardUseStruct(c,ap,p))
@@ -16201,7 +16178,7 @@ ov_liuli = sgs.CreateTriggerSkill{
 							data:setValue(use)
 							room:throwCard(id,self:objectName(),p,player);
 							if(p:isWounded()==player:isWounded())then
-								player:drawCards(2,objectName())
+								player:drawCards(2,self:objectName())
 							end
 						end
 					end

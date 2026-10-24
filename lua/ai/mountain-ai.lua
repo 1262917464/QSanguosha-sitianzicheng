@@ -1575,3 +1575,36 @@ sgs.ai_skill_askforag.guzheng = function(self,card_ids)
 	end
 end
 
+-- jiang: 自己使用【决斗】或红色【杀】指定目标后(或自己成为目标时)摸 1 张,纯收益
+sgs.ai_skill_invoke.jiang = function(self,data)
+	return true
+end
+
+-- xinsheng: 受到伤害后获得等同于伤害值数量的新化身,纯收益(注意 data 为空,取不到伤害值)
+sgs.ai_skill_invoke.xinsheng = function(self,data)
+	return true
+end
+
+-- mobilelianpo: 击杀其他角色后可以追加结算:换取一个额外回合,或永久获得一个技能
+--               NotFrequent,不写 AI 则永不发动
+sgs.ai_skill_invoke.mobilelianpo = function(self,data)
+	return true
+end
+
+-- 选项形如 "mobilelianpo1" / "mobilelianpo2=guicai" / ... ,额外回合通常最稳
+sgs.ai_skill_choice.mobilelianpo = function(self,choices,data)
+	local items = choices:split("+")
+	for _,c in sgs.list(items)do
+		if c=="mobilelianpo1" then return c end
+	end
+	-- 手上缺输出时优先 jizhi/wansha 这类进攻向技能
+	for _,c in sgs.list(items)do
+		if c:endsWith("=wansha") or c:endsWith("=jizhi") then
+			if #self.enemies>0 then return c end
+		end
+	end
+	for _,c in sgs.list(items)do
+		if c:endsWith("=zhiheng") or c:endsWith("=fangzhu") then return c end
+	end
+	return items[#items]
+end

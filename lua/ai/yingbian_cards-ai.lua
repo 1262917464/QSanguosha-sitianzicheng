@@ -178,6 +178,7 @@ sgs.ai_skill_invoke.huxinjing = true
 
 sgs.ai_use_priority.Tongque = 7.3
 sgs.ai_use_value.Tongque = 6
+sgs.ai_keep_value.Tongque = 3.5
 
 --太公阴符
 sgs.ai_skill_playerchosen.taigongyinfu = function(self,targets)

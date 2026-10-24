@@ -2789,39 +2789,33 @@ end
 addAiSkills("tenyearhuace").getTurnUseCard = function(self)
 	local cards = self.player:getCards("h")
 	cards = self:sortByKeepValue(cards,nil,true)
-	for d,pn in sgs.list(patterns())do
+	for _,pn in sgs.list(patterns())do
 		if self.player:getMark("tenyearhuace_guhuo_remove_"..pn)>0
 		or #cards<1 then continue end
-		d = PatternsCard(pn)
+		local d = dummyCard(pn)
 		if d and d:isNDTrick()
-		and d:isDamageCard()
-		then
-			d = dummyCard(pn)
+		and d:isDamageCard() then
 			d:addSubcard(cards[1])
 			d:setSkillName("tenyearhuace")
 			local parse = self:aiUseCard(d)
 			if d:isAvailable(self.player) and parse.card and parse.to
-			and self:getCardsNum(d:getClassName())<1
-			then
+			and self:getCardsNum(d:getClassName())<1 then
 				self.tenyearhuace_to = parse.to
 				if d:canRecast() and parse.to:length()<1 then continue end
 				return d
 			end
 		end
 	end
-	for d,pn in sgs.list(patterns())do
+	for _,pn in sgs.list(patterns())do
 		if self.player:getMark("tenyearhuace_guhuo_remove_"..pn)>0
 		or #cards<1 then continue end
-		d = PatternsCard(pn)
-		if d and d:isNDTrick()
-		then
-			d = dummyCard(pn)
+		local d = dummyCard(pn)
+		if d and d:isNDTrick() then
 			d:addSubcard(cards[1])
 			d:setSkillName("tenyearhuace")
 			local parse = self:aiUseCard(d)
 			if d:isAvailable(self.player) and parse.card and parse.to
-			and self:getCardsNum(d:getClassName())<1
-			then
+			and self:getCardsNum(d:getClassName())<1 then
 				if d:canRecast() and parse.to:length()<1 then continue end
 				self.tenyearhuace_to = parse.to
 				return d
@@ -2831,10 +2825,9 @@ addAiSkills("tenyearhuace").getTurnUseCard = function(self)
 end
 
 sgs.ai_skill_use_func["TenyearHuaceCard"] = function(card,use,self)
-	if self.tenyearhuace_to
-	then
-		use.card = card
+	if self.tenyearhuace_to then
 		use.to = self.tenyearhuace_to
+		use.card = card
 	end
 end
 
@@ -4911,11 +4904,9 @@ addAiSkills("youlong").getTurnUseCard = function(self)
 		and (c:isKindOf("BasicCard") and self.player:getMark("youlong_basic_lun")<1 and self.player:getChangeSkillState("youlong")>1
 		or c:isNDTrick() and self.player:getMark("youlong_trick_lun")<1 and self.player:getChangeSkillState("youlong")<2)
 		and self:getCardsNum(c:getClassName())<1
-		and self.player:hasEquipArea()
-		then
+		and self.player:hasEquipArea() then
          	local dummy = self:aiUseCard(c)
-    		if dummy.card and dummy.to
-	     	then
+    		if dummy.card and dummy.to then
 				self.youlong_to = dummy.to
 	           	if c:canRecast() and dummy.to:length()<1 then continue end
 				sgs.ai_use_priority.YoulongCard = sgs.ai_use_priority[c:getClassName()]
@@ -5825,16 +5816,14 @@ sgs.ai_skill_use_func["JinzhiCard"] = function(card,use,self)
         local c = dummyCard(name)
 		if c and c:isKindOf("BasicCard")
 		and c:isAvailable(self.player)
-		and self:getCardsNum(c:getClassName())<1
-		then
+		and self:getCardsNum(c:getClassName())<1 then
          	for _,id in sgs.list(toids)do
 				c:addSubcard(id)
 			end
 			c:setSuit(6)
 			c:setNumber(0)
 			local dummy = self:aiUseCard(c)
-    		if dummy.card and dummy.to
-	     	then
+    		if dummy.card and dummy.to then
 				toids = #toids>0 and table.concat(toids,"+") or "."
 	           	if c:canRecast() and dummy.to:length()<1 then continue end
 				sgs.ai_use_priority.JinzhiCard = sgs.ai_use_priority[c:getClassName()]
@@ -5886,16 +5875,14 @@ addAiSkills("secondjinzhi").getTurnUseCard = function(self)
         local c = dummyCard(name)
 		if c and c:isKindOf("BasicCard")
 		and c:isAvailable(self.player)
-		and self:getCardsNum(c:getClassName())<1
-		then
+		and self:getCardsNum(c:getClassName())<1 then
          	for _,id in sgs.list(toids)do
 				c:addSubcard(id)
 			end
 			c:setSuit(6)
 			c:setNumber(0)
          	local dummy = self:aiUseCard(c)
-    		if dummy.card and dummy.to
-	     	then
+    		if dummy.card and dummy.to then
 				self.secondjinzhi_to = dummy.to
 				toids = #toids>0 and table.concat(toids,"+") or "."
 	           	if c:canRecast() and dummy.to:length()<1 then continue end
@@ -5992,11 +5979,9 @@ addAiSkills("miaoxian").getTurnUseCard = function(self)
 		local c = dummyCard(name)
 		if c and c:isNDTrick()
 		and c:isAvailable(self.player)
-		and self:getCardsNum(c:getClassName())<1
-		then
+		and self:getCardsNum(c:getClassName())<1 then
          	local dummy = self:aiUseCard(c)
-    		if dummy.card and dummy.to
-	     	then
+    		if dummy.card and dummy.to then
 				self.mx_to = dummy.to
 				toids = #toids>0 and table.concat(toids,"+") or "."
 	           	if c:canRecast() and dummy.to:length()<1 then continue end
@@ -10827,14 +10812,14 @@ sgs.ai_skill_invoke.thspshefu = function(self)
 	if use.from and self:isEnemy(use.from) then
 		if (use.card:isKindOf("Jink") and self:isWeak(use.from))
 		or (use.card:isKindOf("Peach") and self:isWeak(use.from))
-		or use.card:isKindOf("Indulgence")
-		or use.card:isKindOf("ArcheryAttack") or use.card:isKindOf("SavageAssault") then
+		or use.card:isKindOf("AOE") and #self.friends>=#self.enemies
+		or use.card:isKindOf("Indulgence") then
 			return true
 		end
 	end
-	if to and self:isFriend(to) then
+	if to and self:isFriend(to) and use.from and not self:isFriend(use.from) then
 		return (use.card:isKindOf("Slash") and self:isWeak(to))
-		or use.card:isKindOf("Lightning")
+		or use.card:isKindOf("Lightning") or not self:isWeak()
 	end
 end
 
@@ -10907,7 +10892,7 @@ sgs.ai_skill_use["@@mogui"] = function(self,prompt)
 		self:sort(self.friends)
 		for x,p in sgs.list(self.friends)do
 			if x<#self.friends/2 and self:isWeak(p) then
-				return "@MoguiCard="..table.concat(ids,"+")..":"..p:objectName()
+				return "@MoguiCard="..table.concat(ids,"+").."->"..p:objectName()
 			end
 		end
 	end
@@ -10939,7 +10924,7 @@ sgs.ai_skill_use["@@rencheng"] = function(self,prompt)
 	for _,c in sgs.list(self.player:getCards("he"))do
 		table.insert(cs,c)
 	end
-	local aps = self.room:getAlivePlayers()
+	local aps = self.room:getOtherPlayers(self.player)
 	for i=0,9 do
 		local c,p = self:getCardNeedPlayer(cs,false,aps)
 		if c and p then

@@ -765,13 +765,20 @@ bool Player::isEquipsNullified(const Card *card) const
 bool Player::hasWeapon(const QString &weapon_name, bool need_area) const
 {
     if (!alive||(need_area&&getMark("IgnoreArea0")<1&&!hasEquipArea(0))) return false;
+    QString from = property("zhanyouEquipped").toString();
+	if (from!=""){
+		foreach(const Player*p, getAliveSiblings()){
+			if(p->objectName()==from)
+				return false;
+		}
+	}
 	static QStringList w_equips;
 	if(w_equips.isEmpty()){
 		foreach(const Weapon*w,Sanguosha->findChildren<const Weapon*>())
 			w_equips << w->objectName();
 	}
 	if(w_equips.contains(weapon_name)){
-		foreach(const EquipCard*w,getEquipCards()){
+		foreach(const Card*w,equips){
 			if(w->objectName()==weapon_name&&!isEquipsNullified(w))
 				return true;
 		}
@@ -779,11 +786,6 @@ bool Player::hasWeapon(const QString &weapon_name, bool need_area) const
 			Card *ec = Sanguosha->cloneCard(weapon_name);
 			ec->deleteLater();
 			return !isEquipsNullified(ec);
-		}
-	}else{
-		foreach(const EquipCard*w,getEquipCards()){
-			if(w->inherits("Weapon")&&w->inherits(weapon_name.toStdString().c_str()))
-				return !isEquipsNullified(w);
 		}
 	}
 	return false;
@@ -793,13 +795,20 @@ bool Player::hasArmorEffect(const QString &armor_name, bool need_area) const
 {
 	if (!alive||(need_area&&getMark("IgnoreArea1")<1&&!hasEquipArea(1))||getMark("Armor_Nullified")>0)
         return false;
+    QString from = property("zhanyouEquipped").toString();
+	if (from!=""){
+		foreach(const Player*p, getAliveSiblings()){
+			if(p->objectName()==from)
+				return false;
+		}
+	}
 	static QStringList a_equips;
 	if(a_equips.isEmpty()){
 		foreach(const Armor*a,Sanguosha->findChildren<const Armor*>())
 			a_equips << a->objectName();
 	}
     if (armor_name.isEmpty()){
-		foreach(const EquipCard*a,getEquipCards()){
+		foreach(const Card*a,equips){
 			if(a->inherits("Armor")&&!isEquipsNullified(a))
 				return true;
 		}
@@ -820,7 +829,7 @@ bool Player::hasArmorEffect(const QString &armor_name, bool need_area) const
 			}
 		}
     } else if(a_equips.contains(armor_name)){
-		foreach(const EquipCard*a,getEquipCards()){
+		foreach(const Card*a,equips){
 			if(a->objectName()==armor_name&&!isEquipsNullified(a))
 				return true;
 		}
@@ -836,13 +845,20 @@ bool Player::hasArmorEffect(const QString &armor_name, bool need_area) const
 bool Player::hasDefensiveHorse(const QString &horse_name, bool need_area) const
 {
     if (!alive||(need_area&&getMark("IgnoreArea2")<1&&!hasEquipArea(2))) return false;
+    QString from = property("zhanyouEquipped").toString();
+	if (from!=""){
+		foreach(const Player*p, getAliveSiblings()){
+			if(p->objectName()==from)
+				return false;
+		}
+	}
 	static QStringList d_equips;
 	if(d_equips.isEmpty()){
 		foreach(const DefensiveHorse*d,Sanguosha->findChildren<const DefensiveHorse*>())
 			d_equips << d->objectName();
 	}
 	if(d_equips.contains(horse_name)){
-		foreach(const EquipCard*h,getEquipCards()){
+		foreach(const Card*h,equips){
 			if(h->objectName()==horse_name&&!isEquipsNullified(h))
 				return true;
 		}
@@ -858,13 +874,20 @@ bool Player::hasDefensiveHorse(const QString &horse_name, bool need_area) const
 bool Player::hasOffensiveHorse(const QString &horse_name, bool need_area) const
 {
     if (!alive||(need_area&&getMark("IgnoreArea3")<1&&!hasEquipArea(3))) return false;
+    QString from = property("zhanyouEquipped").toString();
+	if (from!=""){
+		foreach(const Player*p, getAliveSiblings()){
+			if(p->objectName()==from)
+				return false;
+		}
+	}
 	static QStringList o_equips;
 	if(o_equips.isEmpty()){
 		foreach(const OffensiveHorse*o,Sanguosha->findChildren<const OffensiveHorse*>())
 			o_equips << o->objectName();
 	}
 	if(o_equips.contains(horse_name)){
-		foreach(const EquipCard*h,getEquipCards()){
+		foreach(const Card*h,equips){
 			if(h->objectName()==horse_name&&!isEquipsNullified(h))
 				return true;
 		}
@@ -880,13 +903,20 @@ bool Player::hasOffensiveHorse(const QString &horse_name, bool need_area) const
 bool Player::hasTreasure(const QString &treasure_name, bool need_area) const
 {
     if (!alive||(need_area&&getMark("IgnoreArea4")<1&&!hasEquipArea(4))) return false;
+    QString from = property("zhanyouEquipped").toString();
+	if (from!=""){
+		foreach(const Player*p, getAliveSiblings()){
+			if(p->objectName()==from)
+				return false;
+		}
+	}
 	static QStringList t_equips;
 	if(t_equips.isEmpty()){
 		foreach(const Treasure*t,Sanguosha->findChildren<const Treasure*>())
 			t_equips << t->objectName();
 	}
 	if(t_equips.contains(treasure_name)){
-		foreach(const EquipCard*t,getEquipCards()){
+		foreach(const Card*t,equips){
 			if(t->objectName()==treasure_name&&!isEquipsNullified(t))
 				return true;
 		}
@@ -1303,9 +1333,7 @@ QString Player::getSkillDescription() const
 		if(desc.isEmpty()) continue;
 		relateds << desc.split(",");
     }
-	while(relateds.length()>0){
-		QString sn = relateds.first();
-		relateds.removeAll(sn);
+    foreach(QString sn, QSet<QString>(relateds.begin(), relateds.end())){
 		if(hasSkill(sn, true)) continue;
 		const Skill *sk = Sanguosha->getSkill(sn);
 		if (sk&&sk->isVisible())
@@ -1953,6 +1981,15 @@ QHash<QString, QString> Player::getSkillDescriptionSwap(const QString &skill_nam
     return description_s2k2v[skill_name];
 }
 
+int Player::getChargeMax() const
+{
+	int n = 0;
+	foreach (const Skill*s, getVisibleSkillList()){
+		QString cn = s->property("ChargeNum").toString();
+		if(cn.contains("/")) n += cn.split("/").last().toInt();
+	}
+	return n;
+}
 
 
 

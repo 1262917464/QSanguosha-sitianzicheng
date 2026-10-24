@@ -813,3 +813,32 @@ sgs.ai_skill_playerchosen.youdi = function(self,targets)
 end
 
 sgs.ai_choicemade_filter.cardChosen.youdi_obtain = sgs.ai_choicemade_filter.cardChosen.snatch
+
+-- fenli: 自己是全场「某方面最少」时可以跳过对应的阶段,
+--        每跳过一个阶段,回合结束时就能多指定一名角色造成 1 点伤害 (pingkou)
+--        data 是字符串 "draw" / "play" / "discard"
+sgs.ai_skill_invoke.fenli = function(self,data)
+	local phase = data:toString()
+	if phase=="discard" then
+		-- 跳过弃牌阶段本身就不吃亏(不用再弃到手牌上限),额外换取一次伤害
+		return true
+	end
+	if phase=="draw" then
+		-- 前置条件已是「手牌全场最多」,此时多摸的 2 张大概率也要被弃掉,
+		-- 手牌已经不低于上限时才划算
+		return self.player:getHandcardNum()>=self.player:getMaxHp()
+	end
+	if phase=="play" then
+		-- 跳过出牌阶段代价最重,只在本来就无事可做时才换一次伤害
+		return #self:getTurnUse()<1
+	end
+	return false
+end
+
+-- newfaen: 有角色从背面翻回正面或被连环时,可让该角色摸 1 张。
+--          收益全在对方身上且对自己毫无代价,所以只让队友摸
+sgs.ai_skill_invoke.newfaen = function(self,data)
+	local to = data:toPlayer()
+	return to and self:isFriend(to)
+end
+

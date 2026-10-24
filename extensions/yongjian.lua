@@ -119,6 +119,7 @@ yj_zhanxiangTr = sgs.CreateTriggerSkill{
 	name = "yj_zhanxiang",
 	events = {sgs.BeforeCardsMove},
 	frequency = sgs.Skill_Compulsory,
+	global = true,
 	can_trigger = function(self,target)
 		return target and target:isAlive()
 	end,
@@ -341,6 +342,7 @@ AddPresentCard(yj_tuixinzhifu,3,10)
 
 yj_nvzhuangTr = sgs.CreateTriggerSkill{
 	name = "yj_nvzhuang",
+	global = true,
 	frequency = sgs.Skill_Compulsory,
 	events = {sgs.TargetConfirmed,sgs.DamageForseen},
 	can_trigger = function(self,target)
@@ -445,7 +447,7 @@ yj_xingeTr = sgs.CreateViewAsSkill{
 	end,
 	enabled_at_play = function(self,player)
 		return player:usedTimes("#yj_xingecard")<1
-		and player:getHandcardNum()>0
+		and player:getHandcardNum()>0 and player:hasTreasure(self:objectName())
 	end,
 }
 yj_xinge = sgs.CreateTreasure{
@@ -470,6 +472,7 @@ yj_yinfengyiTr = sgs.CreateTriggerSkill{
 	name = "yj_yinfengyi",
 	frequency = sgs.Skill_Compulsory,
 	events = {sgs.PreHpLost,sgs.DamageForseen},
+	global = true,
 	can_trigger = function(self,target)
 		return target and target:hasArmorEffect("yj_yinfengyi")
 	end,
@@ -519,6 +522,7 @@ AddPresentCard(yj_yinfengyi,1,3,true)
 yj_yitianjianTr = sgs.CreateTriggerSkill{
 	name = "yj_yitianjian",
 --	frequency = sgs.Skill_Compulsory,
+	global = true,
 	events = {sgs.Damage},
 	can_trigger = function(self,target)
 		return target and target:hasWeapon("yj_yitianjian")
@@ -758,7 +762,7 @@ sgs.LoadTranslationTable{
 	["yj_numa"] = "驽马",
 	[":yj_numa"] = "装备牌/坐骑<br/><b>坐骑技能</b>：锁定技，你计算与其他角色的距离-1；其他角色计算与你的距离为1。",
 	["yj_zhanxiang"] = "战象",
-	[":yj_zhanxiang"] = "装备牌/坐骑<br/><b>坐骑技能</b>：锁定技，其他角色计算与你的距离+1；其他角色对你赠予的牌视为赠予失效（置入弃牌堆）。",
+	[":yj_zhanxiang"] = "装备牌/坐骑<br/><b>坐骑技能</b>：锁定技，其他角色计算与你的距离+1；其他角色对你赠予的牌改为赠予失效（置入弃牌堆）。",
 	["$yj_zhanxiang"] = "%to 对 %from 赠予失效，%card 置入弃牌堆",
 	["yj_nvzhuang"] = "女装",
 	[":yj_nvzhuang"] = "装备牌/防具<br/><b>防具技能</b>：锁定技，若你为男性角色，当你成为【杀】的目标时，你进行判定，若结果为黑色，此【杀】伤害+1。",
@@ -991,6 +995,7 @@ zl_wufengjianTr = sgs.CreateTriggerSkill{
 	name = "zl_wufengjian",
 	frequency = sgs.Skill_Compulsory,
 	events = {sgs.CardUsed},
+	global = true,
 	can_trigger = function(self,target)
 		return target and target:hasWeapon("zl_wufengjian")
 	end,
@@ -1034,6 +1039,7 @@ zl_yexingyiTr = sgs.CreateTriggerSkill{
 	name = "zl_yexingyi",
 	frequency = sgs.Skill_Compulsory,
 	events = {sgs.CardEffected},
+	global = true,
 	can_trigger = function(self,target)
 		return target and target:hasArmorEffect("zl_yexingyi")
 	end,
@@ -1103,6 +1109,7 @@ zl_jinheTr = sgs.CreateViewAsSkill{
 	end,
 	enabled_at_play = function(self,player)
 	   	return player:getPile("zl_li"):length()>0
+		and player:hasTreasure(self:objectName())
 	end,
 }
 zl_jinhe = sgs.CreateTreasure{
@@ -1200,9 +1207,10 @@ zl_nvzhuang:setParent(zhulu)
 zl_yajiaoqiangTr = sgs.CreateTriggerSkill{
 	name = "zl_yajiaoqiang",
 	events = {sgs.CardUsed,sgs.CardResponded,sgs.CardFinished},
+	global = true,
 	can_trigger = function(self,target)
-		return target and target:hasWeapon("zl_yajiaoqiang")
-		and not target:hasFlag("CurrentPlayer")
+		return target and not target:hasFlag("CurrentPlayer")
+		and target:hasWeapon("zl_yajiaoqiang")
 	end,
 	on_trigger = function(self,event,player,data,room)
    		if event==sgs.CardUsed then
@@ -1256,6 +1264,7 @@ zl_yinfengjiaTr = sgs.CreateTriggerSkill{
 	name = "zl_yinfengjia",
 	frequency = sgs.Skill_Compulsory,
 	events = {sgs.DamageInflicted},
+	global = true,
 	can_trigger = function(self,target)
 		return target and target:hasArmorEffect("zl_yinfengjia")
 	end,
@@ -1717,29 +1726,22 @@ ZengbingCard = sgs.CreateSkillCard{
 	end
 }
 Zengbing = sgs.CreateViewAsSkill{
-	name = "Zengbing",
+	name = "zengbing",
 	n = 2,
+	response_pattern = "@@zengbing!",
 	view_filter = function(self,selected,to_select)
 		return not sgs.Self:isJilei(to_select)
 	end,
 	view_as = function(self,cards)
-		local can = #cards>1
 	   	for _,c in sgs.list(cards)do
-			can = can or c:getTypeId()~=1
-	   	end
-		if can then
-			local sc = ZengbingCard:clone()
-			for _,c in sgs.list(cards)do
-				sc:addSubcard(c)
+			if #cards>1 or c:getTypeId()~=1 then
+				local sc = ZengbingCard:clone()
+				for _,t in sgs.list(cards)do
+					sc:addSubcard(t)
+				end
+				return sc
 			end
-			return sc
-		end
-	end,
-	enabled_at_response = function(self,player,pattern)
-		return string.find(pattern,"@@Zengbing")
-	end,
-	enabled_at_play = function(self,player)
-	   	return false
+	   	end
 	end,
 }
 ZhongdanCard:addSkills(Zengbing)
@@ -1775,7 +1777,7 @@ zd_zengbingjianzao = sgs.CreateTrickCard{
 		if effect.to:isDead() then return end
 		local room = effect.to:getRoom()
 		effect.to:drawCards(3,"zd_zengbingjianzao")
-		if room:askForUseCard(effect.to,"@@Zengbing!","Zengbing0:",-1,sgs.Card_MethodDiscard) then return end
+		if room:askForUseCard(effect.to,"@@zengbing!","Zengbing0:",-1,sgs.Card_MethodDiscard) then return end
 		room:askForDiscard(effect.to,"zd_zengbingjianzao",2,2,false,true)
 		return false
 	end,
@@ -1999,6 +2001,7 @@ zd_qibaodaoTr = sgs.CreateTriggerSkill{
 	name = "zd_qibaodao",
 	frequency = sgs.Skill_Compulsory,
 	events = {sgs.TargetSpecified,sgs.CardUsed,sgs.ConfirmDamage},
+	global = true,
 	can_trigger = function(self,target)
 		return target and target:hasWeapon("zd_qibaodao")
 	end,
@@ -2067,6 +2070,7 @@ zd_qibaodao:setParent(ZhongdanCard)
 zd_zhungangshuoTr = sgs.CreateTriggerSkill{
 	name = "zd_zhungangshuo",
 	events = {sgs.TargetConfirmed},
+	global = true,
 	can_trigger = function(self,target)
 		return target and target:hasWeapon("zd_zhungangshuo")
 	end,

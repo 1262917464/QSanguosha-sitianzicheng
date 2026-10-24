@@ -976,10 +976,8 @@ QGroupBox *ServerDialog::createGameModeBox()
 	scenario_ComboBox = new QComboBox;
 	QStringList names = Sanguosha->getModScenarioNames();
 	foreach (QString name, names) {
-		QString scenario_name = Sanguosha->translate(name);
 		const Scenario *scenario = Sanguosha->getScenario(name);
-		int count = scenario->getPlayerCount();
-		QString text = tr("%1 (%2 persons)").arg(scenario_name).arg(count);
+		QString text = tr("%1 (%2 persons)").arg(Sanguosha->translate(name)).arg(scenario->getPlayerCount());
 		scenario_ComboBox->addItem(text, name);
 	}
 

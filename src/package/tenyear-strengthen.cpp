@@ -4108,9 +4108,9 @@ void TenyearyongjinCard::use(Room *room, ServerPlayer *source, QList<ServerPlaye
 	room->doSuperLightbox(source, "tenyearyongjin");
 	room->removePlayerMark(source, "@tenyearyongjinMark");
 
-	for (int i = 1; i <= 3; i++) {
+	for (int i = 0; i < 3; i++) {
 		if (source->isDead()) break;
-		if (room->moveField(source, "tenyearyongjin", i==1, "e")<0)
+		if (room->moveField(source, "tenyearyongjin", i==0, "e")<0)
 			break;
 	}
 }

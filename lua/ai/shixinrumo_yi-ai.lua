@@ -581,9 +581,41 @@ sgs.ai_skill_choice.chenbingqu = function(self,choices,data)
 	end
     self:sortByKeepValue(cs)
 	if(self:isFriend(data:toPlayer()))then
-		return cs[math.random(#cs/2,#cs)]:objectName()
+		for i,dc in ipairs(cs)do
+			if i>#cs/2 and math.random()>0.5 then
+				return dc:objectName()
+			end
+		end
+		return cs[#cs]:objectName()
 	end
-	return cs[math.random(1,#cs/2)]:objectName()
+	for i,dc in ipairs(cs)do
+		if i<#cs/2 and math.random()>0.5 then
+			return dc:objectName()
+		end
+	end
+	return cs[1]:objectName()
+end
+
+sgs.ai_skill_use["@@chenbingqu!"] = function(self,prompt)
+	local dc = dummyCard(self.player:property("chenbingquCn"):toString(),"_chenbingqu")
+    local d = self:aiUseCard(dc)
+	if d.card then
+		if not(dc:canRecast() and d.to:isEmpty()) then
+			local tos = {}
+			for _,p in sgs.qlist(d.to)do
+				table.insert(tos,p:objectName())
+			end
+			return dc:toString().."->"..table.concat(tos,"+")
+		end
+	end
+	if dc:targetFixed() then
+		return dc:toString()
+	end
+	for i,p in sgs.list(self.room:getAlivePlayers())do
+		if self.player:canUse(dc,p) then
+			return dc:toString().."->"..p:objectName()
+		end
+	end
 end
 
 sgs.ai_skill_playerchosen.chenfanxin = function(self,players)
@@ -595,6 +627,9 @@ sgs.ai_skill_playerchosen.chenfanxin = function(self,players)
 	end
 end
 
+sgs.ai_skill_invoke.chenfanxin = function(self,data)
+	return self:canDraw()
+end
 
 sgs.ai_skill_playerchosen.chenxiezhong = function(self,players)
 	local destlist = sgs.QList2Table(players) -- 将列表转换为表

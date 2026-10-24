@@ -523,6 +523,7 @@ void RoomScene::handleGameEvent(const QVariant&args)
 	switch ((GameEventType)arg[0].toInt()){
 	case S_GAME_EVENT_PLAYER_DYING: {
 		ClientPlayer*player = ClientInstance->getPlayer(arg[1].toString());
+		if(!player) break;
 		PlayerCardContainer*container = (PlayerCardContainer*)_getGenericCardContainer(Player::PlaceHand,player);
 		container->setSaveMeIcon(true);
 		Photo*photo = qobject_cast<Photo*>(container);
@@ -531,6 +532,7 @@ void RoomScene::handleGameEvent(const QVariant&args)
 	}
 	case S_GAME_EVENT_PLAYER_QUITDYING: {
 		ClientPlayer*player = ClientInstance->getPlayer(arg[1].toString());
+		if(!player) break;
 		PlayerCardContainer*container = (PlayerCardContainer*)_getGenericCardContainer(Player::PlaceHand,player);
 		container->setSaveMeIcon(false);
 		Photo*photo = qobject_cast<Photo*>(container);
@@ -539,6 +541,7 @@ void RoomScene::handleGameEvent(const QVariant&args)
 	}
 	case S_GAME_EVENT_HUASHEN: {
 		ClientPlayer*player = ClientInstance->getPlayer(arg[1].toString());
+		if(!player) break;
 		QString huashenGeneral = arg[2].toString();
 		QString huashenSkill = arg[3].toString();
 		PlayerCardContainer*container = (PlayerCardContainer*)_getGenericCardContainer(Player::PlaceHand,player);
@@ -569,7 +572,7 @@ void RoomScene::handleGameEvent(const QVariant&args)
 			Photo*photo = name2photo.value(who, nullptr);
 			if(photo) photo->setDebugRoleValue(guess, loyalist, renegade);
 		}
-		ClientPlayer*whoPlayer = ClientInstance ? ClientInstance->getPlayer(who) : nullptr;
+		ClientPlayer*whoPlayer = ClientInstance->getPlayer(who);
 		if(whoPlayer && whoPlayer->getRole()=="lord")
 			m_debugRoleText[who] = QStringLiteral("主公");
 		else
@@ -1435,7 +1438,7 @@ void RoomScene::removePlayer(const QString&player_name)
 	}
 }
 
-void RoomScene::arrangeSeats(const QList<const ClientPlayer*>&seats)
+void RoomScene::arrangeSeats(QList<const ClientPlayer*> seats)
 {
 	// rearrange the photos
 	Q_ASSERT(seats.length()==photos.length());
@@ -1490,13 +1493,12 @@ void RoomScene::mousePressEvent(QGraphicsSceneMouseEvent*event)
 void RoomScene::mouseReleaseEvent(QGraphicsSceneMouseEvent*event)
 {
 	QGraphicsScene::mouseReleaseEvent(event);
-
 	if(_m_isInDragAndUseMode){
 		if((ok_button->isEnabled()||dashboard->currentSkill())
 			&&(!dashboard->isUnderMouse()||dashboard->isAvatarUnderMouse())){
-			if(ok_button->isEnabled())
+			if(ok_button->isEnabled() && !canSelectMoreTargets(dashboard->getSelected())){
 				ok_button->click();
-			else
+			}else
 				dashboard->adjustCards(true);
 		} else {
 			enableTargets(nullptr);
@@ -1554,6 +1556,19 @@ void RoomScene::mouseMoveEvent(QGraphicsSceneMouseEvent*event)
 		victim->setSelected(true);
 		updateSelectedTargets();
 	}
+}
+
+bool RoomScene::canSelectMoreTargets(const Card *card)
+{
+	if (!card||card->targetFixed()) return false;
+	foreach (PlayerCardContainer *item, item2player.keys()) {
+		if (item->isSelected()) continue;
+		if (!(item->flags() & QGraphicsItem::ItemIsSelectable)) continue;
+		int maxVotes = 0;
+		card->targetFilter(selected_targets, item2player.value(item), Self, maxVotes);
+		if (maxVotes > 0) return true;
+	}
+	return false;
 }
 
 void RoomScene::enableTargets(const Card*card)
@@ -1960,8 +1975,7 @@ void RoomScene::helpEvent(QGraphicsSceneHelpEvent*event)
 	QRect rect;
 	QWidget*viewport = event->widget();
 	QGraphicsView*view = viewport ? qobject_cast<QGraphicsView*>(viewport->parentWidget()) : nullptr;
-	if(view)
-		rect = view->mapFromScene(tipItem->sceneBoundingRect()).boundingRect();
+	if(view) rect = view->mapFromScene(tipItem->sceneBoundingRect()).boundingRect();
 
 	QToolTip::showText(event->screenPos(),tipItem->toolTip(),viewport,rect,tooltipDurationMs);
 	event->setAccepted(true);
@@ -2030,7 +2044,6 @@ void RoomScene::chooseKingdom(const QStringList&kingdoms)
 	dialog->setObjectName(".");
 	connect(dialog,SIGNAL(rejected()),ClientInstance,SLOT(onPlayerChooseKingdom()));
 
-	//dialog->setObjectName(".");
 	dialog->setWindowTitle(tr("Please choose a kingdom"));
 	dialog->setLayout(layout);
 	if(m_choiceDialog!=nullptr)
@@ -4574,7 +4587,7 @@ void RoomScene::speak()
 	chat_edit->clear();
 }
 
-void RoomScene::fillCards(const QList<int>&card_ids,const QList<int>&disabled_ids,const QString&source,const QString&reason)
+void RoomScene::fillCards(QList<int>card_ids,QList<int>disabled_ids,const QString&source,const QString&reason)
 {
 	bringToFront(card_container);
 	card_container->fillCards(card_ids,disabled_ids);
@@ -4593,7 +4606,7 @@ void RoomScene::fillCards(const QList<int>&card_ids,const QList<int>&disabled_id
 	card_container->show();
 }
 
-void RoomScene::doGongxin(QList<int>&card_ids,bool enable_heart,QList<int>enabled_ids,
+void RoomScene::doGongxin(QList<int>card_ids,bool enable_heart,QList<int>enabled_ids,
 							const QString&shower,const QString&reason)
 {
 	fillCards(card_ids);

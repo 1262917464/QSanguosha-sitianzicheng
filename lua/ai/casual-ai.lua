@@ -3,7 +3,7 @@ sgs.ai_skill_invoke.casual_qingxian = function(self,data)
 end
 
 sgs.ai_skill_choice.casual_qingxian = function(self,choices,data)
-	if self:isWounded() then 
+	if self.player:isWounded() then 
 		return "casual_recover" 
 	end
 	return "casual_draw"
@@ -159,7 +159,7 @@ sgs.ai_skill_invoke.casual_fengji = function(self,data)
 end
 
 sgs.ai_skill_choice.casual_kuanggu = function(self,choices,data)
-	if self:isWounded() then 
+	if self.player:isWounded() then 
 		return "casual_recover" 
 	end
 	return "casual_draw"

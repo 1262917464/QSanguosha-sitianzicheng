@@ -373,7 +373,7 @@ public:
 		return target && target->isAlive();
 	}
 
-	bool trigger(TriggerEvent triggerEvent, Room *room, ServerPlayer *player, QVariant &data) const
+	bool trigger(TriggerEvent triggerEvent, Room *room, ServerPlayer *player, QVariant &) const
 	{
 		if (triggerEvent == EventPhaseStart) {
 			if (player->getPhase()==Player::RoundStart&&room->getTag("TurnLengthCount").toInt()==1&&player->hasLordSkill(this)){
@@ -381,14 +381,13 @@ public:
 				player->getDerivativeCard("_taipingyaoshu");
 			}
 		} else if (triggerEvent == Damage) {
-			DamageStruct damage = data.value<DamageStruct>();
 			if (player->getKingdom() == "qun"){
 				foreach (ServerPlayer *p, room->getOtherPlayers(player)) {
 					if(p->hasLordSkill(this)&&p->getMark("&mou_daobing")<8&&p->getMark("ban_daobing_lun")<4){
 						room->sendCompulsoryTriggerLog(p,this);
 						int n = qMin(2,8-p->getMark("&mou_daobing"));
 						p->gainMark("&mou_daobing",n);
-						room->addPlayerMark(player,"ban_daobing_lun",n);
+						room->addPlayerMark(p,"ban_daobing_lun",n);
 					}
 				}
 			}
@@ -2566,16 +2565,6 @@ public:
 	}
 };
 
-	static int getChargeMax(const Player *player)
-	{
-		int n = 0;
-		foreach (const Skill *s, player->getVisibleSkillList()){
-			QString cn = s->property("ChargeNum").toString();
-			if(cn.contains("/")) n += cn.split("/").last().toInt();
-		}
-		return n;
-	}
-
 class MobileMouTiaoxin : public TriggerSkill
 {
 public:
@@ -2591,7 +2580,7 @@ public:
 			CardsMoveOneTimeStruct move = data.value<CardsMoveOneTimeStruct>();
 			if(move.from==player&&player->getPhase()==Player::Discard
 			&&(move.reason.m_reason & CardMoveReason::S_MASK_BASIC_REASON) == CardMoveReason::S_REASON_DISCARD){
-				int n = getChargeMax(player)-player->getMark("&charge_num");
+				int n = player->getChargeMax()-player->getMark("&charge_num");
 				if(n>0) player->gainMark("&charge_num",qMin(move.card_ids.length(),n));
 			}
 		}
@@ -2748,7 +2737,7 @@ public:
 		if (triggerEvent == Damage) {
 			DamageStruct damage = data.value<DamageStruct>();
 			if(damage.card&&damage.card->isKindOf("Slash")&&player->hasSkill("mobilemouyicong",true)){
-				int n = getChargeMax(player)-player->getMark("&charge_num");
+				int n = player->getChargeMax()-player->getMark("&charge_num");
 				if(n>0||player->canDiscard(damage.to,"hej")){
 					if(player->askForSkillInvoke(this)){
 						player->peiyin(this);

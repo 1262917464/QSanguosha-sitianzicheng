@@ -114,11 +114,9 @@ Replayer::Replayer(QObject *parent, const QString &filename)
     QIODevice *device = nullptr;
     if (filename.endsWith(".png")) {
         QByteArray *data = new QByteArray(Recorder::PNG2TXT(filename));
-        QBuffer *buffer = new QBuffer(data);
-        device = buffer;
+        device = new QBuffer(data);
     } else if (filename.endsWith(".txt")) {
-        QFile *file = new QFile(filename);
-        device = file;
+        device = new QFile(filename);
     }
 
     if (device == nullptr)

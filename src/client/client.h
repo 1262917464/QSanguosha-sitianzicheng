@@ -320,7 +320,7 @@ signals:
     void directions_got();
     void orders_got(QSanProtocol::Game3v3ChooseOrderCommand reason);
 
-    void seats_arranged(const QList<const ClientPlayer *> &seats);
+    void seats_arranged(QList<const ClientPlayer *> seats);
     void hp_changed(const QString &who, int delta, int nature, int losthj);
     void maxhp_changed(const QString &who, int delta);
     void status_changed(Client::Status oldStatus, Client::Status newStatus);
@@ -332,8 +332,8 @@ signals:
     void player_revived(const QString &who);
     void card_shown(const QString &player_name, QList<int> card_ids);
     void log_received(const QStringList &log_str);
-    void guanxing(const QList<int> &card_ids, int single_side, const QString &reason);
-    void gongxin(const QList<int> &card_ids, bool enable_heart, QList<int> enabled_ids,
+    void guanxing(QList<int> card_ids, int single_side, const QString &reason);
+    void gongxin(QList<int> card_ids, bool enable_heart, QList<int> enabled_ids,
                  const QString &shower, const QString &reason);
     // 蛊惑「声明牌」中央 UI:phase 为 declare/reveal/clear。
     void guhuoBox(const QString &phase, const QString &yuji, const QString &declared, int real_id);
@@ -362,7 +362,7 @@ signals:
     void nullification_asked(bool asked);
     void surrender_enabled(bool enabled);
 
-    void ag_filled(const QList<int> &card_ids, const QList<int> &disabled_ids, const QString &source, const QString &reason);
+    void ag_filled(QList<int> card_ids, QList<int> disabled_ids, const QString &source, const QString &reason);
     void ag_taken(ClientPlayer *taker, int card_id, bool move_cards);
     void ag_cleared();
 

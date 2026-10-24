@@ -1,5 +1,10 @@
 sgs.weapon_range.SPMoonSpear = 3
 
+-- 卡牌的距离上限：锦囊基础距离为 1，再叠加距离修正技能
+function getDistanceLimit(card,from,to)
+	return 1+sgs.Sanguosha:correctCardTarget(sgs.TargetModSkill_DistanceLimit,from,card,to)
+end
+
 sgs.ai_skill_playerchosen.sp_moonspear = function(self,targets)
 	targets = sgs.QList2Table(targets)
 	self:sort(targets,"defense")
@@ -1316,7 +1321,7 @@ sgs.ai_skill_use_func.ZhoufuCard = function(card,use,self)
 		local supplyshortage = dummyCard("supply_shortage")
 		for _,enemy in ipairs(self.enemies)do
 			if enemy:getPile("incantation"):length()>0 then continue end
-			local distance = self:getDistanceLimit(supplyshortage,friend,enemy)
+			local distance = getDistanceLimit(supplyshortage,friend,enemy)
 			if self:hasTrickEffective(supplyshortage,enemy,friend) and self:playerGetRound(friend)<self:playerGetRound(enemy)
 				and not self:willSkipDrawPhase(enemy) and friend:distanceTo(enemy)<=distance then
 				for _,card in ipairs(cards)do
@@ -2465,11 +2470,11 @@ sgs.ai_skill_cardask["@conqueror"] = function(self,data)
 	local cards = sgs.QList2Table(self.player:getCards("he"))
 	self:sortByUseValue(cards,true)
 	for _,cd in ipairs(cards)do
-		if self:getArmor("SilverLion") and card:isKindOf("SilverLion") then
+		if self.player:getArmor("SilverLion") and cd:isKindOf("SilverLion") then
 			has_card = cd
 			break
 		end
-		if not cd:isKindOf("Peach") and not card:isKindOf("Analeptic") and not (self:getArmor() and cd:objectName()==self.player:getArmor():objectName()) then
+		if not cd:isKindOf("Peach") and not cd:isKindOf("Analeptic") and not (self.player:getArmor() and cd:objectName()==self.player:getArmor():objectName()) then
 			has_card = cd
 			break
 		end
@@ -2670,10 +2675,8 @@ return "."
 end
 
 sgs.ai_can_damagehp.benyu = function(self,from,card,to)
-	if from
-	and to:getHp()+self:getAllPeachNum()-self:ajustDamage(from,to,1,card)>0
-	and self:canLoseHp(from,card,to)
-	then
+	if from and to:getHp()+self:getAllPeachNum()-self:ajustDamage(from,to,1,card)>0
+	and self:canLoseHp(from,card,to) then
 		if from:getHandcardNum()-to:getHandcardNum()>1
 		or to:getHandcardNum()-from:getHandcardNum()>0
 		and self:isEnemy(from) and from:getHp()<2
@@ -7161,24 +7164,27 @@ end
 sgs.ai_skill_invoke.denglou = true
 
 sgs.ai_skill_use["@@denglou!"] = function(self,prompt,method)
-	local ids = self.player:property("denglou_ids"):toString():split("+")
 	local cards = {}
-	for _,id in ipairs(ids)do
-		table.insert(cards,sgs.Sanguosha:getCard(tonumber(id)))
+	for _,id in sgs.qlist(self.player:getTag("denglouForAI"):toIntList())do
+		table.insert(cards,sgs.Sanguosha:getCard(id))
 	end
 	
 	self:sortByDynamicUsePriority(cards)
-	if cards[1]:targetFixed() and self.player:canUse(cards[1]) then
-		return "@DenglouCard="..cards[1]:getEffectiveId()
-	elseif not cards[1]:targetFixed() then
-		local dummy_use = dummy()
-		self:useCardByClassName(cards[1],dummy_use)
-		if dummy_use.card and dummy_use.to:length()>0 then
-			local tos = {}
-			for _,p in sgs.qlist(dummy_use.to)do
-				table.insert(tos,p:objectName())
+	for _,c in ipairs(cards)do
+		if c:targetFixed() then
+			if self.player:canUse(cards[1]) then
+				return c:toString()
 			end
-			return "@DenglouCard="..cards[1]:getEffectiveId().."->"..table.concat(tos,"+")
+		else
+			local dummy_use = dummy()
+			self:useCardByClassName(c,dummy_use)
+			if dummy_use.card and dummy_use.to:length()>0 then
+				local tos = {}
+				for _,p in sgs.qlist(dummy_use.to)do
+					table.insert(tos,p:objectName())
+				end
+				return c:toString().."->"..table.concat(tos,"+")
+			end
 		end
 	end
 	return "."
@@ -10584,7 +10590,7 @@ sgs.ai_skill_use_func.NewZhoufuCard = function(card,use,self)
 		local supplyshortage = dummyCard("supply_shortage")
 		for _,enemy in ipairs(self.enemies)do
 			if enemy:getPile("incantation"):length()>0 then continue end
-			local distance = self:getDistanceLimit(supplyshortage,friend,enemy)
+			local distance = getDistanceLimit(supplyshortage,friend,enemy)
 			if self:hasTrickEffective(supplyshortage,enemy,friend) and self:playerGetRound(friend)<self:playerGetRound(enemy)
 				and not self:willSkipDrawPhase(enemy) and friend:distanceTo(enemy)<=distance then
 				for _,card in ipairs(cards)do
@@ -11025,5 +11031,59 @@ sgs.ai_skill_invoke.secondquanfeng = function(self,data)
 	return true
 end
 
+-- yinqin: 回合开始时把自己的势力在 wei / shu 之间切换。
+--         改势力会丢掉原势力的一切联动,只在能更好向自己人靠拢时才改
+sgs.ai_skill_invoke.yinqin = function(self,data)
+	local nw,ns = 0,0
+	for _,p in sgs.list(self.room:getOtherPlayers(self.player))do
+		if self:isFriend(p) then
+			if p:getKingdom()=="wei" then nw = nw+1
+			elseif p:getKingdom()=="shu" then ns = ns+1 end
+		end
+	end
+	local cur = self.player:getKingdom()
+	if nw>ns then return cur~="wei" end
+	if ns>nw then return cur~="shu" end
+	return false
+end
+
+-- twbaobian: 自己用【杀】/【决斗】造成伤害时的两条分支
+--   同势力:伤害被取消并让对方补牌至体力上限 -> 只对自己的队友做
+--   异势力:对方要弃牌且伤害照常结算       -> 只对敌人做
+sgs.ai_skill_invoke.twbaobian = function(self,data)
+	local damage = data:toDamage()
+	if not damage.to then return false end
+	local to = damage.to
+	if to:getKingdom()==self.player:getKingdom() then
+		return self:isFriend(to)
+	end
+	return not self:isFriend(to)
+end
+
+-- tijin: 他人在自己的攻击范围内对别人出【杀】时,可以把目标改成自己替其挡刀,
+--        并在结算后强制弃掉出杀者一张牌。代价是自己要硬吃这一下
+sgs.ai_skill_invoke.tijin = function(self,data)
+	local use = data:toCardUse()
+	if not use or not use.from or use.from==self.player then return false end
+	if use.to:length()~=1 then return false end
+	local to = use.to:at(0)
+	if to==self.player or not self:isFriend(to) then return false end
+	if self:isFriend(use.from) then return false end
+	if self:isWeak() and self:getCardsNum("Jink")<1 then return false end
+	return true
+end
+
+-- xiaolian: 他人对别人出【杀】时可以把目标改成自己替其挡刀,
+--           之后还能给对方一张牌来增加到对方的距离
+sgs.ai_skill_invoke.xiaolian = function(self,data)
+	local use = data:toCardUse()
+	if not use or not use.from then return false end
+	if use.to:length()~=1 then return false end
+	local to = use.to:at(0)
+	if to==self.player or use.from==self.player then return false end
+	if not self:isFriend(to) or self:isFriend(use.from) then return false end
+	if self:isWeak() and self:getCardsNum("Jink")<1 then return false end
+	return true
+end
 
 

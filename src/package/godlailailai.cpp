@@ -93,7 +93,7 @@ public:
     bool trigger(TriggerEvent, Room *room, ServerPlayer *, QVariant &data) const
     {
         DamageStruct damage = data.value<DamageStruct>();
-        if (damage.from->getWeapon() && damage.to->hasSkill(objectName())) {
+        if (damage.from&&damage.from->getWeapon() && damage.to->hasSkill(objectName())) {
             room->broadcastSkillInvoke(objectName());
             //room->doAnimate(QSanProtocol::S_ANIMATE_INDICATE, damage.to->objectName(), damage.from->objectName());
             LogMessage log;
@@ -126,7 +126,7 @@ public:
     bool trigger(TriggerEvent, Room *room, ServerPlayer *, QVariant &data) const
     {
         DamageStruct damage = data.value<DamageStruct>();
-        if (!damage.from->isNude() && damage.to->hasSkill(objectName()) && damage.to->isKongcheng()) {
+        if (damage.from&&!damage.from->isNude() && damage.to->hasSkill(objectName()) && damage.to->isKongcheng()) {
             room->broadcastSkillInvoke(objectName());
             room->sendCompulsoryTriggerLog(damage.to, objectName());
             room->doAnimate(QSanProtocol::S_ANIMATE_INDICATE, damage.to->objectName(), damage.from->objectName());
@@ -1435,7 +1435,8 @@ GodDiagram::GodDiagram(Suit suit, int number)
 
 class GodPaoSkill: public ProhibitSkill {
 public:
-    GodPaoSkill(): ProhibitSkill("god_pao") {
+    GodPaoSkill(): ProhibitSkill("god_pao")
+	{
     }
 
     bool isProhibited(const Player *from, const Player *to, const Card *card, const QList<const Player *> &) const{
@@ -1684,12 +1685,15 @@ GodDoubleSword::GodDoubleSword(Suit suit, int number)
 
 class GodDeerSkill: public TriggerSkill {
 public:
-    GodDeerSkill(): TriggerSkill("god_deer") {
+    GodDeerSkill(): TriggerSkill("god_deer")
+	{
         events << DamageCaused;
         frequency = Compulsory;
+		global = true;
     }
 
-    bool triggerable(const ServerPlayer *target) const{
+    bool triggerable(const ServerPlayer *target) const
+	{
         return target && target->hasOffensiveHorse(objectName());
     }
 
@@ -1800,6 +1804,7 @@ public:
     {
         events << TargetSpecified;
         view_as_skill = new GodAxeViewAsSkill;
+        waked_skills = "#god_axebf";
     }
 
     bool trigger(TriggerEvent, Room *room, ServerPlayer *player, QVariant &data) const
@@ -1830,7 +1835,8 @@ public:
         events << EventPhaseChanging;
     }
 
-    bool triggerable(const ServerPlayer *target) const{
+    bool triggerable(const ServerPlayer *target) const
+	{
         return target && target->hasFlag("god_axeArmorNullified");
     }
 
@@ -2003,9 +2009,7 @@ GodNihilo::GodNihilo(Suit suit, int number)
 
 bool GodNihilo::isAvailable(const Player *player) const
 {
-	QList<const Player *> targets = player->getAliveSiblings();
-	targets << player;
-	foreach (const Player *p, targets) {
+	foreach (const Player *p, player->getAliveSiblings(true)) {
 		if(targetFilter(QList<const Player *>(), p, player))
 			return SingleTargetTrick::isAvailable(player);
 	}

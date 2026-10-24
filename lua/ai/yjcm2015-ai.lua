@@ -1366,3 +1366,59 @@ sgs.ai_skill_playerchosen.yaoming = function(self,players)
 	end
 end
 
+-- zhenshan: 自己被要求出任意基本牌时,可以弃掉整副手牌重摸一副,
+--           用来凭空变出这张基本牌。手牌本身没价值时才划算
+sgs.ai_skill_invoke.zhenshan = function(self,data)
+	if self.player:isKongcheng() then return true end
+	for _,c in sgs.list(self.player:getHandcards())do
+		if self:isValuableCard(c) then return false end
+	end
+	return true
+end
+
+-- qiaoshi: 原实现恒为 true(双方各摸 1 张,自己不亏牌),保持原有行为,此处不再覆盖
+
+-- qingxi: 自己有武器且用【杀】造成伤害时发动,由对方在
+--         「弃武器攻击范围张牌」与「自己丢武器且伤害+1」之间选。
+--         两种结果对己方都是净收益,所以只要目标是敌人就发动
+sgs.ai_skill_invoke.qingxi = function(self,data)
+	local to = data:toPlayer()
+	if not to or to==self.player then return false end
+	return not self:isFriend(to)
+end
+
+-- oljieqianshi: 某角色结束阶段时自己可以与对方各摸 1 张(每轮限制一次),
+--               等于白给对方一张,只对自己的队友做
+sgs.ai_skill_invoke.oljieqianshi = function(self,data)
+	local to = data:toPlayer()
+	return to and self:isFriend(to)
+end
+
+-- olqingxi: 自己出【杀】时可令所有目标弃牌(数量=攻击范围)并/或让这次伤害+1,
+--           有武器时两个效果都生效但会丢掉自己的武器
+sgs.ai_skill_invoke.olqingxi = function(self,data)
+	local use = data:toCardUse()
+	if not use or not use.card then return false end
+	if use.to:length()<1 then return false end
+	for _,to in sgs.list(use.to)do
+		if not self:isFriend(to) then return true end
+	end
+	return false
+end
+
+-- 无武器时的取舍: "1" 令目标弃牌, "2" 伤害+1
+sgs.ai_skill_choice.olqingxi = function(self,choices,data)
+	local items = choices:split("+")
+	local use = data:toCardUse()
+	if use then
+		local n = self.player:getAttackRange()
+		for _,to in sgs.list(use.to)do
+			if not self:isFriend(to) and to:getCards("he"):length()>=n then
+				if table.contains(items,"1") then return "1" end
+			end
+		end
+	end
+	if table.contains(items,"2") then return "2" end
+	return items[1]
+end
+

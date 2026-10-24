@@ -120,6 +120,8 @@ sgs.ai_skill_cardask["yj_yitianjian0"] = function(self,data,pattern)
 end
 
 sgs.ai_use_priority.Yitianjian = 3
+sgs.ai_use_value.Yitianjian = 5
+sgs.ai_keep_value.Yitianjian = 4
 
 function SmartAI:useCardShushangkaihua(card,use)
 	local n = #self:poisonCards("e")
@@ -834,7 +836,7 @@ sgs.ai_nullification.Zengbingjianzao = function(self,trick,from,to,positive,null
 	end
 end
 
-sgs.ai_skill_use["@@Zengbing!"] = function(self,prompt)
+sgs.ai_skill_use["@@zengbing!"] = function(self,prompt)
 	for _,h in sgs.list(self:sortByKeepValue(self.player:getCards("he"),nil,"j"))do
 		if h:getTypeId()<2 then continue end
     	return "#ZengbingCard:"..h:getId()..":"

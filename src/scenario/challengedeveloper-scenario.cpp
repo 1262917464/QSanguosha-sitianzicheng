@@ -177,60 +177,30 @@ DevLvedongCard::DevLvedongCard()
 
 bool DevLvedongCard::targetFixed() const
 {
-    const Card *card = nullptr;
-	if (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE) {
-        if (!user_string.isEmpty()) {
-            Card *card1 = Sanguosha->cloneCard(user_string.split("+").first());
-            if (card1) {
-                card1->deleteLater();
-                card1->addSubcards(subcards);
-                card1->setSkillName("shouli");
-				card = card1;
-            }
-        }
-		return !card || card->targetFixed();
-    } else if (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE)
+	if (user_string.isEmpty()||Sanguosha->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE)
         return true;
-
-    card = Self->tag.value("dev_lvedong").value<const Card *>();
-    return !card || card->targetFixed();
+	Card *card = Sanguosha->cloneCard(user_string.split("+").first());
+	if (card) card->deleteLater();
+    return !card||card->targetFixed();
 }
 
 bool DevLvedongCard::targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const
 {
-	const Card *card = nullptr;
-    if (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE) {
-        if (!user_string.isEmpty()){
-			Card *card2 = Sanguosha->cloneCard(user_string.split("+").first());
-			if(card2){
-				card2->setCanRecast(false);
-				card2->deleteLater();
-				card = card2;
-			}
-		}
-        return card && card->targetFilter(targets, to_select, Self);
-    }
-
-    card = Self->tag.value("dev_lvedong").value<const Card *>();
+	Card *card = Sanguosha->cloneCard(user_string.split("+").first());
+	if(card){
+		card->setCanRecast(false);
+		card->deleteLater();
+	}
     return card && card->targetFilter(targets, to_select, Self);
 }
 
 bool DevLvedongCard::targetsFeasible(const QList<const Player *> &targets, const Player *Self) const
 {
-	const Card *card = nullptr;
-    if (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE) {
-        if (!user_string.isEmpty()){
-			Card *card2 = Sanguosha->cloneCard(user_string.split("+").first());
-			if(card2){
-				card2->setCanRecast(false);
-				card2->deleteLater();
-				card = card2;
-			}
-		}
-        return card && card->targetsFeasible(targets, Self);
-    }
-
-    card = Self->tag.value("dev_lvedong").value<const Card *>();
+	Card *card = Sanguosha->cloneCard(user_string.split("+").first());
+	if(card){
+		card->setCanRecast(false);
+		card->deleteLater();
+	}
     return card && card->targetsFeasible(targets, Self);
 }
 
@@ -373,7 +343,6 @@ class DevLvedongVs : public ZeroCardViewAsSkill
 public:
     DevLvedongVs() : ZeroCardViewAsSkill("dev_lvedong")
     {
-        setDialogInfo("guhuo", "l");
     }
 
     bool isEnabledAtPlay(const Player *player) const
@@ -400,7 +369,7 @@ public:
     const Card *viewAs() const
     {
         if (Sanguosha->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE
-			|| Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE) {
+			|| Sanguosha->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE) {
             DevLvedongCard *card = new DevLvedongCard;
             card->setUserString(Sanguosha->getCurrentCardUsePattern());
             return card;
@@ -421,6 +390,7 @@ class DevLvedong : public TriggerSkill
 public:
     DevLvedong() : TriggerSkill("dev_lvedong")
     {
+        setDialogInfo("guhuo", "l");
         events << CardFinished;
         view_as_skill = new DevLvedongVs;
     }

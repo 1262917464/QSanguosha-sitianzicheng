@@ -10,18 +10,19 @@
 #include "serverinfostruct.h"
 //#include "util.h"
 #include "exppattern.h"
+#include "markbadge.h"
+#include <QFile>
 
 Skill::Skill(const QString &name, Frequency frequency)
     : frequency(frequency), attached_lord_skill(name.endsWith("&")),
 	lord_skill(name.endsWith("$"))
 {
-    limited_skill = frequency == Limited;
     QString copy = name;
     if (lord_skill||attached_lord_skill)
         copy.chop(1);
     setObjectName(copy);
-	if(!name.startsWith("#"))
-		initMediaSource();
+    limited_skill = frequency == Limited;
+	if(!name.startsWith("#")) initMediaSource();
 }
 
 bool Skill::isLordSkill() const
@@ -41,7 +42,7 @@ bool Skill::isChangeSkill() const
 
 bool Skill::isLimitedSkill() const
 {
-    return getFrequency() == Limited || limited_skill;
+    return limited_skill||getFrequency()==Limited;
 }
 
 bool Skill::isHideSkill() const
@@ -158,8 +159,19 @@ QString Skill::getDescription(const Player *target) const
 	else if (des_src.startsWith("[NoAutoRep]")) return des_src.mid(11);
 
 	QString mark = getLimitMark();
-	if (mark!="")
-		des_src.prepend("<img src=\"image/mark/"+mark+".png\">");
+	if (mark != "") {
+		QString file = "image/mark/" + mark + ".png";
+		if (QFile::exists(file))
+			des_src.prepend("<img src=\"" + file + "\">");
+		else {
+			// 限定技标记图片缺失时,自动生成「圆点 + 文字」徽标,省去制图。
+			QString name = mark.mid(1).toLower();
+			name.remove("mark");
+			QString label = Sanguosha->translate(name);
+			if (label == name) label = "限定";
+			des_src.prepend(generateMarkBadgeDataUri(label));
+		}
+	}
 	if (Config.value("AutoSkillTypeColorReplacement").toBool()) {
 		QMap<QString, QColor> colorMap = Sanguosha->getSkillTypeColorMap();
 		foreach (QString skill_type, colorMap.keys()) {
@@ -763,7 +775,7 @@ WeaponSkill::WeaponSkill(const QString &name)
     : TriggerSkill(name)
 {
 	attached_lord_skill = true;
-    //global = true;
+    global = true;
 }
 
 bool WeaponSkill::triggerable(const ServerPlayer *target) const
@@ -775,7 +787,7 @@ ArmorSkill::ArmorSkill(const QString &name)
     : TriggerSkill(name)
 {
 	attached_lord_skill = true;
-    //global = true;
+    global = true;
 }
 
 bool ArmorSkill::triggerable(const ServerPlayer *target) const
@@ -787,7 +799,7 @@ TreasureSkill::TreasureSkill(const QString &name)
     : TriggerSkill(name)
 {
 	attached_lord_skill = true;
-    //global = true;
+    global = true;
 }
 
 bool TreasureSkill::triggerable(const ServerPlayer *target) const
@@ -802,6 +814,6 @@ MarkAssignSkill::MarkAssignSkill(const QString &mark, int n)
 
 void MarkAssignSkill::onGameStart(ServerPlayer *player) const
 {
-    player->getRoom()->setPlayerMark(player, mark_name, player->getMark(mark_name) + n);
+    player->getRoom()->addPlayerMark(player, mark_name, n);
 }
 

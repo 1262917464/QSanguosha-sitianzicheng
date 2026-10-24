@@ -763,6 +763,7 @@ void Client::exchangeKnownCards(const QVariant &players)
 	JsonArray args = players.value<JsonArray>();
 	if (args.size() != 2/* || !JsonUtils::isString(args[0]) || !JsonUtils::isString(args[1])*/) return;
 	ClientPlayer*a = getPlayer(args[0].toString()),*b = getPlayer(args[1].toString());
+	if (a==nullptr||b==nullptr) return;
 	QList<const Card*> a_known = a->getKnownCards(), b_known = b->getKnownCards();
 	a->setKnownCards(b_known);
 	b->setKnownCards(a_known);

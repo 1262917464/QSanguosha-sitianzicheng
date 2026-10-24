@@ -951,8 +951,8 @@ end
 sgs.ai_skill_use["@@olqingjian!"] = function(self,prompt,method)
     local qj = self.player:getPile("olqingjian")
 	local to,id = sgs.ai_skill_askforyiji.nosyiji(self,sgs.QList2Table(qj))
-	if to and id then
-		return "@OlQingjianCard="..id.."->"..to:objectName()
+	if to and qj:contains(id) then
+		return "@OLQingjianCard="..id.."->"..to:objectName()
 	end
     local cards = {}
     for _,id in sgs.list(qj)do
@@ -961,16 +961,16 @@ sgs.ai_skill_use["@@olqingjian!"] = function(self,prompt,method)
     self:sortByUseValue(cards,true)
 	for _,p in sgs.list(self.friends_noself)do
 		if self:canDraw(p) and not hasManjuanEffect(p) then
-			return "@OlQingjianCard="..cards[1]:getEffectiveId().."->"..p:objectName()
+			return "@OLQingjianCard="..cards[1]:getEffectiveId().."->"..p:objectName()
 		end
 	end
 	for _,p in sgs.list(self.room:getOtherPlayers(self.player))do
-		if not self:isEnemy(p) and not hasManjuanEffect(p) then
-			return "@OlQingjianCard="..cards[1]:getEffectiveId().."->"..p:objectName()
+		if not self:isEnemy(p) then
+			return "@OLQingjianCard="..cards[1]:getEffectiveId().."->"..p:objectName()
 		end
 	end
 	for _,p in sgs.list(self.room:getOtherPlayers(self.player))do
-		return "@OlQingjianCard="..cards[1]:getEffectiveId().."->"..p:objectName()
+		return "@OLQingjianCard="..cards[1]:getEffectiveId().."->"..p:objectName()
 	end
 end    
 
@@ -1209,6 +1209,54 @@ sgs.ai_skill_use["@@xufa"] = function(self,prompt,method)
     end
 end
 
+-- youlong_slash: 把这张牌当成某一种【杀】用出去,每种只能用一次。
+--   属性杀(火/雷)比普通杀强,所以优先火杀 > 雷杀 > 普通杀
+sgs.ai_skill_choice.youlong_slash = function(self,choices,data)
+	local items = choices:split("+")
+	for _,cn in ipairs({"fire_slash","thunder_slash","slash"})do
+		if table.contains(items,cn) then return cn end
+	end
+	return items[1]
+end
+
+-- youlong_saveself: 濒死时把这张牌当成【桃】或【酒】用出去,都是回 1 点体力。
+--   优先桃,把酒留着当输出加成
+sgs.ai_skill_choice.youlong_saveself = function(self,choices,data)
+	local items = choices:split("+")
+	if table.contains(items,"peach") then return "peach" end
+	return items[1]
+end
+
+-- youlong: 为发动技能要弃掉一个装备栏。优先弃空栏(免费),否则弃最不值钱的
+--   (宝物/防马/攻马/防具/武器 从次到主)
+sgs.ai_skill_choice.youlong = function(self,choices,data)
+	local items = choices:split("+")
+	local pri = {"4","2","3","1","0"}
+	for _,a in ipairs(pri)do
+		if table.contains(items,a) then
+			local id = self.player:getEquip(tonumber(a))
+			if not id or id<0 then return a end
+		end
+	end
+	for _,a in ipairs(pri)do
+		if table.contains(items,a) then return a end
+	end
+	return items[1]
+end
+
+--[[ ===== 以下技能的「取舍」原先没有 AI,会退化成 askForChoice 的随机选择一个选项 ===== ]]
+
+-- xufa: 用掉一张含非延时锦囊子牌的牌后,从那些锦囊里挑一个名字,接着把它打出去。
+--   挑最有用的那张;无中生有/顺手/过河最稳,火攻/决斗次之,桃园/五谷给全场回血也不亏,
+--   AoE(南蛮/万箭)放后面——自己也可能挨打
+sgs.ai_skill_choice.xufa = function(self,choices,data)
+	local items = choices:split("+")
+	for _,cn in ipairs({"ex_nihilo","snatch","dismantlement","fire_attack","duel",
+	                    "amazing_grace","god_salvation","savage_assault","archery","iron_chain","nullification"})do
+		if table.contains(items,cn) then return cn end
+	end
+	return items[1]
+end
 
 
 

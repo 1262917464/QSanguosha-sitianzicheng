@@ -1,5 +1,7 @@
 sgs.weapon_range.MoonSpear = 3
 sgs.ai_use_priority.MoonSpear = 2.635
+sgs.ai_use_value.MoonSpear = 5
+sgs.ai_keep_value.MoonSpear = 4
 
 nosjujian_skill = {}
 nosjujian_skill.name = "nosjujian"
@@ -5495,4 +5497,51 @@ end
 
 sgs.ai_playerchosen_intention.yajiao = function(self,from,to)
 	if not self:needKongcheng(to,true) and not hasManjuanEffect(to) then sgs.updateIntention(from,to,-50) end
+end
+
+--[[ ===== 以下技能原先完全没有 AI 决策,导致电脑永远不会发动 ===== ]]
+
+-- tishen: 限定技,回复 x 点体力并摸 x 张,x = min(上回合结束时的体力-当前体力, 最大体力-当前体力)
+--         全局只有一次(@substitute),只在收益可观或濒死时才用
+sgs.ai_skill_invoke.tishen = function(self,data)
+	local x = data:toInt()
+	if x<2 then return self:isWeak() end
+	return true
+end
+
+-- guanxing: 回合开始时观看牌堆顶若干张并调整顺序,纯收益无代价
+sgs.ai_skill_invoke.guanxing = function(self,data)
+	return true
+end
+
+-- jizhi: 使用锦囊后翻牌堆顶一张,基本牌可置换、非基本牌直接入手,纯收益
+sgs.ai_skill_invoke.jizhi = function(self,data)
+	return true
+end
+
+-- nosjizhi: 使用非延时锦囊后摸 1 张,纯收益
+sgs.ai_skill_invoke.nosjizhi = function(self,data)
+	return true
+end
+
+-- keji: 本回合出牌阶段未使用/打出过杀时,可跳过弃牌阶段,无代价
+sgs.ai_skill_invoke.keji = function(self,data)
+	return true
+end
+
+-- xiaoji: 自己失去装备时摸 2 张,纯收益(逐张询问,拒绝会中断后续询问)
+sgs.ai_skill_invoke.xiaoji = function(self,data)
+	return true
+end
+
+-- xunxun: 摸牌阶段展示牌堆顶 4 张并从中拿 2 张,纯收益
+sgs.ai_skill_invoke.xunxun = function(self,data)
+	return true
+end
+
+-- gepi: 被询问的是「持有者本人」,收益方却是当前回合玩家(player 摸 3 张),
+--       持有者反而要丢一张牌。只在对自己人有利时才答应
+sgs.ai_skill_invoke.gepi = function(self,data)
+	local from = data:toPlayer()
+	return from and self:isFriend(from)
 end

@@ -1110,7 +1110,7 @@ public:
         qShuffle(list);
         n = qMin(n, list.length());
         QStringList huashens = zuoci->property("Huashens").toString().split("+");
-		if(zuoci->property("Huashens").toString().isEmpty()) huashens.clear();
+		if(huashens.first().isEmpty()) huashens.clear();
 
         QStringList acquired = list.mid(0, n);
         foreach (QString name, acquired) {
@@ -1188,8 +1188,7 @@ public:
         Room *room = zuoci->getRoom();
 
         QStringList huashens = zuoci->property("Huashens").toString().split("+");
-		if(zuoci->property("Huashens").toString().isEmpty()) huashens.clear();
-        if (huashens.isEmpty()) return;
+		if(huashens.first().isEmpty()) return;
         QStringList ac_dt_list;
         QString huashen_skill = zuoci->tag["HuashenSkill"].toString();
         if (!huashen_skill.isEmpty())
@@ -1202,10 +1201,9 @@ public:
         if (ai) {
             QHash<QString, const General *> hash;
             foreach (QString general_name, huashens) {
-                const General *general = Sanguosha->getGeneral(general_name);
+                general = Sanguosha->getGeneral(general_name);
                 foreach (const Skill *skill, general->getVisibleSkillList()) {
-                    if (skill->isLordSkill()
-                        || skill->isLimitedSkill()
+                    if (skill->isLordSkill() || skill->isLimitedSkill()
                         || skill->getFrequency() == Skill::Wake)
                         continue;
 					hash[skill->objectName()] = general;
@@ -1239,8 +1237,7 @@ public:
             room->setPlayerProperty(zuoci, "kingdom", kingdom);
         }
 
-        if (zuoci->getGender() != general->getGender())
-            zuoci->setGender(general->getGender());
+        zuoci->setGender(general->getGender());
 
         JsonArray arg;
         arg << QSanProtocol::S_GAME_EVENT_HUASHEN << zuoci->objectName() << general->objectName() << skill_name;
@@ -1295,10 +1292,9 @@ public:
 
     void onSkillDetached(Room *room, ServerPlayer *player) const
     {
-        if (player->getKingdom() != player->getGeneral()->getKingdom() && player->getGeneral()->getKingdom() != "god")
+        if (player->getGeneral()->getKingdom() != "god")
             room->setPlayerProperty(player, "kingdom", player->getGeneral()->getKingdom());
-        if (player->getGender() != player->getGeneral()->getGender())
-            player->setGender(player->getGeneral()->getGender());
+        player->setGender(player->getGeneral()->getGender());
         QString huashen_skill = player->tag["HuashenSkill"].toString();
         if (!huashen_skill.isEmpty())
             room->detachSkillFromPlayer(player, huashen_skill, false, true);

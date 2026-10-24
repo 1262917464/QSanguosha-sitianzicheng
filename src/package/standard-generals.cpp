@@ -826,7 +826,7 @@ public:
                 return false;
             player->tag["QingjianCurrentMoveSkill"] = QVariant(move.reason.m_skillName);
             while (room->askForYiji(player, ids, objectName(), false, false, true, -1, QList<ServerPlayer *>(), CardMoveReason(), "@qingjian-distribute", true)) {
-                if (player->isDead()) return false;
+                if (player->isDead()) break;
             }
         }
         return false;

@@ -24,6 +24,8 @@ sgs.ai_use_priority.FireSlash = 2.5
 
 sgs.weapon_range.fan = 4
 sgs.ai_use_priority.Fan = 2.655
+sgs.ai_use_value.Fan = 5
+sgs.ai_keep_value.Fan = 4
 sgs.ai_use_priority.Vine = 0.95
 
 sgs.ai_skill_invoke.fan = function(self,data)

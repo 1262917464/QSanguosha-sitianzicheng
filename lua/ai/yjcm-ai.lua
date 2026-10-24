@@ -1021,12 +1021,12 @@ sgs.ai_skill_use["@@nospaiyi"] = function(self,prompt)
       	if self:isEnemy(p) then
 			for _,c in sgs.list(cards)do
 				if c:isKindOf("DelayedTrick") then
-					if seif.player:isProhibited(p,c) then continue end
+					if self.player:isProhibited(p,c) then continue end
 					sgs.ai_skill_choice.nospaiyi = "judge_area"
 					return string.format("@NosPaiyiCard=%s:->%s",c:getId(),p:objectName())
 				elseif c:isKindOf("EquipCard") then
 					if #self:poisonCards({c},p)<1 then continue end
-					if seif.player:isProhibited(p,c) then continue end
+					if self.player:isProhibited(p,c) then continue end
 					local n = c:getRealCard():toEquipCard():location()
 					if p:hasEquip(n) then continue end
 					sgs.ai_skill_choice.nospaiyi = "equip_area"
@@ -1037,7 +1037,7 @@ sgs.ai_skill_use["@@nospaiyi"] = function(self,prompt)
 			for _,c in sgs.list(cards)do
 				if c:isKindOf("EquipCard") then
 					if #self:poisonCards({c},p)>0 then continue end
-					if seif.player:isProhibited(p,c) then continue end
+					if self.player:isProhibited(p,c) then continue end
 					local n = c:getRealCard():toEquipCard():location()
 					if p:hasEquip(n) then continue end
 					sgs.ai_skill_choice.nospaiyi = "equip_area"

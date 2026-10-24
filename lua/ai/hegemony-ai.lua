@@ -663,3 +663,12 @@ sgs.ai_skill_invoke.cv_nos_huangyueying = function(self,data)
 	if math.random(0,4)==0 then sgs.ai_skill_choice.cv_nos_huangyueying = "tw_huangyueying" return true
 	else sgs.ai_skill_choice.cv_nos_huangyueying = "heg_huangyueying" return true end
 end
+
+-- lirang: 把自己弃掉的牌分给其他角色(每人最多 1 张),收益全在别人身上,
+--         所以只在场上有队友时才发动
+sgs.ai_skill_invoke.lirang = function(self,data)
+	for _,p in sgs.list(self.room:getOtherPlayers(self.player))do
+		if self:isFriend(p) then return true end
+	end
+	return false
+end

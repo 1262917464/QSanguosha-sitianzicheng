@@ -104,9 +104,9 @@ void ServerInfoWidget::fill(const ServerInfoStruct &info, const QString &address
 			continue;
 
         bool disabled = info.BanPackages.contains(package->objectName());
-		QString package_name = Sanguosha->translate(package->objectName());
+		QString package_name = Sanguosha->translate(package->objectName());/*
         QCheckBox *checkbox = new QCheckBox(package_name);
-        checkbox->setChecked(!disabled);
+        checkbox->setChecked(!disabled);*/
 
         new QListWidgetItem(disabled ? disabled_icon : enabled_icon, package_name, list_widget);
     }

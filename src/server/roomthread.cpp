@@ -549,10 +549,6 @@ void RoomThread::run()
 	foreach(const TriggerSkill*triggerSkill, Sanguosha->getGlobalTriggerSkills())
 		addTriggerSkill(triggerSkill);
 
-	static QList<const EquipCard*> equips = Sanguosha->findChildren<const EquipCard*>();
-	foreach (const EquipCard*e, equips)
-		addTriggerSkill(Sanguosha->getTriggerSkill(e->objectName()));
-
 	if (Config.EnableBasara)
 		addTriggerSkill(new BasaraMode(this));
 
@@ -640,18 +636,18 @@ bool RoomThread::trigger(TriggerEvent triggerEvent, Room*room, ServerPlayer*targ
 					break;
 			}
 			int x = -99;
-			QHash<int,QList<TriggerSkill*> >i2ss;
+			QList<TriggerSkill*>tss;
 			foreach(TriggerSkill*ts,skill_table[triggerEvent]){
 				if(triggered.contains(ts)) continue;
-				if(ts->triggerable(target,room,triggerEvent,p,data)){
-					int n = ts->getPriority(triggerEvent);
-					i2ss[n] << ts;
-					x = qMax(x,n);
-				}
+				int n = ts->getPriority(triggerEvent);
+				if(tss.isEmpty()) if(n>x) x = n;
+				else if(n<x) break;
+				if(ts->triggerable(target,room,triggerEvent,p,data))
+					tss << ts;
 			}
-			if(i2ss.isEmpty()) break;
+			if(tss.isEmpty()) break;
 			QStringList choices;
-			foreach(TriggerSkill*ts,i2ss[x]){
+			foreach(TriggerSkill*ts,tss){
 				if(p->hasSkill(ts->objectName(),true)){
 					if(ts->isVisible()){
 						choices << ts->objectName();
@@ -662,14 +658,14 @@ bool RoomThread::trigger(TriggerEvent triggerEvent, Room*room, ServerPlayer*targ
 				triggered << ts;
 				room->tryPause();
 				broken = ts->trigger(triggerEvent,room,target,data,p);
-				i2ss.clear();
+				tss.clear();
 				break;
 			}
-			if(i2ss.isEmpty()) continue;
+			if(tss.isEmpty()) continue;
 			if(choices.isEmpty()) break;
 			QString choice = choices.first();
 			if(choices.length()>1) choice = room->askForChoice(p,"triggered",choices.join("+"),data);
-			foreach(TriggerSkill*ts,i2ss[x]){
+			foreach(TriggerSkill*ts,tss){
 				if(ts->objectName()==choice){
 					triggered << ts;
 					room->tryPause();

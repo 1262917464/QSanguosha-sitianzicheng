@@ -1092,7 +1092,14 @@ public:
 
     bool isEnabledAtPlay(const Player *player) const
     {
-        return player->getMark("&wrath") >= 6 && !player->hasUsed("ShenfenCard");
+        bool can = player->getMark("&wrath") >= 6;
+		if(!can&&player->hasSkill("tanshinie")&&player->getMark("tanshinieBan-Clear")<1){
+			foreach (const Player *p, player->getAliveSiblings()) {
+				can = p->getMaxHp()>=6;
+				if(can) break;
+			}
+		}
+		return can && !player->hasUsed("ShenfenCard");
     }
 
     const Card *viewAs() const
@@ -1123,7 +1130,7 @@ void ShenfenCard::use(Room *room, ServerPlayer *shenlvbu, QList<ServerPlayer *> 
 
         foreach (ServerPlayer *player, players) {
             bool has = player->hasEquip();
-            player->throwAllEquips();
+            player->throwAllEquips("shenfen");
             if (has) room->getThread()->delay();
         }
 
@@ -1172,6 +1179,11 @@ public:
 
     bool isEnabledAtPlay(const Player *player) const
     {
+		if(player->hasSkill("tanshinie")&&player->getMark("tanshinieBan-Clear")<1){
+			foreach (const Player *p, player->getAliveSiblings()) {
+				if(p->getMaxHp()>=2) return true;
+			}
+		}
         return player->getMark("&wrath") >= 2;
     }
 
@@ -1201,14 +1213,13 @@ public:
             PhaseChangeStruct change = data.value<PhaseChangeStruct>();
             if (change.to != Player::NotActive)
                 return false;
-        }
-        if (triggerEvent == Death) {
+        }else if (triggerEvent == Death) {
             DeathStruct death = data.value<DeathStruct>();
             if (death.who != player)
                 return false;
         }
 
-        foreach (ServerPlayer *p, room->getAllPlayers()) {
+        foreach (ServerPlayer *p, room->getAlivePlayers()) {
             if (p->hasFlag("WuqianTarget")) {
                 p->setFlags("-WuqianTarget");
                 room->removePlayerMark(p, "Armor_Nullified");

@@ -216,7 +216,7 @@ public slots:
     void chooseDirection();
 
     void bringToFront(QGraphicsItem *item);
-    void arrangeSeats(const QList<const ClientPlayer *> &seats);
+    void arrangeSeats(QList<const ClientPlayer *> seats);
     void toggleDiscards();
     void enableTargets(const Card *card);
     void useSelectedCard();
@@ -235,6 +235,7 @@ public slots:
     void toggleDebugLuaAI(bool on);
     void toggleAIBreak(bool on);
     void viewGenerals(const QString &reason, const QStringList &names);
+    bool canSelectMoreTargets(const Card *card);
 
     // Hero skin container methods
     void addHeroSkinContainer(ClientPlayer *player, HeroSkinContainer *heroSkinContainer);
@@ -461,7 +462,7 @@ private:
 
 private slots:
     void onSelfPhaseAlert();
-    void fillCards(const QList<int> &card_ids, const QList<int> &disabled_ids = QList<int>(),
+    void fillCards(QList<int> card_ids, QList<int> disabled_ids = QList<int>(),
                    const QString &source = ".", const QString &reason = "");
     void updateSkillButtons(bool isPrepare = false);
     void acquireSkill(const ClientPlayer *player, const QString &skill_name);
@@ -511,7 +512,7 @@ private slots:
     void detachSkill(const QString &skill_name);
     void updateSkill(const QString &skill_name);
 
-    void doGongxin(QList<int>&card_ids, bool enable_heart, QList<int>enabled_ids,
+    void doGongxin(QList<int> card_ids, bool enable_heart, QList<int> enabled_ids,
                    const QString &shower, const QString &reason);
     void hideContainer();
 

@@ -3346,7 +3346,7 @@ end
 sgs.ai_skill_use_func.TenyearGongqiCard = function(card,use,self)
 	local id = card:getSubcards():first()
 	local subcard = sgs.Sanguosha:getCard(id)
-	if subcard:isKindOf("SilverLion") and self.room:getCardPlace(id)==sgs.Player_PlaceHand and self:isWounded() and self.player:canUse(subcard) then
+	if subcard:isKindOf("SilverLion") and self.room:getCardPlace(id)==sgs.Player_PlaceHand and self.player:isWounded() and self.player:canUse(subcard) then
 		use.card = subcard
 		return
 	end
@@ -4533,7 +4533,17 @@ sgs.ai_skill_invoke.thmiji = function(self,data)
 	end
 end
 
+-- tenyearkuanggu: 满足触发条件(距离 1 内造成伤害)后,每点伤害都可以结算一次
+--                 「回复体力 / 摸 1 张 / 背水(弃 1 张换一次额外杀)」,纯收益
+--                 选项的取舍见 tenyear_st_standard-ai.lua 里已有的 ai_skill_choice
+sgs.ai_skill_invoke.tenyearkuanggu = function(self,data)
+	return true
+end
 
+-- tenyeardanxin: 受到伤害后摸 1 张,并把「矫诏」升一级,无代价
+sgs.ai_skill_invoke.tenyeardanxin = function(self,data)
+	return true
+end
 
 
 

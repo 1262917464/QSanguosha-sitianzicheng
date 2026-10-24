@@ -187,6 +187,7 @@ public:
 						info.removeOne(QString::number(id));
 						room->setTag("gongqiaoEquip",info);
 						room->removeTag("ZhizheFilter_"+QString::number(id));
+						room->broadcastResetCard(room->getAlivePlayers(),id);
 					}
 				}
 			}

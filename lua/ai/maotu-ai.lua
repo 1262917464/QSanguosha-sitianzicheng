@@ -635,3 +635,97 @@ sgs.ai_skill_choice.mtliaoshi = function(self,choices,data)
 	return "draw"
 end
 
+-- mtfeiyan: 自己出牌阶段对标使用杀/非延时锦囊时,可重复结算 num 次(wei)
+--           或直接获得目标 num 张 he 牌(qun); num>2 时出牌阶段结束会改势力并变得易受伤
+sgs.ai_skill_invoke.mtfeiyan = function(self,data)
+	local use = data:toCardUse()
+	if not use or not use.card then return false end
+	if use.to:length()~=1 then return false end
+	local to = use.to:at(0)
+	if to==self.player then return false end
+	local num = math.max(1,to:getEquips():length()-self.player:getEquips():length())
+	local kingdom = self.player:getKingdom()
+	if not (kingdom=="wei" or kingdom=="qun") then return false end
+	if num>2 and self:isWeak() then return false end  -- 代价偏大时不划算
+	if kingdom=="wei" then
+		-- wei: 把这张牌对同一目标重复结算,只应对敌人发动
+		return not self:isFriend(to)
+	end
+	-- qun: 从目标 he 区拿牌,目标不是自己人时才值得
+	return self:doDisCard(to,"he") and not self:isFriend(to)
+end
+
+-- mtxianding: 当前回合者本回合第 1 张牌造成的伤害可以 +1,纯收益
+--             (限制来源是 current 的 mtxiandingUseCard-Clear,自己也受此联动)
+sgs.ai_skill_invoke.mtxianding = function(self,data)
+	local damage = data:toDamage()
+	if not damage.to then return false end
+	if self:isFriend(damage.to) then return false end
+	return true
+end
+
+-- mtchunzu: 限定技,反贼阵亡时回满体力,但此后所有摸牌阶段改为"从弃牌堆回收",
+--           且 mtchunzuUsed 永不清零。只在真正救命时才用
+sgs.ai_skill_invoke.mtchunzu = function(self,data)
+	if self.player:getHp()>=self.player:getMaxHp() then return false end
+	return self:isWeak()
+end
+
+-- mtchushi: 结束阶段向手牌多于自己的角色要牌,换取 olkanpo / 给对方 bazhen
+sgs.ai_skill_invoke.mtchushi = function(self,data)
+	return self.player:getHandcardNum()<self.player:getMaxHp()
+	or self:canDraw()
+end
+
+-- mtjijing: 每轮有限次数,摸 1 张并让本轮进手的牌可被拼点回收,纯收益
+sgs.ai_skill_invoke.mtjijing = function(self,data)
+	return true
+end
+
+-- mtchenxiao: 他人出牌阶段开始时与其拼点,赢则对方本回合不能对我用/打非技能牌;
+--             输则损失一张手牌且本轮不能再发动。只在手上有大点、胜率高时拼
+sgs.ai_skill_invoke.mtchenxiao = function(self,data)
+	local to = data:toPlayer()
+	if not to or to==self.player then return false end
+	if self:isFriend(to) then return false end
+	local maxn = 0
+	for _,c in sgs.list(self.player:getHandcards())do
+		if c:getNumber()>maxn then maxn = c:getNumber() end
+	end
+	return maxn>=11
+end
+
+-- mtzhengwang: 主公本回合造成过伤害时,可弃全部代价换"摸2+额外回合"
+--              但该出牌阶段结束通常会被迫弃光手牌,只在手牌本身没价值时换
+sgs.ai_skill_invoke.mtzhengwang = function(self,data)
+	if self.player:isKongcheng() then return true end
+	if self:getOverflow()>0 then return true end
+	return false
+end
+
+-- mtzhanhua: 三个效果各自「每局仅一次」,按 data 前缀区分
+sgs.ai_skill_invoke.mtzhanhua = function(self,data)
+	local s = data:toString()
+	if s:startsWith("dying") then return true end  -- 濒死自救,必发
+	if s:startsWith("handcardnum") then
+		-- 摸到历史最高手牌数+1;手牌已经不少于该值时发了也没收益
+		local items = s:split(":")
+		local n = tonumber(items[2]) or 0
+		return self.player:getHandcardNum()<n
+	end
+	if s:startsWith("damage") then
+		-- 把本次伤害提升到历史最高+1,只对敌人生效
+		local target = BeMan(self.room,s:split(":")[2])
+		if target then return not self:isFriend(target) end
+		return false
+	end
+	return true
+end
+
+-- mthongwu: 每轮他人 RoundStart 时,双方各摸 1 张并限制其一个花色,
+--           回合结束时自己猜花色:猜错对方可免费刷伤害牌。只对自己人发动
+sgs.ai_skill_invoke.mthongwu = function(self,data)
+	local to = data:toPlayer()
+	return to and self:isFriend(to)
+end
+

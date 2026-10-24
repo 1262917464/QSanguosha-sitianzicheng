@@ -434,10 +434,10 @@ public:
     }
 };
 
-class JingubangSkill : public TriggerSkill
+class JingubangSkill : public WeaponSkill
 {
 public:
-    JingubangSkill() : TriggerSkill("ddz_jingubang&")
+    JingubangSkill() : WeaponSkill("ddz_jingubang")
     {
         events << Predamage << CardUsed;
 		view_as_skill = new JingubangVs;
@@ -472,10 +472,10 @@ public:
     }
 };
 
-class JingubangSkill2 : public TriggerSkill
+class JingubangSkill2 : public WeaponSkill
 {
 public:
-    JingubangSkill2() : TriggerSkill("ddz_jingubang&")
+    JingubangSkill2() : WeaponSkill("ddz_jingubang")
     {
         events << Predamage << CardUsed;
 		view_as_skill = new JingubangVs;

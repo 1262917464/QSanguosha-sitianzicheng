@@ -378,7 +378,7 @@ end
 sgs.ai_skill_use_func.GongqiCard = function(card,use,self)
 	local id = card:getSubcards():first()
 	local subcard = sgs.Sanguosha:getCard(id)
-	if subcard:isKindOf("SilverLion") and self.room:getCardPlace(id)==sgs.Player_PlaceHand and self:isWounded() then
+	if subcard:isKindOf("SilverLion") and self.room:getCardPlace(id)==sgs.Player_PlaceHand and self.player:isWounded() then
 		use.card = subcard
 		return
 	end
@@ -934,3 +934,20 @@ sgs.ai_use_priority.QiceCard = 3.5
 
 sgs.ai_skill_invoke["newzishou"] = sgs.ai_skill_invoke["zishou"]
 sgs.ai_skill_invoke["olzishou"] = sgs.ai_skill_invoke["zishou"]
+
+-- nosmiji: 自己回合开始/结束阶段且已受伤时进行一次判定,判定为黑色则摸「已损失体力」张牌
+--          并交给任选一名角色。无代价,纯赌一次判定,必发动
+sgs.ai_skill_invoke.nosmiji = function(self,data)
+	return self.player:isWounded()
+end
+
+-- olqianxi: 回合开始时摸 1 张,然后交出任意 1 张牌,令距离为 1 的一名角色
+--          从此不能使用/打出该颜色的手牌
+sgs.ai_skill_invoke.olqianxi = function(self,data)
+	if self.player:isNude() then return false end
+	for _,p in sgs.list(self.room:getOtherPlayers(self.player))do
+		if self.player:distanceTo(p)==1 and not self:isFriend(p) then return true end
+	end
+	-- 身边没有敌人时,退而求其次:拿这次「摸1弃1」过滤掉一张废牌
+	return self:getOverflow()>0
+end

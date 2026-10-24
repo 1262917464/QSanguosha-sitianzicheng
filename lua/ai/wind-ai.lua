@@ -843,7 +843,7 @@ sgs.ai_skill_use_func.GongxinCard=function(card,use,self)
 
 	for _,enemy in sgs.list(self.enemies)do
 		if not enemy:isKongcheng() and self:objectiveLevel(enemy)>0
-			and (self:hasSuit("heart",false,enemy) or self:getKnownNum(eneny)~=enemy:getHandcardNum()) then
+			and (self:hasSuit("heart",false,enemy) or self:getKnownNum(enemy)~=enemy:getHandcardNum()) then
 			use.card = card
 			use.to:append(enemy)
 			return

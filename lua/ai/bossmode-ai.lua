@@ -240,13 +240,17 @@ sgs.dynamic_value.control_card.GodFlower = true
 
 sgs.ai_use_value.GodBlade = 5
 sgs.ai_use_priority.GodBlade = 3
+sgs.ai_keep_value.GodBlade = 4
 sgs.ai_use_value.GodDiagram = 8
 sgs.ai_use_priority.GodDiagram = 4
+sgs.ai_keep_value.GodDiagram = 6.5
 sgs.ai_use_value.GodQin = 2
 sgs.ai_use_value.GodPao = 8
 sgs.ai_use_priority.GodPao = 5
+sgs.ai_keep_value.GodPao = 6.5
 sgs.ai_use_value.GodHalberd = 8
 sgs.ai_use_priority.GodHalberd = 5
+sgs.ai_keep_value.GodHalberd = 6.5
 sgs.ai_use_value.GodHat = 6
 sgs.ai_use_value.GodSword = 9
 
@@ -258,6 +262,7 @@ sgs.ai_skill_invoke.god_double_sword = function(self,data)
 end
 sgs.ai_use_value.GodDoubleSword = 4
 sgs.ai_use_priority.GodDoubleSword = 3
+sgs.ai_keep_value.GodDoubleSword = 3
 
 sgs.ai_skill_playerchosen.god_bow = function(self,players)
     for _,target in sgs.list(players)do
@@ -267,6 +272,7 @@ sgs.ai_skill_playerchosen.god_bow = function(self,players)
 end
 sgs.ai_use_value.GodBow = 4.4
 sgs.ai_use_priority.GodBow = 6.6
+sgs.ai_keep_value.GodBow = 3.4
 
 sgs.ai_skill_cardask["god_axe0"] = function(self,data)
     local use = data:toCardUse()
@@ -289,6 +295,7 @@ sgs.ai_skill_cardask["god_axe0"] = function(self,data)
 end
 sgs.ai_use_value.GodAxe = 5.4
 sgs.ai_use_priority.GodAxe = 6.6
+sgs.ai_keep_value.GodAxe = 4.4
 sgs.ai_use_revises.god_axe = function(self,card,use)
 	if card:isDamageCard() and use.to:length()==1 and self.player:getCardCount()>3
 	then card:setFlags("Qinggang") end
@@ -303,6 +310,7 @@ sgs.ai_skill_invoke.god_edict = function(self,data)
 end
 sgs.ai_use_value.GodEdict = 3
 sgs.ai_use_priority.GodEdict = 2
+sgs.ai_keep_value.GodEdict = 2.5
 
 sgs.ai_skill_cardask["god_edict0"] = function(self,data)
 	local target = data:toPlayer()
@@ -330,6 +338,7 @@ sgs.ai_skill_invoke.god_headdress = function(self,data)
 end
 sgs.ai_use_value.GodEdict = 3
 sgs.ai_use_priority.GodEdict = 2
+sgs.ai_keep_value.GodEdict = 2.5
 
 sgs.ai_skill_cardask["god_headdress0"] = function(self,data)
     local cards = self.player:getCards("h")

@@ -101,7 +101,8 @@ LuaSkillCard::LuaSkillCard(const QString &name, const QString &skillName)
     : SkillCard(), filter(0), feasible(0), about_to_use(0), on_use(0), on_effect(0), on_validate(0), on_validate_in_response(0)
 {
 	setObjectName(name);
-	LuaSkillCards.insert(name, this);
+	if (!LuaSkillCards.contains(name))
+		LuaSkillCards.insert(name, this);
 	m_skillName = skillName;
 	if (skillName.isEmpty())
 		m_skillName = name.toLower().remove("card");
@@ -109,10 +110,7 @@ LuaSkillCard::LuaSkillCard(const QString &name, const QString &skillName)
 
 LuaSkillCard *LuaSkillCard::clone() const
 {
-    LuaSkillCard *new_card = new LuaSkillCard("", "");
-
-    new_card->setObjectName(objectName());
-    new_card->setSkillName(m_skillName);
+    LuaSkillCard *new_card = new LuaSkillCard(objectName(), m_skillName);
 
     new_card->target_fixed = target_fixed;
     new_card->will_throw = will_throw;
@@ -153,10 +151,10 @@ LuaSkillCard *LuaSkillCard::Parse(const QString &str)
     } else
         return nullptr;
 
-    const LuaSkillCard *c = LuaSkillCards.value(name, nullptr);
-    if (c == nullptr) return nullptr;
+    const LuaSkillCard *sc = LuaSkillCards.value(name, nullptr);
+    if (sc == nullptr) return nullptr;
 
-    LuaSkillCard *new_card = c->clone();
+    LuaSkillCard *new_card = sc->clone();
 
     if (subcard_str != ".")
         new_card->addSubcards(ListS2I(subcard_str.split("+")));
@@ -174,7 +172,7 @@ LuaSkillCard *LuaSkillCard::Parse(const QString &str)
 		}
         new_card->setSuit(suit_map.value(suit, Card::NoSuit));
 	}
-    if (number.length()>0) {
+    if (number!="") {
         if (number == "A") new_card->setNumber(1);
         else if (number == "J") new_card->setNumber(11);
         else if (number == "Q") new_card->setNumber(12);
@@ -182,6 +180,7 @@ LuaSkillCard *LuaSkillCard::Parse(const QString &str)
         else new_card->setNumber(number.toInt());
     }
     new_card->setUserString(user_string);
+	new_card->deleteLater();
 
     return new_card;
 }

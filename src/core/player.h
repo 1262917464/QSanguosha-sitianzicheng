@@ -317,6 +317,7 @@ public:
     QList<const Player *> getAliveSiblings(bool include_self = false) const;
     void setSkillDescriptionSwap(const QString &skill_name, const QString &key, const QString &value);
     QHash<QString, QString> getSkillDescriptionSwap(const QString &skill_name) const;
+    int getChargeMax() const;
 
     QVariantMap tag;
 

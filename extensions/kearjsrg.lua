@@ -7383,7 +7383,7 @@ kezhuanninghanbuff = sgs.CreateFilterSkill{
 	name = "kezhuanninghanbuff&",
 	view_filter = function(self,to_select)
 		return to_select:getSuit() == sgs.Card_Club and to_select:isKindOf("Slash")
-		and Sanguosha:getCardPlace(to_select:getId()) == sgs.Player_PlaceHand
+		and sgs.Sanguosha:getCardPlace(to_select:getId()) == sgs.Player_PlaceHand
 	end,
 	view_as = function(self,original)
 		local slash = sgs.Sanguosha:cloneCard("ice_slash",original:getSuit(),original:getNumber())
@@ -7656,6 +7656,7 @@ kezhuanxiahouen = sgs.General(extension_zhuan,"kezhuanxiahouen","wei",4)
 
 kezhuanchixueqingfengskill = sgs.CreateTriggerSkill{
 	name = "_kezhuan_chixueqingfeng",
+	global = true,
 	frequency = sgs.Skill_Compulsory,
 	events = {sgs.TargetConfirming,sgs.CardFinished},
 	on_trigger = function(self,event,player,data)
@@ -7686,7 +7687,7 @@ kezhuanchixueqingfengskill = sgs.CreateTriggerSkill{
 		return player
 	end,
 }
-extension_zhuan:addSkills(kezhuanchixueqingfengskill)
+--extension_zhuan:addSkills(kezhuanchixueqingfengskill)
 KezhuanChixueqingfeng = sgs.CreateWeapon{
 	name = "_kezhuan_chixueqingfeng",
 	class_name = "Chixueqingfeng",
@@ -14371,13 +14372,10 @@ xingchendu = sgs.CreateTriggerSkill{
 					end
 					while ids:length()>0 do
 						local yj = room:askForYijiStruct(player,ids,self:objectName(),true,false,false,-1,tos,mr,"",false,false)
-						if not yj.to then continue end
+						if yj.card_ids:isEmpty() then continue end
 						yj.reason = sgs.CardMoveReason(sgs.CardMoveReason_S_REASON_GIVE,player:objectName(),self:objectName(),yj.to:objectName(),"")
 						moves2:append(yj)
-						for _,id in sgs.qlist(yj.card_ids)do
-							ids:removeOne(id)
-						end
-						moves = sgs.CardsMoveList()
+						moves:clear()
 						moves:append(sgs.CardsMoveStruct(yj.card_ids,player,nil,sgs.Player_PlaceHand,sgs.Player_PlaceTable,mr))
 						room:notifyMoveCards(true,moves,false,_guojia)
 						room:notifyMoveCards(false,moves,false,_guojia)

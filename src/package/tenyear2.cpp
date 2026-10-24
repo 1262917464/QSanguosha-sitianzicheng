@@ -13660,7 +13660,7 @@ public:
 
 	bool triggerable(const ServerPlayer*target) const
 	{
-		return target != nullptr&& target->isAlive();
+		return target && target->isAlive();
 	}
 
 	bool trigger(TriggerEvent,Room*room,ServerPlayer*,QVariant&data) const
@@ -26219,26 +26219,23 @@ void JijiaoCard::onEffect(CardEffectStruct&effect) const
 	ServerPlayer*from = effect.from,*to = effect.to;
 	Room*room = from->getRoom();
 
-	room->removePlayerMark(from,"@jijiaoMark");
 	room->doSuperLightbox(from,"jijiao");
+	room->removePlayerMark(from,"@jijiaoMark");
 
-	QList<int> dis = room->getDiscardPile(),tricks = ListV2I(from->tag["JijiaoRecord"].toList()),give;
-	foreach(int id,tricks){
-		if(dis.contains(id))
-			give << id;
+	QList<int> give, ids = ListV2I(from->tag["JijiaoRecord"].toList());
+	foreach(int id,room->getDiscardPile()){
+		if(ids.contains(id)) give << id;
 	}
 	if(give.isEmpty())return;
 
 	room->giveCard(from,to,give,"jijiao",true);
 
-	QVariantList _tricks = room->getTag("JijiaoRecord").toList();
-	foreach(int id,give){
-		if(room->getCardPlace(id)== Player::PlaceHand){
-			_tricks << id;
+	foreach(int id,to->handCards()){
+		if(give.contains(id)){
+			room->setCardFlag(id,"jijiaoTrick");
 			room->setCardTip(id,"jijiao");
 		}
 	}
-	room->setTag("JijiaoRecord",_tricks);
 }
 
 class JijiaoVS : public ZeroCardViewAsSkill
@@ -26264,10 +26261,10 @@ class Jijiao : public TriggerSkill
 public:
 	Jijiao(): TriggerSkill("jijiao")
 	{
-		events << TrickCardCanceling << EventPhaseChanging << Death << SwappedPile;
-		frequency = Limited;
-		limit_mark = "@jijiaoMark";
+		events << TrickCardCanceling << EventPhaseChanging << Death << SwappedPile << CardsMoveOneTime << PreCardUsed;
 		view_as_skill = new JijiaoVS;
+		limit_mark = "@jijiaoMark";
+		frequency = Limited;
 	}
 
 	bool triggerable(const ServerPlayer*target) const
@@ -26275,7 +26272,7 @@ public:
 		return target != nullptr;
 	}
 
-	bool trigger(TriggerEvent event,Room*room,ServerPlayer*,QVariant&data) const
+	bool trigger(TriggerEvent event,Room*room,ServerPlayer*player,QVariant&data) const
 	{
 		if(event==TrickCardCanceling){
 			CardEffectStruct effect = data.value<CardEffectStruct>();
@@ -26284,8 +26281,8 @@ public:
 			if(data.value<PhaseChangeStruct>().to != Player::NotActive)return false;
 			if(!room->getTag("JijiaoMark").toBool())return false;
 			room->removeTag("JijiaoMark");
-			foreach(ServerPlayer*p,room->getAllPlayers()){
-				if(p->isDead()|| !p->hasSkill(objectName())|| p->getMark("@jijiaoMark")> 0)continue;
+			foreach(ServerPlayer*p,room->findPlayersBySkillName(objectName())){
+				if(p->isDead()||p->getMark(limit_mark)>0)continue;
 				LogMessage log;
 				log.type = "#JijiaoMark";
 				log.arg = "jijiao";
@@ -26293,72 +26290,29 @@ public:
 				room->sendLog(log);
 				p->peiyin(this);
 				room->notifySkillInvoked(p,objectName());
-				room->setPlayerMark(p,"@jijiaoMark",1);
+				room->addPlayerMark(p,limit_mark);
 			}
-		} else if(event==SwappedPile){
-			if(!room->hasCurrent())return false;
-			room->setTag("JijiaoMark",true);
-		} else {
-			if(!room->hasCurrent())return false;
-			DeathStruct death = data.value<DeathStruct>();
-			if(!death.who)return false;
-			room->setTag("JijiaoMark",true);
-		}
-		return false;
-	}
-};
-
-class JijiaoRecord : public TriggerSkill
-{
-public:
-	JijiaoRecord(): TriggerSkill("#jijiao")
-	{
-		events << PreCardUsed << CardsMoveOneTime;
-		global = true;
-	}
-
-	bool trigger(TriggerEvent event,Room*room,ServerPlayer*player,QVariant&data) const
-	{
-		QVariantList tricks = player->tag["JijiaoRecord"].toList();
-		QVariantList _tricks = room->getTag("JijiaoRecord").toList();
-
-		if(event==PreCardUsed){
+		} else if(event==PreCardUsed){
 			CardUseStruct use = data.value<CardUseStruct>();
-			if(use.card->isVirtualCard()|| !use.card->getSkillName().isEmpty()|| !use.card->isNDTrick())return false;
-			int id = use.card->getEffectiveId();
-			if(!tricks.contains(QVariant(id))){
-				tricks << id;
-				player->tag["JijiaoRecord"] = tricks;
+			if(use.card->isNDTrick()&&!use.card->isVirtualCard()){
+				QVariantList ids = player->tag["JijiaoRecord"].toList();
+				ids << use.card->getEffectiveId();
+				player->tag["JijiaoRecord"] = ids;
 			}
-			if(_tricks.contains(QVariant(id))){
-				room->setCardFlag(id,"jijiaoTrick");
-				LogMessage log;
-				log.type = "#JijiaoEffect";
-				log.arg = "jijiao";
-				log.arg2 = use.card->objectName();
-				room->sendLog(log);
-			}
-		} else {
+		} else if(event==CardsMoveOneTime){
 			CardsMoveOneTimeStruct move = data.value<CardsMoveOneTimeStruct>();
 			if(move.from != player || !move.from_places.contains(Player::PlaceHand))return false;
-			if((move.reason.m_reason&CardMoveReason::S_MASK_BASIC_REASON)== CardMoveReason::S_REASON_DISCARD){
+			if((move.reason.m_reason&CardMoveReason::S_MASK_BASIC_REASON)==CardMoveReason::S_REASON_DISCARD){
+				QVariantList ids = player->tag["JijiaoRecord"].toList();
 				for(int i = 0; i < move.card_ids.length(); i++){
-					if(move.from_places.at(i)!= Player::PlaceHand)continue;
-					int id = move.card_ids.at(i);
-					if(!Sanguosha->getCard(id)->isNDTrick())continue;
-					if(tricks.contains(QVariant(id)))continue;
-					tricks << id;
+					if(move.from_places.at(i)!=Player::PlaceHand)continue;
+					if(Sanguosha->getCard(move.card_ids.at(i))->isNDTrick())
+						ids << move.card_ids.at(i);
 				}
-				player->tag["JijiaoRecord"] = tricks;
+				player->tag["JijiaoRecord"] = ids;
 			}
-
-			for(int i = 0; i < move.card_ids.length(); i++){
-				if(move.from_places.at(i)!= Player::PlaceHand)continue;
-				int id = move.card_ids.at(i);
-				if(!_tricks.contains(QVariant(id)))continue;
-				_tricks.removeOne(id);
-			}
-			room->setTag("JijiaoRecord",_tricks);
+		} else{
+			room->setTag("JijiaoMark",true);
 		}
 		return false;
 	}
@@ -28357,6 +28311,7 @@ public:
 							info.removeOne(QString::number(id));
 							room->setTag("huashangEquip",info);
 							room->removeTag("ZhizheFilter_"+QString::number(id));
+							room->broadcastResetCard(room->getAlivePlayers(),id);
 						}
 					}
 				}
@@ -30622,19 +30577,25 @@ class Renshuang : public TriggerSkill
 public:
 	Renshuang(): TriggerSkill("renshuang")
 	{
-		events << HpChanged;
+		events << HpChanged << PreCardUsed;
 		frequency = Compulsory;
 		view_as_skill = new Renshuangvs;
 	}
-    bool trigger(TriggerEvent,Room*room,ServerPlayer*player,QVariant&) const
+    bool trigger(TriggerEvent event,Room*room,ServerPlayer*player,QVariant&data) const
 	{
+		if(event==PreCardUsed){
+			CardUseStruct use = data.value<CardUseStruct>();
+			if(use.card->isNDTrick()&&use.card->getSkillNames().contains(objectName()))
+				player->addMark(use.card->objectName()+"renshuangBan_lun");
+			return false;
+		}
 		if(player->getHp()!=1) return false;
 		room->sendCompulsoryTriggerLog(player,this);
 		room->setPlayerChained(player,false);
 		if(!player->faceUp()) player->turnOver();
 		QStringList cns;
 		foreach(QString cn,Sanguosha->getCardNames("TrickCard+^DelayedTrick")){
-			if(player->getMark(cn+"renshuangBan-Clear")>0) continue;
+			if(player->getMark(cn+"renshuangBan_lun")>0) continue;
 			Card*dc = Sanguosha->cloneCard(cn);
 			dc->deleteLater();
 			if(dc->isAvailable(player))
@@ -34280,7 +34241,6 @@ TenyearHcPackage::TenyearHcPackage()
 	General*zhangjinyun = new General(this,"zhangjinyun","shu",3,false);
 	zhangjinyun->addSkill(new Huizhi);
 	zhangjinyun->addSkill(new Jijiao);
-	zhangjinyun->addSkill(new JijiaoRecord);
 	addMetaObject<JijiaoCard>();
 
 	General*zhugejing = new General(this,"zhugejing","qun",4);
