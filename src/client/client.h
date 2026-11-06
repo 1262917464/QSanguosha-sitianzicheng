@@ -331,7 +331,7 @@ signals:
     void player_killed(const QString &who);
     void player_revived(const QString &who);
     void card_shown(const QString &player_name, QList<int> card_ids);
-    void log_received(const QStringList &log_str);
+    void log_received(QStringList log_str);
     void guanxing(QList<int> card_ids, int single_side, const QString &reason);
     void gongxin(QList<int> card_ids, bool enable_heart, QList<int> enabled_ids,
                  const QString &shower, const QString &reason);

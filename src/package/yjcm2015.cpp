@@ -675,7 +675,7 @@ ZhenshanCard::ZhenshanCard()
 
 bool ZhenshanCard::targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const
 {
-	Card *card = Sanguosha->cloneCard(user_string.split("+").first());
+	Card *card = Sanguosha->cloneCard(user_string);
 	if(card){
 		card->deleteLater();
         return card->targetFilter(targets, to_select, Self);
@@ -685,9 +685,9 @@ bool ZhenshanCard::targetFilter(const QList<const Player *> &targets, const Play
 
 bool ZhenshanCard::targetFixed() const
 {
-    if (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE)
+    if (Sanguosha->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE)
 		return true;
-	Card *card = Sanguosha->cloneCard(user_string.split("+").first());
+	Card *card = Sanguosha->cloneCard(user_string);
 	if(card){
 		card->deleteLater();
         return card->targetFixed();
@@ -707,44 +707,13 @@ bool ZhenshanCard::targetsFeasible(const QList<const Player *> &targets, const P
 
 const Card *ZhenshanCard::validate(CardUseStruct &card_use) const
 {
-    ServerPlayer *quancong = card_use.from;
-    Room *room = quancong->getRoom();
-
-    QString user_str = user_string;
-    if ((user_string.contains("slash") || user_string.contains("Slash")) && Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE) {
-        QStringList use_list = Sanguosha->getSlashNames();
-        if (use_list.isEmpty())
-            use_list << "slash";
-        user_str = room->askForChoice(quancong, "zhenshan_slash", use_list.join("+"));
-    }
-
-    askForExchangeHand(quancong);
-
-    Card *c = Sanguosha->cloneCard(user_str);
-    c->setSkillName("zhenshan");
-	c->deleteLater();
-    return c;
+    return validateInResponse(card_use.from);
 }
 
 const Card *ZhenshanCard::validateInResponse(ServerPlayer *quancong) const
 {
-    Room *room = quancong->getRoom();
-
-    QString user_str = user_string.split("+").first();
-    if (user_string == "peach+analeptic") {
-        QStringList use_list;
-        use_list << "peach";
-        if (Sanguosha->hasCard("analeptic")) use_list << "analeptic";
-        user_str = room->askForChoice(quancong, "zhenshan_saveself", use_list.join("+"));
-    } else if (user_string.contains("slash") || user_string.contains("Slash")) {
-        QStringList use_list = Sanguosha->getSlashNames();
-        if (use_list.isEmpty()) use_list << "slash";
-        user_str = room->askForChoice(quancong, "zhenshan_slash", use_list.join("+"));
-    }
-
     askForExchangeHand(quancong);
-
-    Card *c = Sanguosha->cloneCard(user_str);
+    Card *c = Sanguosha->cloneCard(user_string);
     c->setSkillName("zhenshan");
 	c->deleteLater();
     return c;
@@ -783,19 +752,10 @@ public:
 
     const Card *viewAs() const
     {
-        QString pattern;
-        if (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_PLAY) {
-            const Card *c = Self->tag["zhenshan"].value<const Card *>();
-            if (c == nullptr) return nullptr;
-            pattern = c->objectName();
-        } else {
-            pattern = Sanguosha->currentRoomState()->getCurrentCardUsePattern();
-            if (pattern == "peach+analeptic" && Self->getMark("Global_PreventPeach") > 0)
-                pattern = "analeptic";
-        }
-
+		const Card *c = Self->tag["zhenshan"].value<const Card *>();
+		if (c == nullptr) return nullptr;
         ZhenshanCard *zs = new ZhenshanCard;
-        zs->setUserString(pattern);
+        zs->setUserString(c->objectName());
         return zs;
     }
 
@@ -806,33 +766,22 @@ public:
 
     bool isEnabledAtResponse(const Player *player, const QString &pattern) const
     {
-        if (Sanguosha->currentRoomState()->getCurrentCardUseReason() != CardUseStruct::CARD_USE_REASON_RESPONSE_USE)
+        if (Sanguosha->getCurrentCardUseReason() != CardUseStruct::CARD_USE_REASON_RESPONSE_USE)
             return false;
         if (!canExchange(player))
             return false;
-        if (pattern == "peach")
-            return player->getMark("Global_PreventPeach")<1;
-        foreach(QString srt, pattern.split("+")) {
-			Card *card = Sanguosha->cloneCard(srt);
-			if(card){
-				card->deleteLater();
-				if(card->isKindOf("BasicCard")&&!card->targetFixed())
-					return true;
-			}
+		foreach (const Card *c, cardsPattern(player,pattern)) {
+			if(c->isKindOf("BasicCard")&&!c->targetFixed())
+				return true;
 		}
 		return false;
     }
 
     static bool canExchange(const Player *player)
     {
-        if (player->getMark("ZhenshanUsed-Clear")>0) return false;
-        bool current = player->getPhase() != Player::NotActive, less_hand = false;
+        if (player->getMark("ZhenshanUsed-Clear")>0||!player->hasTurn()) return false;
         foreach(const Player *p, player->getAliveSiblings()) {
-            if (p->getPhase() != Player::NotActive)
-                current = true;
             if (player->getHandcardNum() > p->getHandcardNum())
-                less_hand = true;
-            if (current && less_hand)
                 return true;
         }
         return false;
@@ -1251,7 +1200,7 @@ HuomoCard::HuomoCard()
 
 bool HuomoCard::targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const
 {
-	Card *card = Sanguosha->cloneCard(user_string.split("+").first());
+	Card *card = Sanguosha->cloneCard(user_string);
 	if (card){
 		card->setCanRecast(false);
 		card->deleteLater();
@@ -1263,7 +1212,7 @@ bool HuomoCard::targetFixed() const
 {
     if (Sanguosha->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE)
 		return true;
-	Card *card = Sanguosha->cloneCard(user_string.split("+").first());
+	Card *card = Sanguosha->cloneCard(user_string);
 	if (card){
 		card->setCanRecast(false);
 		card->deleteLater();
@@ -1273,7 +1222,7 @@ bool HuomoCard::targetFixed() const
 
 bool HuomoCard::targetsFeasible(const QList<const Player *> &targets, const Player *Self) const
 {
-	Card *card = Sanguosha->cloneCard(user_string.split("+").first());
+	Card *card = Sanguosha->cloneCard(user_string);
 	if (card){
 		card->setCanRecast(false);
 		card->deleteLater();
@@ -1283,54 +1232,17 @@ bool HuomoCard::targetsFeasible(const QList<const Player *> &targets, const Play
 
 const Card *HuomoCard::validate(CardUseStruct &card_use) const
 {
-    ServerPlayer *zhongyao = card_use.from;
-    Room *room = zhongyao->getRoom();
-
-    QString to_guhuo = user_string;
-    if (user_string == "slash" && Sanguosha->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE) {
-        QStringList guhuo_list = Sanguosha->getCardNames("Slash");
-        to_guhuo = room->askForChoice(zhongyao, "huomo_slash", guhuo_list.join("+"));
-    }
-
-    CardMoveReason reason(CardMoveReason::S_REASON_PUT, zhongyao->objectName(), "huomo", "");
-    room->moveCardTo(this, nullptr, Player::DrawPile, reason, true);
-
-    Card *c = Sanguosha->cloneCard(to_guhuo);
-
-    QString classname = c->getClassName();
-    if (c->isKindOf("Slash")) classname = "Slash";
-    room->setPlayerMark(zhongyao, "Huomo_" + classname, 1);
-
-    QStringList huomoList = zhongyao->tag["huomoClassName"].toStringList();
-    huomoList << classname;
-    zhongyao->tag["huomoClassName"] = huomoList;
-
-    c->setSkillName("huomo");
-    c->deleteLater();
-    return c;
+    return validateInResponse(card_use.from);
 }
 
 const Card *HuomoCard::validateInResponse(ServerPlayer *zhongyao) const
 {
     Room *room = zhongyao->getRoom();
 
-    QString to_guhuo = user_string;
-    if (user_string == "peach+analeptic") {
-        QStringList guhuo_list;
-        if (zhongyao->getMark("Huomo_Peach")<1)
-            guhuo_list << "peach";
-        if (zhongyao->getMark("Huomo_Analeptic")<1 && Sanguosha->hasCard("analeptic"))
-            guhuo_list << "analeptic";
-        to_guhuo = room->askForChoice(zhongyao, "huomo_saveself", guhuo_list.join("+"));
-    } else if (user_string == "slash") {
-        QStringList guhuo_list = Sanguosha->getCardNames("Slash");
-        to_guhuo = room->askForChoice(zhongyao, "huomo_slash", guhuo_list.join("+"));
-    }
-
     CardMoveReason reason(CardMoveReason::S_REASON_PUT, zhongyao->objectName(), "huomo", "");
     room->moveCardTo(this, nullptr, Player::DrawPile, reason, true);
 
-    Card *c = Sanguosha->cloneCard(to_guhuo);
+    Card *c = Sanguosha->cloneCard(user_string);
 
     QString classname = c->getClassName();
     if (c->isKindOf("Slash")) classname = "Slash";
@@ -1356,73 +1268,28 @@ public:
 
     const Card *viewAs(const Card *originalCard) const
     {
-        QString pattern = Sanguosha->getCurrentCardUsePattern();
-        if (pattern.isEmpty()) {
-            const Card *c = Self->tag["huomo"].value<const Card *>();
-            if (c == nullptr || Self->getMark("Huomo_" + (c->isKindOf("Slash") ? "Slash" : c->getClassName())) > 0)
-                return nullptr;
-
-            pattern = c->objectName();
-        } else {
-            if (pattern == "peach+analeptic" && Self->getMark("Global_PreventPeach") > 0)
-                pattern = "analeptic";
-
-            // check if it can use
-            bool can_use = false;
-            foreach (QString x, pattern.split("+")) {
-                const Card *c = Sanguosha->cloneCard(x);
-                QString us = c->getClassName();
-                if (c->isKindOf("Slash")) us = "Slash";
-                delete c;
-
-                if (Self->getMark("Huomo_" + us)<1){
-                    can_use = true;
-					break;
-				}
-            }
-
-            if (!can_use)
-                return nullptr;
-        }
-
+		const Card *c = Self->tag["huomo"].value<const Card *>();
+		if (c == nullptr) return nullptr;
         HuomoCard *hm = new HuomoCard;
         hm->addSubcard(originalCard);
-        hm->setUserString(pattern);
+        hm->setUserString(c->objectName());
         return hm;
         
     }
 
     bool isEnabledAtPlay(const Player *player) const
     {
-        foreach (const Player *p, player->getAliveSiblings(true)) {
-            if (p->getPhase() != Player::NotActive)
-                return true;
-        }
-        return false;
-        //return true; // for DIY!!!!!!!
+        return player->hasTurn();
     }
 
     bool isEnabledAtResponse(const Player *player, const QString &pattern) const
     {
-        bool noround = true;
-        foreach (const Player *p, player->getAliveSiblings(true)) {
-            if (p->getPhase() != Player::NotActive) {
-                noround = false;
-                break;
-            }
-        }
-        if (noround||Sanguosha->getCurrentCardUseReason() != CardUseStruct::CARD_USE_REASON_RESPONSE_USE)
+        if (!player->hasTurn()
+		||Sanguosha->getCurrentCardUseReason() != CardUseStruct::CARD_USE_REASON_RESPONSE_USE)
             return false;
-        foreach (QString cn, pattern.split("+")) {
-			Card*dc = Sanguosha->cloneCard(cn);
-			if(dc){
-				dc->deleteLater();
-				if(dc->getTypeId()!=1) continue;
-                QString us = dc->getClassName();
-                if (dc->isKindOf("Slash")) us = "Slash";
-                if (player->getMark("Huomo_"+us)>0) continue;
+		foreach (const Card *c, cardsPattern(player,pattern)) {
+			if(c->isKindOf("BasicCard")&&player->getMark("Huomo_"+c->objectName())<1)
 				return true;
-			}
 		}
         return false;
     }
@@ -2210,22 +2077,7 @@ bool OLZhenshanCard::targetsFeasible(const QList<const Player *> &targets, const
 
 const Card *OLZhenshanCard::validate(CardUseStruct &use) const
 {
-    Room*room = use.from->getRoom();
-	QList<ServerPlayer*>tps;
-	foreach (ServerPlayer *p, room->getOtherPlayers(use.from)) {
-		if(p->getHandcardNum()<use.from->getHandcardNum()) tps << p;
-	}
-	ServerPlayer*tp = room->askForPlayerChosen(use.from,tps,"olzhenshan$-1","olzhenshan0",true,true);
-	if(tp){
-		room->addPlayerMark(use.from,"olzhenshanUse-Clear");
-		room->swapCards(use.from,tp,"h","olzhenshan");
-		QString to_guhuo = room->askForChoice(use.from, "olzhenshan", user_string);
-		Card*c = Sanguosha->cloneCard(to_guhuo);
-		c->setSkillName("_olzhenshan");
-		c->deleteLater();
-		return c;
-	}
-	return nullptr;
+	return validateInResponse(use.from);
 }
 
 const Card *OLZhenshanCard::validateInResponse(ServerPlayer *from) const
@@ -2239,8 +2091,7 @@ const Card *OLZhenshanCard::validateInResponse(ServerPlayer *from) const
 	if(tp){
 		room->addPlayerMark(from,"olzhenshanUse-Clear");
 		room->swapCards(from,tp,"h","olzhenshan");
-		QString to_guhuo = room->askForChoice(from, "olzhenshan", user_string);
-		Card*c = Sanguosha->cloneCard(to_guhuo);
+		Card*c = Sanguosha->cloneCard(user_string);
 		c->setSkillName("_olzhenshan");
 		c->deleteLater();
 		return c;
@@ -2257,32 +2108,15 @@ public:
     }
     const Card *viewAs() const
     {
-		QString cn = Sanguosha->getCurrentCardUsePattern();
-		if(cn.isEmpty()){
-			const Card *card = Self->tag.value("olzhenshan").value<const Card *>();
-			if(card==nullptr) return nullptr;
-			cn = card->objectName();
-		}
+		const Card *card = Self->tag.value("olzhenshan").value<const Card *>();
+		if(card==nullptr) return nullptr;
 		SkillCard*sc = new OLZhenshanCard;
-		sc->setUserString(cn);
+		sc->setUserString(card->objectName());
 		return sc;
     }
     bool isEnabledAtResponse(const Player *player, const QString &pattern) const
     {
-        if(pattern.length()<2||pattern.contains("@")||player->getMark("olzhenshanUse-Clear")>0) return false;
-		foreach(QString cn, pattern.split("+")) {
-			Card*dc = Sanguosha->cloneCard(cn);
-			if(dc){
-				dc->deleteLater();
-				if(dc->isKindOf("BasicCard")){
-					foreach(const Player *p, player->getAliveSiblings()) {
-						if(p->getHandcardNum()<player->getHandcardNum())
-							return true;
-					}
-				}
-			}
-		}
-		return false;
+		return isEnabledAtPlay(player)&&cardPattern(player,pattern,"BasicCard");
     }
     bool isEnabledAtPlay(const Player *player) const
     {

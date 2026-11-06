@@ -342,10 +342,10 @@ JiuzhuCard::JiuzhuCard()
 void JiuzhuCard::use(Room *room, ServerPlayer *player, QList<ServerPlayer *> &) const
 {
     ServerPlayer *who = room->getCurrentDyingPlayer();
-    if (!who) return;
-
-    room->loseHp(HpLostStruct(player, 1, "jiuzhu", player));
-    room->recover(who, RecoverStruct("jiuzhu", player));
+    if (who){
+		room->loseHp(HpLostStruct(player, 1, "jiuzhu", player));
+		room->recover(who, RecoverStruct("jiuzhu", player));
+	}
 }
 
 class Jiuzhu : public OneCardViewAsSkill
@@ -375,8 +375,7 @@ public:
         if (!who) return false;
         if (ServerInfo.GameMode.startsWith("06_"))
             return player->getRole().at(0) == who->getRole().at(0);
-        else
-            return true;
+        return true;
     }
 
     const Card *viewAs(const Card *originalCard) const

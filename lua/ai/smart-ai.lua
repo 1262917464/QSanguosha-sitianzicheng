@@ -128,7 +128,6 @@ do
 		}
 	end
 
-
 	sgs.wizard_skill = "nosguicai|guicai|guidao|olguidao|jilve|tiandu|luoying|noszhenlie|huanshi|jinshenpin"
 	
 	sgs.wizard_harm_skill = "nosguicai|guicai|guidao|olguidao|jilve|jinshenpin|midao|zhenyi"
@@ -345,10 +344,8 @@ function sgs.getDefense(player,start)--状态值
 	local defense = #dt*0.2
 	for _,ac in ipairs(dt)do
 		local call = sgs.ai_skill_defense[ac]
-		if type(call)=="function"	then
-			local v = call(current_self,player)
-			if type(v)=="number" then defense = defense+v end
-		elseif type(call)=="number" then defense = defense+call end
+		if type(call)=="function" then call = call(current_self,player) end
+		if type(call)=="number" then defense = defense+call end
 		call = sgs.Sanguosha:getTriggerSkill(ac)
 		if call and call:hasEvent(sgs.Damaged)
 		then defense = defense+3 end
@@ -382,7 +379,7 @@ function sgs.getDefense(player,start)--状态值
 	if player:hasSkill("guixin") then defense = defense+player:aliveCount()-1 end
 	if player:getMark("xhate")>0 and player:hasLordSkill("shichou") then
 		for _,p in sgs.qlist(player:getAliveSiblings())do
-			if p:getMark("hate_"..player:objectName())>0 and p:getMark("@hate_to")>0
+			if p:getMark("@hate_to")>0 and p:getMark("hate_"..player:objectName())>0
 			then defense = defense+p:getHp() break end
 		end
 	end
@@ -408,11 +405,11 @@ function sgs.getDefense(player,start)--状态值
 		if sgs.isLordInDanger()
 		then defense = defense-0.7 end
 	end
-	if not player:faceUp() then defense = defense-1 end
+	if player:faceUp() then defense = defense+1 end
 	if player:getMark("@skill_invalidity")>0 then defense = defense-5 end
 	if player:hasSkill("qianhuan") then defense = defense+player:getPile("sorcery"):length() end
-	if player:hasSkill("qingnang") then defense = defense-2 end
 	if player:hasSkill("qiaobian") then defense = defense-2.4 end
+	if player:hasSkill("qingnang") then defense = defense-2 end
 	if player:hasSkill("jieyin") then defense = defense-2.3 end
 	if player:hasSkill("xiliang") then defense = defense+2 end
 	if player:hasSkill("guhuo") then
@@ -421,11 +418,12 @@ function sgs.getDefense(player,start)--状态值
 		end
 	end
 	if player:hasSkill("yishe") then defense = defense+2 end
-	if player:hasSkill("paiyi") then defense = defense+1.5 end
 	if player:hasSkill("yongsi") then defense = defense-2 end
+	if player:hasSkill("paiyi") then defense = defense+1.5 end
 	drawData = global_room:getCurrent()
 	if drawData then
-		defense = defense+(player:aliveCount()-(player:getSeat()-drawData:getSeat())%player:aliveCount())/4
+		dt = player:aliveCount()
+		defense = defense+(dt-(player:getSeat()-drawData:getSeat())%dt)/4
 	end
 	return defense
 end
@@ -561,14 +559,14 @@ end
 function SmartAI:getKeepValue(card,kept)
 	if type(card)~="userdata" then return 0 end
 	if kept==nil then
-		return self.keepValue[card:toString()] or self.keepdata[card:getClassName()] or sgs.ai_keep_value[card:getClassName()] or 0
+		return self.keepValue[card] or self.keepdata[card:getClassName()] or sgs.ai_keep_value[card:getClassName()] or 0
 	end
 	local id = card:getEffectiveId()
 	local class = card:getClassName()
 	local owner = self.room:getCardOwner(id) or self.player
 	local x = self.keepdata[class] or sgs.ai_keep_value[class] or 0
 	if type(kept)=="table" then
-		x = self.keepValue[card:toString()] or x
+		x = self.keepValue[card] or x
 		for _,kc in ipairs(kept)do
 			if card:isKindOf("Slash") then
 				if isCard("Slash",kc,owner) then x = x-1.1 end
@@ -968,23 +966,21 @@ function SmartAI:sort(players,key,anti)
 		end
 	elseif key=="chaofeng" then
 		table.sort(players,sgs.ai_compare_funcs.chaofeng)
-		if anti then players = sgs.reverse(players) end
+		if anti then sgs.reverse(players) end
 		return players
 	end
 	local bcv = {}
 	for _,p in ipairs(players)do
-		bcv[p:objectName()] = func(p) or 0
+		bcv[p] = func(p) or 0
 	end
 	local function compare_func(a,b)
-		local va = bcv[a:objectName()]
-		local vb = bcv[b:objectName()]
-		if va==vb then
+		if bcv[a]==bcv[b] then
 			return sgs.ai_compare_funcs.chaofeng(a,b)
 		end
-		if anti then return va>vb end
-		return va<vb
+		return bcv[a]<bcv[b]
 	end
 	table.sort(players,compare_func)
+	if anti then sgs.reverse(players) end
 	return players
 end
 
@@ -1000,13 +996,13 @@ function SmartAI:sortByKeepValue(cards,inverse,flags)
 		local v = self:getKeepValue(c)
 		if table.contains(self.toUse,c) then v = v+2 end
 		if self.player:isLocked(c) then v = v/2 end
-		self.keepValue[c:toString()] = v
+		self.keepValue[c] = v
 	end
 	local function compare_func(a,b)
-		if inverse then return self:getKeepValue(a)>self:getKeepValue(b) end
 		return self:getKeepValue(a)<self:getKeepValue(b)
 	end
 	table.sort(cards,compare_func)
+	if inverse then sgs.reverse(cards) end
 	return cards
 end
 
@@ -1020,13 +1016,13 @@ function SmartAI:sortByUseValue(cards,inverse,flags)
 	if #cards<2 then return cards end
 	local bcv = {}
 	for _,c in ipairs(cards)do
-		bcv[c:toString()] = self:getUseValue(c) or 0
+		bcv[c] = self:getUseValue(c) or 0
 	end
 	local function compare_func(a,b)
-		if inverse then return bcv[a:toString()]<bcv[b:toString()] end
-		return bcv[a:toString()]>bcv[b:toString()]
+		return bcv[a]>bcv[b]
 	end
 	table.sort(cards,compare_func)
+	if inverse then sgs.reverse(cards) end
 	return cards
 end
 
@@ -1040,13 +1036,13 @@ function SmartAI:sortByUsePriority(cards,inverse,flags)
 	if #cards<2 then return cards end
 	local bcv = {}
 	for _,c in ipairs(cards)do
-		bcv[c:toString()] = self:getUsePriority(c) or 0
+		bcv[c] = self:getUsePriority(c) or 0
 	end
 	local function compare_func(a,b)
-		if inverse then return bcv[a:toString()]<bcv[b:toString()] end
-		return bcv[a:toString()]>bcv[b:toString()]
+		return bcv[a]>bcv[b]
 	end
 	table.sort(cards,compare_func)
+	if inverse then sgs.reverse(cards) end
 	return cards
 end
 
@@ -1060,13 +1056,13 @@ function SmartAI:sortByDynamicUsePriority(cards,inverse,flags)
 	if #cards<2 then return cards end
 	local bcv = {}
 	for _,c in ipairs(cards)do
-		bcv[c:toString()] = self:getDynamicUsePriority(c) or 0
+		bcv[c] = self:getDynamicUsePriority(c) or 0
 	end
 	local function compare_func(a,b)
-		if inverse then return bcv[a:toString()]<bcv[b:toString()] end
-		return bcv[a:toString()]>bcv[b:toString()]
+		return bcv[a]>bcv[b]
 	end
 	table.sort(cards,compare_func)
+	if inverse then sgs.reverse(cards) end
 	return cards
 end
 
@@ -1080,13 +1076,13 @@ function SmartAI:sortByCardNeed(cards,inverse,flags)
 	if #cards<2 then return cards end
 	local bcv = {}
 	for _,c in ipairs(cards)do
-		bcv[c:toString()] = self:cardNeed(c) or 0
+		bcv[c] = self:cardNeed(c) or 0
 	end
 	local function compare_func(a,b)
-		if inverse then return bcv[a:toString()]>bcv[b:toString()] end
-		return bcv[a:toString()]<bcv[b:toString()]
+		return bcv[a]<bcv[b]
 	end
 	table.sort(cards,compare_func)
+	if inverse then sgs.reverse(cards) end
 	return cards
 end
 
@@ -1168,9 +1164,7 @@ function sgs.updateIntention(from,to,level)
 	if from==to or type(from)~=type(to) then return end
 	level = level+to:getMark("Intention"..from:objectName())
 	to:setMark("Intention"..from:objectName(),0)
-	-- 0.3~0.5 的随机衰减系数:原写法 math.random(0.3,0.5) 被 Lua5.4 兼容垫片 floor 成
-	-- random(0,0)=0,导致所有敌意值增量恒被乘 0、整套身份判断长期失灵(见 sanguosha.lua 垫片注释)。
-	level = level*(0.3+math.random()*0.2)
+	level = level*(0.5+math.random()*0.3)
 	-- LuaAI 调试器:记下变更前的忠/内值,函数末尾算真实增量推飘字
 	local _dbgL0 = sgs.roleValue[from:objectName()].loyalist or 0
 	local _dbgR0 = sgs.roleValue[from:objectName()].renegade or 0
@@ -1380,8 +1374,8 @@ end
 
 function SmartAI:objectiveLevel(to)
 	--if type(to)~="userdata" then return 0 end
-	if to:objectName()==self.player:objectName() or to:property("onsole_owner"):toString()==self.player:objectName()
-	or self.player:property("onsole_owner"):toString()==to:objectName() then return -3 end
+	if not to:inherits("ServerPlayer") then to = BeMan(self.room,to) end
+	if to==self.player then return -3 end
 	local players = self.room:getAlivePlayers()
 	if players:length()<3 then
 		if self.role~="renegade" and sgs.ai_role[to:objectName()]==sgs.ai_role[self.player:objectName()]
@@ -1390,7 +1384,6 @@ function SmartAI:objectiveLevel(to)
 		self.player:removeMark("ai_revenge_"..to:objectName())
 		return 3
 	elseif isRolePredictable(true) then--明身份
-		to = BeMan(self.room,to)
 		if self.lua_ai:isFriend(to) then return -2
 		elseif self.lua_ai:isEnemy(to) then return 5
 		elseif self.lua_ai:relationTo(to)==sgs.AI_Neutrality
@@ -1400,9 +1393,8 @@ function SmartAI:objectiveLevel(to)
 		if sgs.ai_role[to:objectName()]==sgs.ai_role[self.player:objectName()]
 		then return 4-to:getHp() end
 	end
-	local process = sgs.gameProcess(nil,true)
 	players:removeOne(self.player)
-	players = sgs.QList2Table(players)
+	local process = sgs.gameProcess(nil,true)
 	if self.role=="renegade" then
 		if to:getRole()=="lord" and sgs.getMode~="couple" and to:hasFlag("Global_Dying")
 		and not sgs.GetConfig("EnableHegemony",false) then return -2 end
@@ -1451,9 +1443,10 @@ function SmartAI:objectiveLevel(to)
 				elseif sgs.ai_role[to:objectName()]=="rebel" and sgs.playerRoles.loyalist+1<sgs.playerRoles.rebel then return 3.5 end
 			end
 			if to:getRole()=="lord" then return -1 end
-			for _,p in ipairs(players)do
+			process = "buqu|nosbuqu|"..sgs.priority_skill.."|"..sgs.save_skill.."|"..sgs.recover_skill.."|"..sgs.drawpeach_skill
+			for _,p in sgs.qlist(players)do
 				if p:getRole()~="lord"
-				and p:hasSkills("buqu|nosbuqu|"..sgs.priority_skill.."|"..sgs.save_skill.."|"..sgs.recover_skill.."|"..sgs.drawpeach_skill)
+				and p:hasSkills(process)
 				then return 5 end
 			end
 			return self:getOverflow()>0 and 3 or 0
@@ -1497,6 +1490,7 @@ function SmartAI:objectiveLevel(to)
 			and sgs.playerRoles.renegade==1
 			then return -1 end
 		end
+		players = sgs.QList2Table(players)
 		self:sort(players,sgs.turncount<1 and "hp" or "chaofeng")
 		if sgs.playerRoles.rebel<1 then
 			if #players==2 and self.role=="loyalist" and to:getRole()~="lord" then return 5 end
@@ -1522,8 +1516,8 @@ function SmartAI:objectiveLevel(to)
 				end
 			else
 				local maxhp = players[#players]:getRole()=="lord" and players[#players-1]:getHp() or players[#players]:getHp()
-				if maxhp>2 then return to:getHp()>=maxhp and 5 or 0 end
 				if maxhp==2 then return self.player:getRole()=="lord" and 0 or (to:getHp()>=maxhp and 5 or 1) end
+				if maxhp>2 then return to:getHp()>=maxhp and 5 or 0 end
 				return self.player:getRole()=="lord" and 0 or 5
 			end
 		end
@@ -1627,14 +1621,14 @@ end
 function SmartAI:sortEnemies(players)
 	local pvl,pds = {},{}
 	for _,p in ipairs(players)do
-		pvl[p:objectName()] = self:objectiveLevel(p)
-		pds[p:objectName()] = self:getDefenseSlash(p)
+		pvl[p] = self:objectiveLevel(p)
+		pds[p] = self:getDefenseSlash(p)
 	end
 	local function comp_func(a,b)
-		if pvl[a:objectName()]~=pvl[b:objectName()] then
-			return pvl[a:objectName()]>pvl[b:objectName()]
+		if pvl[a]~=pvl[b] then
+			return pvl[a]>pvl[b]
 		end
-		return pds[a:objectName()]<pds[b:objectName()]
+		return pds[a]<pds[b]
 	end
 	table.sort(players,comp_func)
 end
@@ -1665,20 +1659,12 @@ function SmartAI:updatePlayers(update)
 	self.friends_noself = {}
 	if isRolePredictable(true) then
 		for _,p in sgs.qlist(self.room:getAlivePlayers())do
-			if self.lua_ai:isFriend(p) then
+			if self.lua_ai:isFriend(p:getOnsoleOwner()) then
 				table.insert(self.friends,p)
 				if p~=self.player then table.insert(self.friends_noself,p) end
-			elseif self.lua_ai:isEnemy(p) then table.insert(self.enemies,p)
-			elseif self.lua_ai:relationTo(p)==sgs.AI_Neutrality
+			elseif self.lua_ai:isEnemy(p:getOnsoleOwner()) then table.insert(self.enemies,p)
+			elseif self.lua_ai:relationTo(p:getOnsoleOwner())==sgs.AI_Neutrality
 			then table.insert(neutrality,p) end
-		end
-		for _,p in sgs.qlist(self.room:getAlivePlayers())do
-			if table.contains(self.friends,p) then continue end
-			if table.contains(self.friends,p:getOnsoleOwner()) then
-				table.insert(self.friends,p)
-				table.removeOne(self.enemies,p)
-				table.removeOne(neutrality,p)
-			end
 		end
 		self.harsh_retain = false
 		if #self.enemies<#neutrality then
@@ -1691,24 +1677,16 @@ function SmartAI:updatePlayers(update)
 			and self.player:getRole()~="lord" then self:adjustAIRole() end
 		elseif update~=false then evaluateAlivePlayersRole() end
 		for _,p in sgs.qlist(self.room:getAlivePlayers())do
-			local n = self:objectiveLevel(p)
+			local n = self:objectiveLevel(p:getOnsoleOwner())
 			if n<0 then
 				table.insert(self.friends,p)
 				if p~=self.player then table.insert(self.friends_noself,p) end
 			elseif n>0 then table.insert(self.enemies,p)
 			else table.insert(neutrality,p) end
 		end
-		for _,p in sgs.qlist(self.room:getAlivePlayers())do
-			if table.contains(self.friends,p) then continue end
-			if table.contains(self.friends,p:getOnsoleOwner()) then
-				table.insert(self.friends,p)
-				table.removeOne(self.enemies,p)
-				table.removeOne(neutrality,p)
-			end
-		end
 		if #self.enemies<#neutrality
 		and #self.toUse<3 and self:getOverflow()>0 then
-			if isLord(self.player) and #self.enemies==0 then
+			if #self.enemies==0 and isLord(self.player) then
 				-- 主公敌我未明:默认保守(不打随机中立),仅对「明确威胁」先手压制,挑威胁最高的那个
 				local pick,best = nil,-1
 				for _,p in ipairs(neutrality)do
@@ -1965,7 +1943,7 @@ function SmartAI:filterEvent(event,player,data)
 				self.aoeTos = nil
 			end
 		end
-		--player:speak("type="..math.random(0.3,0.9))
+		--player:speak("type1="..hs[1]:toString())
 		sgs.ai_collateral = struct.card:objectName()=="collateral"
 		if struct.to:length()>0 and sgs.UsedData.card==struct.card and sgs.UsedData.from==player then
 			local call = sgs.ai_card_intention[struct.card:getClassName()]
@@ -2871,8 +2849,7 @@ for cn,name in pairs(patterns(true))do
 		for _,c in ipairs(self:getCard(cn,true))do
 			local dc = c
 			if c:getTypeId()<1 then
-				dc = c:toString():split(":")
-				dc = dummyCard(dc[#dc])
+				dc = dummyCard(name,c:getSkillName())
 				if dc then
 					if not c:willThrow() then dc:addSubcards(c:getSubcards()) end
 					if self.player:isLocked(dc) then continue end
@@ -2882,10 +2859,9 @@ for cn,name in pairs(patterns(true))do
 				local d = self:aiUseCard(dc)
 				if d.card then
 					if dc:canRecast() and d.to:length()<1
-					and method~=sgs.Card_MethodRecast
-					then continue end
+					and method~=sgs.Card_MethodRecast then continue end
 					dc = {}
-					for _,p in sgs.list(d.to)do
+					for _,p in sgs.qlist(d.to)do
 						table.insert(dc,p:objectName())
 					end
 					return c:toString().."->"..table.concat(dc,"+")
@@ -2897,8 +2873,7 @@ for cn,name in pairs(patterns(true))do
 		for _,c in ipairs(self:getCard(cn,true))do
 			local dc = c
 			if c:getTypeId()<1 then
-				dc = c:toString():split(":")
-				dc = dummyCard(dc[#dc])
+				dc = dummyCard(name,c:getSkillName())
 				if dc then
 					if not c:willThrow() then dc:addSubcards(c:getSubcards()) end
 					if self.player:isLocked(dc) then continue end
@@ -2908,10 +2883,9 @@ for cn,name in pairs(patterns(true))do
 				local d = self:aiUseCard(dc)
 				if d.card then
 					if dc:canRecast() and d.to:length()<1
-					and method~=sgs.Card_MethodRecast
-					then continue end
+					and method~=sgs.Card_MethodRecast then continue end
 					dc = {}
-					for _,p in sgs.list(d.to)do
+					for _,p in sgs.qlist(d.to)do
 						table.insert(dc,p:objectName())
 					end
 					return c:toString().."->"..table.concat(dc,"+")
@@ -2969,36 +2943,27 @@ function SmartAI:askForUseCard(pattern,prompt,method)
 	end
 	if pattern:startsWith("@") or method~=sgs.Card_MethodUse then return "." end
 	local cns = {}
-	for _,c in ipairs(self:addHandPile("he"))do
-		local cn = c:isKindOf("Slash") and "Slash" or c:getClassName()
-		if table.contains(cns,cn) then continue end
-		if pattern:contains(c:objectName()) or sgs.Sanguosha:matchExpPattern(pattern,self.player,c)
-		then table.insert(cns,cn) end
-	end
 	for cn,pn in pairs(patterns(true))do
-		if table.contains(cns,cn) then continue end
 		if pattern:contains(pn) then
 			table.insert(cns,cn)
 		else
 			local dc = dummyCard(pn)
-			if dc and sgs.Sanguosha:matchExpPattern(pattern,self.player,dc) then
-				table.insert(cns,cn)
-			end
+			if dc and sgs.Sanguosha:matchExpPattern(pattern,self.player,dc)
+			then table.insert(cns,cn) end
 		end
 	end
 	local cans = {}
 	for _,pn in ipairs(cns)do
 		for _,c in ipairs(self:getCard(pn,true))do
 			if c:getTypeId()<1 then
-				call = dummyCard(pn)
+				call = dummyCard(pn,c:getSkillName())
 				if call then
-					call:setSkillName(c:getSkillName())
 					if not c:willThrow() then call:addSubcards(c:getSubcards()) end
 					if self.player:isLocked(call) then continue end
 				else continue end
 			else call = c end
 			if sgs.Sanguosha:matchExpPattern(pattern,self.player,call) then
-				if compulsive then table.insert(cans,c) end
+				if compulsive then cans[c] = call end
 				local d = self:aiUseCard(call)
 				if d.card then
 					if call:canRecast() and d.to:isEmpty()
@@ -3012,20 +2977,21 @@ function SmartAI:askForUseCard(pattern,prompt,method)
 			end
 		end
 	end
-	for _,c in ipairs(cans)do
-		if c:getTypeId()<1 then
-			call = dummyCard(pn)
-			if call then
-				call:setSkillName(c:getSkillName())
-				if not c:willThrow() then call:addSubcards(c:getSubcards()) end
-				if self.player:isLocked(call) then continue end
-			else continue end
-		else call = c end
-		for _,p in sgs.qlist(self.room:getAlivePlayers())do
-			if self.player:canUse(call,p) then
-				return c:toString().."->"..p:objectName()
+	for c,dc in pairs(cans)do
+		if dc:targetFixed() then return c:toString() end
+		local tos = sgs.PlayerList()
+		for i=0,9 do
+			for _,p in sgs.qlist(self.room:getAlivePlayers())do
+				if CanToCard(dc,self.player,p,tos) then tos:append(p) end
 			end
+			if dc:targetsFeasible(tos,self.player) then break end
 		end
+		if tos:isEmpty() then continue end
+		local tps = {}
+		for _,p in sgs.qlist(tos)do
+			table.insert(tps,p:objectName())
+		end
+		return c:toString().."->"..table.concat(tps,"+")
 	end
 	return "."
 end
@@ -3221,7 +3187,7 @@ function SmartAI:getCardNeedPlayer(cards,include_self,tos)
 			if k==R_num then
 				friends = temp_friends
 			else
-				local cmp = function(a,b)
+				local function cmp(a,b)
 					local ar_value,br_value = sgs.roleValue[a:objectName()]["renegade"],sgs.roleValue[b:objectName()]["renegade"]
 					local al_value,bl_value = sgs.roleValue[a:objectName()]["loyalist"],sgs.roleValue[b:objectName()]["loyalist"]
 					return ar_value>br_value or ar_value==br_value and al_value>bl_value
@@ -3354,7 +3320,7 @@ function SmartAI:getCardNeedPlayer(cards,include_self,tos)
 		end
 	end
 	local cmpByAction = function(a,b)
-		return a:getRoom():getFront(a,b)==a
+		return self.room:getFront(a,b)==a
 	end
 	table.sort(friends,cmpByAction)
 	for _,friend in sgs.list(friends)do
@@ -3387,14 +3353,14 @@ function SmartAI:getCardNeedPlayer(cards,include_self,tos)
 		end
 	end
 
-	local cmpByNumber = function(a,b)
+	local function cmpByNumber(a,b)
 		return a:getNumber()>b:getNumber()
 	end
 	table.sort(cardtogive,cmpByNumber)
 
 	for _,friend in sgs.list(friends)do
 		if friend:faceUp() and not self:needKongcheng(friend,true) then
-			for _,askill in sgs.list(friend:getVisibleSkillList(true))do
+			for _,askill in sgs.qlist(friend:getVisibleSkillList(true))do
 				local call = sgs.ai_cardneed[askill:objectName()]
 				if type(call)=="function" then
 					for _,hcard in sgs.list(cardtogive)do
@@ -4727,7 +4693,7 @@ end
 
 function SmartAI:getJiemingChaofeng(player)
 	local max_x,chaofeng = 0,0
-	for _,friend in sgs.list(self:getFriends(player))do
+	for _,friend in ipairs(self:getFriends(player))do
 		local x = math.min(friend:getMaxHp(),5)-friend:getHandcardNum()
 		if x>max_x then max_x = x end
 	end
@@ -5061,18 +5027,17 @@ function SmartAI:damageMinusHp(enemy,type)
 	return trick_effectivenum+slash_damagenum-enemy:getHp()
 end
 
+local bhs = {ganlu=1,yinghun=2,nosmiji=1,xueji=1}
 function getBestHp(owner)
 	if owner:getCardCount()>2 and owner:hasSkill("longhun") then return 1 end
 	if owner:getMark("hunzi")<1 and owner:hasSkill("hunzi") then return 2 end
 	local n = owner:getMaxHp()
-	for s,d in pairs({ganlu=1,yinghun=2,nosmiji=1,xueji=1,baobian=math.max(0,n-3)})do
-		if owner:hasSkill(s) then
-			return math.max((owner:getRole()=="lord" and 3 or 2),n-d)
-		end
+	bhs.baobian = math.max(0,n-3)
+	for s,d in pairs(bhs)do
+		if owner:hasSkill(s) then return math.max(owner:getRole()=="lord" and 3 or 2,n-d) end
 	end
 	if owner:getMark("baiyin")<1 and owner:hasSkills("renjie+baiyin")
-	or owner:getMark("zili")<1 and owner:hasSkills("quanji+zili")
-	then n = n-1 end
+	or owner:getMark("zili")<1 and owner:hasSkills("quanji+zili") then n = n-1 end
 	return n
 end
 
@@ -5081,7 +5046,7 @@ function SmartAI:isGoodHp(to)
 	if to:getHp()>1 or hasBuquEffect(to) or canNiepan(to)
 	or getCardsNum("Peach,Analeptic",to,self.player)>0 then return true
 	elseif not(self.room:getCurrent() and self.room:getCurrent():hasSkill("wansha")) then
-		for _,p in sgs.list(self:getFriends(to,true))do
+		for _,p in ipairs(self:getFriends(to,true))do
 			if getCardsNum("Peach",p,self.player)>0
 			then return true end
 		end
@@ -5416,15 +5381,15 @@ function SmartAI:findPlayerToDamage(damage,player,nature,targets,include_self,ba
 	end
 	local bcv = {}
 	for _,p in sgs.list(targets)do
-		bcv[p:objectName()] = getDamageValue(p)
+		bcv[p] = getDamageValue(p)
 	end
 	local function func(a,b)
-		return bcv[a:objectName()]>bcv[b:objectName()]
+		return bcv[a]>bcv[b]
 	end
 	local result = {}
 	table.sort(targets,func)
 	for _,p in sgs.list(targets)do
-		if bcv[p:objectName()]>base_value
+		if bcv[p]>base_value
 		then table.insert(result,p) end
 	end
 	return result

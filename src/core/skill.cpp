@@ -329,8 +329,10 @@ bool ViewAsSkill::isEnabledAtPlay(const Player *) const
     return response_pattern.isEmpty();
 }
 
-bool ViewAsSkill::isEnabledAtResponse(const Player *, const QString &pattern) const
+bool ViewAsSkill::isEnabledAtResponse(const Player *player, const QString &pattern) const
 {
+	if(isResponseOrUse()&&cardPattern(player,pattern,response_pattern))
+		return true;
     if(response_pattern.isEmpty()) return false;
 	return response_pattern.contains(pattern);//pattern == response_pattern;
 }
@@ -349,6 +351,41 @@ const ViewAsSkill *ViewAsSkill::parseViewAsSkill(const Skill *skill)
 			return qobject_cast<const TriggerSkill *>(skill)->getViewAsSkill();
 	}
     return nullptr;
+}
+
+bool ViewAsSkill::cardPattern(const Player*player, const QString &pattern, const QString &class_name) const
+{
+	if (pattern.isEmpty()||pattern.contains("@")) return false;
+    const CardPattern*ptn = Sanguosha->getPattern(pattern, true);
+	if(ptn){
+		QStringList Names;
+		for (int i = 0; i < Sanguosha->getCardCount(); i++){
+			const Card*card = Sanguosha->getEngineCard(i);
+			if(Names.contains(card->objectName())||ServerInfo.BanPackages.contains(card->getPackage())) continue;
+			Names.append(card->objectName());
+            if(ptn->match(player,card)&&Sanguosha->matchPattern(class_name,player,card))
+				return true;
+		}
+	}
+	return false;
+}
+
+QList<const Card*> ViewAsSkill::cardsPattern(const Player*player, const QString &pattern) const
+{
+	QList<const Card*>cs;
+	if (pattern.isEmpty()||pattern.contains("@")) return cs;
+    const CardPattern*ptn = Sanguosha->getPattern(pattern, true);
+	if(ptn){
+		QStringList Names;
+		for (int i = 0; i < Sanguosha->getCardCount(); i++){
+			const Card*card = Sanguosha->getEngineCard(i);
+			if(Names.contains(card->objectName())||ServerInfo.BanPackages.contains(card->getPackage())) continue;
+			Names.append(card->objectName());
+			if(ptn->match(player,card))
+				cs << card;
+		}
+	}
+	return cs;
 }
 
 ZeroCardViewAsSkill::ZeroCardViewAsSkill(const QString &name)
@@ -575,7 +612,7 @@ bool SPConvertSkill::triggerable(const ServerPlayer *target) const
 		foreach (QString to_gen, to_list) {
 			if(Config.value("Banlist/Roles").toStringList().contains(to_gen)) continue;
 			const General *gen = Sanguosha->getGeneral(to_gen);
-			if (gen && !Sanguosha->getBanPackages().contains(gen->getPackage())) {
+			if (gen && !ServerInfo.BanPackages.contains(gen->getPackage())) {
 				return GameStartSkill::triggerable(target)
 				&& (target->getGeneralName() == from || target->getGeneral2Name() == from);
 			}
@@ -590,7 +627,7 @@ void SPConvertSkill::onGameStart(ServerPlayer *player) const
     foreach (QString to_gen, to_list) {
         if(Config.value("Banlist/Roles").toStringList().contains(to_gen)) continue;
         const General *gen = Sanguosha->getGeneral(to_gen);
-        if (gen && !Sanguosha->getBanPackages().contains(gen->getPackage()))
+        if (gen && !ServerInfo.BanPackages.contains(gen->getPackage()))
             choicelist << to_gen;
     }
     QString data = choicelist.join("\\,\\");

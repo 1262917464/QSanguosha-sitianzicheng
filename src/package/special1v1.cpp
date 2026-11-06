@@ -108,7 +108,7 @@ public:
     {
         Jink *jink = new Jink(originalCard->getSuit(), originalCard->getNumber());
         jink->setSkillName(objectName());
-        jink->addSubcard(originalCard->getId());
+        jink->addSubcard(originalCard);
         return jink;
     }
 
@@ -119,7 +119,7 @@ public:
 
     bool isEnabledAtResponse(const Player *player, const QString &pattern) const
     {
-        return pattern == "jink" && !player->getEquips().isEmpty();
+        return cardPattern(player,pattern,"Jink")&&!player->getEquips().isEmpty();
     }
 };
 

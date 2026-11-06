@@ -1188,16 +1188,15 @@ sgs.ai_skill_invoke.kezujianyuan = function(self,data)
 end
 
 sgs.ai_fill_skill.zuchengqi = function(self)
+	local cards = self.player:getCards("h")
+	cards = sgs.QList2Table(cards)--将列表转换为表
+	self:sortByKeepValue(cards)--按保留值排序
 	for _,pn in sgs.list(patterns())do
-		if self.player:getMark(pn.."zuchengqiUse-Clear")<1 then
-			local dc = dummyCard(pn)
-			if dc and (dc:isNDTrick() or dc:getTypeId()==1)
+		if self.player:getMark("zuchengqi_guhuo_remove_"..pn.."-Clear")<1 then
+			local dc = dummyCard(pn,"zuchengqi")
+			if (dc:isNDTrick() or dc:getTypeId()==1)
 			and dc:isDamageCard() and self:getCardsNum(dc:getClassName())<1 then
 				local m = dc:nameLength()
-				dc:setSkillName("zuchengqi")
-				local cards = self.player:getCards("h")
-				cards = sgs.QList2Table(cards)--将列表转换为表
-				self:sortByKeepValue(cards)--按保留值排序
 				for _,h in sgs.list(cards)do
 					local x = h:nameLength()
 					for _,c in sgs.list(cards)do
@@ -1208,10 +1207,10 @@ sgs.ai_fill_skill.zuchengqi = function(self)
 							if dc:isAvailable(self.player) then
 								local d = self:aiUseCard(dc)
 								if d.card then
-									if dc:canRecast() and d.to:isEmpty() then break end
 									self.zuchengqiUse = d
+									if dc:canRecast() and d.to:isEmpty() then break end
 									sgs.ai_use_priority.zuchengqiCard = sgs.ai_use_priority[dc:getClassName()]
-									return sgs.Card_Parse("#zuchengqiCard:"..h:getId().."+"..c:getId()..":")
+									return dc--sgs.Card_Parse("#zuchengqiCard:"..h:getId().."+"..c:getId()..":")
 								end
 							end
 							dc:clearSubcards()
@@ -1222,15 +1221,11 @@ sgs.ai_fill_skill.zuchengqi = function(self)
 		end
 	end
 	for _,pn in sgs.list(patterns())do
-		if self.player:getMark(pn.."zuchengqiUse-Clear")<1 then
-			local dc = dummyCard(pn)
-			if dc and (dc:isNDTrick() or dc:getTypeId()==1)
+		if self.player:getMark("zuchengqi_guhuo_remove_"..pn.."-Clear")<1 then
+			local dc = dummyCard(pn,"zuchengqi")
+			if (dc:isNDTrick() or dc:getTypeId()==1)
 			and self:getCardsNum(dc:getClassName())<1 then
 				local m = dc:nameLength()
-				dc:setSkillName("zuchengqi")
-				local cards = self.player:getCards("h")
-				cards = sgs.QList2Table(cards)--将列表转换为表
-				self:sortByKeepValue(cards)--按保留值排序
 				for _,h in sgs.list(cards)do
 					local x = h:nameLength()
 					for _,c in sgs.list(cards)do
@@ -1241,10 +1236,10 @@ sgs.ai_fill_skill.zuchengqi = function(self)
 							if dc:isAvailable(self.player) then
 								local d = self:aiUseCard(dc)
 								if d.card then
-									if dc:canRecast() and d.to:isEmpty() then break end
 									self.zuchengqiUse = d
+									if dc:canRecast() and d.to:isEmpty() then break end
 									sgs.ai_use_priority.zuchengqiCard = sgs.ai_use_priority[dc:getClassName()]
-									return sgs.Card_Parse("#zuchengqiCard:"..h:getId().."+"..c:getId()..":")
+									return dc--sgs.Card_Parse("#zuchengqiCard:"..h:getId().."+"..c:getId()..":")
 								end
 							end
 							dc:clearSubcards()

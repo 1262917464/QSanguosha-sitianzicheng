@@ -42,7 +42,7 @@ public:
     QString getVersionName() const;
     QString getMODName() const;
     QStringList getExtensions() const;
-    QStringList getKingdoms() const;
+    QStringList getKingdoms(bool excluded = false) const;
     QColor getKingdomColor(const QString &kingdom) const;
     QMap<QString, QColor> getSkillTypeColorMap() const;
     QMap<QString, QStringList> getPackageMap() const;

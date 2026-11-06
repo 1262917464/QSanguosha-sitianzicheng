@@ -106,12 +106,15 @@ public:
 
     bool isEnabledAtPlay(const Player *player) const
     {
-        return Analeptic::IsAvailable(player) && player->faceUp();
+        return player->faceUp()&&Analeptic::IsAvailable(player);
     }
 
     bool isEnabledAtResponse(const Player *player, const QString &pattern) const
     {
-        return pattern.contains("analeptic") && player->faceUp();
+		if(player->faceUp()){
+			return cardPattern(player,pattern,"analeptic");
+		}
+		return false;
     }
 
     const Card *viewAs() const
@@ -127,19 +130,15 @@ class JiushiFlip : public TriggerSkill
 public:
     JiushiFlip() : TriggerSkill("#jiushi-flip")
     {
-        events << PreCardUsed << DamageDone << DamageComplete;
+        events << CardUsed << DamageDone << DamageComplete;
     }
-
-    int getPriority(TriggerEvent triggerEvent) const
+    bool triggerable(const ServerPlayer *target) const
     {
-        if (triggerEvent == PreCardUsed)
-            return 5;
-        return TriggerSkill::getPriority(triggerEvent);
+        return target != nullptr;
     }
-
     bool trigger(TriggerEvent triggerEvent, Room *room, ServerPlayer *player, QVariant &data) const
     {
-        if (triggerEvent == PreCardUsed) {
+        if (triggerEvent == CardUsed) {
             CardUseStruct use = data.value<CardUseStruct>();
             if (use.card->getSkillNames().contains("jiushi"))
                 player->turnOver();
@@ -153,7 +152,6 @@ public:
                 player->turnOver();
             }
         }
-
         return false;
     }
 };
@@ -1678,15 +1676,11 @@ public:
         if (to_select->isEquipped())
             return false;
         QString pattern = Sanguosha->getCurrentCardUsePattern();
-        if (pattern == "@@jieyue") {
-            return !Self->isJilei(to_select);
-        }
+        if (pattern == "@@jieyue") return !Self->isJilei(to_select);
 
         if (pattern == "jink")
             return to_select->isRed();
-        else if (pattern == "nullification")
-            return to_select->isBlack();
-        return false;
+        return to_select->isBlack();
     }
 
     bool isEnabledAtPlay(const Player *) const
@@ -1696,30 +1690,20 @@ public:
 
     bool isEnabledAtResponse(const Player *player, const QString &pattern) const
     {
-        return (!player->getPile("jieyue_pile").isEmpty() && (pattern == "jink" || pattern == "nullification")) || (pattern == "@@jieyue" && !player->isKongcheng());
-    }
-
-    bool isEnabledAtNullification(const ServerPlayer *player) const
-    {
-        if (!player->getPile("jieyue_pile").isEmpty()) {
-            foreach(const Card *card, player->getHandcards() + player->getEquips()) {
-                if (card->isBlack())
-                    return true;
-            }
-            
-            foreach(int id, player->getHandPile())  {
-                if (Sanguosha->getCard(id)->isBlack())
-                    return true;
-            }
-        }
-
-        return false;
+        if(pattern=="@@jieyue")
+			return !player->isKongcheng();
+		else{
+			if(!player->getPile("jieyue_pile").isEmpty()){
+				if(cardPattern(player,pattern,"Jink,Nullification"))
+					return true;
+			}
+		}
+		return false;
     }
 
     const Card *viewAs(const Card *card) const
     {
-        QString pattern = Sanguosha->currentRoomState()->getCurrentCardUsePattern();
-        if (pattern == "@@jieyue") {
+        if (Sanguosha->getCurrentCardUsePattern() == "@@jieyue") {
             JieyueCard *jy = new JieyueCard;
             jy->addSubcard(card);
             return jy;
@@ -1727,13 +1711,13 @@ public:
 
         if (card->isRed()) {
             Jink *jink = new Jink(Card::SuitToBeDecided, 0);
-            jink->addSubcard(card);
             jink->setSkillName(objectName());
+            jink->addSubcard(card);
             return jink;
         } else if (card->isBlack()) {
             Nullification *nulli = new Nullification(Card::SuitToBeDecided, 0);
-            nulli->addSubcard(card);
             nulli->setSkillName(objectName());
+            nulli->addSubcard(card);
             return nulli;
         }
         return nullptr;
@@ -1745,7 +1729,6 @@ public:
             return 3;
         else if (card->isKindOf("Jink"))
             return 2;
-
         return 1;
     }
 };

@@ -531,7 +531,8 @@ public:
 class JinCaiwangVS : public ZeroCardViewAsSkill
 {
 public:
-	JinCaiwangVS(const QString &jincaiwang) : ZeroCardViewAsSkill(jincaiwang), jincaiwang(jincaiwang)
+	JinCaiwangVS(const QString &jincaiwang)
+	: ZeroCardViewAsSkill(jincaiwang), jincaiwang(jincaiwang)
 	{
 	}
 
@@ -542,44 +543,29 @@ public:
 
 	bool isEnabledAtResponse(const Player *player, const QString &pattern) const
 	{
-		return (pattern == "jink" && player->getHandcardNum() == 1) ||
-			(pattern == "nullification" && player->getEquips().length() == 1 &&
-					Sanguosha->currentRoomState()->getCurrentCardUseReason() != CardUseStruct::CARD_USE_REASON_RESPONSE) ||
-				((pattern.contains("slash") || pattern.contains("Slash")) && player->getJudgingArea().length() == 1);
+		foreach (const Card *c, cardsPattern(player,pattern)) {
+			if(c->isKindOf("Jink")&&player->getHandcardNum() == 1)
+				return true;
+			if(c->isKindOf("Nullification")&&player->getEquips().length() == 1)
+				return true;
+			if(c->isKindOf("Slash")&&player->getJudgingArea().length() == 1)
+				return true;
+		}
+		return false;
 	}
 
 	const Card *viewAs() const
 	{
-		switch (Sanguosha->currentRoomState()->getCurrentCardUseReason()) {
-		case CardUseStruct::CARD_USE_REASON_PLAY: {
-			Slash *slash = new Slash(Card::SuitToBeDecided, -1);
-			slash->addSubcard(Self->getJudgingArea().first());
-			slash->setSkillName(objectName());
-			return slash;
-		}
-		case CardUseStruct::CARD_USE_REASON_RESPONSE:
-		case CardUseStruct::CARD_USE_REASON_RESPONSE_USE: {
-			QString pattern = Sanguosha->currentRoomState()->getCurrentCardUsePattern();
-			if (pattern.contains("slash") || pattern.contains("Slash")) {
-				Slash *slash = new Slash(Card::SuitToBeDecided, -1);
-				slash->addSubcard(Self->getJudgingArea().first());
-				slash->setSkillName(objectName());
-				return slash;
-			} else if (pattern == "jink") {
-				Jink *jink = new Jink(Card::SuitToBeDecided, -1);
-				jink->addSubcard(Self->getHandcards().first());
-				jink->setSkillName(objectName());
-				return jink;
-			} else if (pattern == "nullification") {
-				Nullification *nullification = new Nullification(Card::SuitToBeDecided, -1);
-				nullification->addSubcard(Self->getEquips().first());
-				nullification->setSkillName(objectName());
-				return nullification;
-			}
-			return nullptr;
-		}
-		default:
-			return nullptr;
+        const Card*c = Self->tag[objectName()].value<const Card*>();
+		if(c){
+			Card*dc = Sanguosha->cloneCard(c->objectName());
+			if(c->isKindOf("Slash")){
+				dc->addSubcard(Self->getJudgingArea().first());
+			}else if(c->isKindOf("Jink")){
+				dc->addSubcard(Self->getHandcards().first());
+			}else
+				dc->addSubcard(Self->getEquips().first());
+			return dc;
 		}
 		return nullptr;
 	}
@@ -594,6 +580,7 @@ public:
 	{
 		events << CardResponded << CardUsed;
 		view_as_skill = (jincaiwang == "jincaiwang") ? nullptr : new JinCaiwangVS(jincaiwang);
+		setDialogInfo("juguan","slash,jink,nullification");
 	}
 
 	bool triggerable(const ServerPlayer *target) const
@@ -1832,10 +1819,10 @@ public:
 		return true;
 	}
 
-	bool isEnabledAtResponse(const Player *, const QString &pattern) const
+	bool isEnabledAtResponse(const Player *player, const QString &pattern) const
 	{
-		return Sanguosha->getCurrentCardUseReason() != CardUseStruct::CARD_USE_REASON_RESPONSE
-		&& pattern.contains("slash");
+		return cardPattern(player,pattern,"Slash")
+		&&Sanguosha->getCurrentCardUseReason()!=CardUseStruct::CARD_USE_REASON_RESPONSE;
 	}
 
 	const Card *viewAs(const QList<const Card *> &cards) const
@@ -3272,97 +3259,54 @@ public:
 
 JinBingxinCard::JinBingxinCard()
 {
-	mute = true;
-	handling_method = Card::MethodUse;
-	//target_fixed = true;
 }
 
 bool JinBingxinCard::targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const
 {
-	Card *card = Sanguosha->cloneCard(user_string.split("+").first());
+	Card *card = Sanguosha->cloneCard(user_string);
 	if(card){
 		card->deleteLater();
 		return card->targetFilter(targets, to_select, Self);
 	}
-	card = Self->tag.value("jinbingxin").value<Card *>();
-	return card && card->targetFilter(targets, to_select, Self);
+	return false;
 }
 
 bool JinBingxinCard::targetFixed() const
 {
-	if (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE)
+	if (Sanguosha->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE)
 		return true;
-	Card *card = Sanguosha->cloneCard(user_string.split("+").first());
+	Card *card = Sanguosha->cloneCard(user_string);
 	if(card){
 		card->deleteLater();
 		return card->targetFixed();
 	}
-	card = Self->tag.value("jinbingxin").value<Card *>();
-	return card && card->targetFixed();
+	return false;
 }
 
 bool JinBingxinCard::targetsFeasible(const QList<const Player *> &targets, const Player *Self) const
 {
-	Card *card = Sanguosha->cloneCard(user_string.split("+").first());
+	Card *card = Sanguosha->cloneCard(user_string);
 	if(card){
 		card->deleteLater();
 		return card->targetsFeasible(targets, Self);
 	}
-	card = Self->tag.value("jinbingxin").value<Card *>();
-	return card && card->targetsFeasible(targets, Self);
+	return false;
 }
 
 const Card *JinBingxinCard::validate(CardUseStruct &card_use) const
 {
-	Room *room = card_use.from->getRoom();
-
-	QString to_yizan = user_string;
-	if ((user_string.contains("slash") || user_string.contains("Slash"))
-		&& Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE) {
-		QStringList guhuo_list = Sanguosha->getSlashNames();
-		if (guhuo_list.isEmpty()) guhuo_list << "slash";
-		to_yizan = room->askForChoice(card_use.from, "jinbingxin_slash", guhuo_list.join("+"));
-	}
-
-	Card *use_card = Sanguosha->cloneCard(to_yizan);
-	use_card->setSkillName("jinbingxin");
-	use_card->deleteLater();/*
-	if(!use_card->targetFixed()&&card_use.to.isEmpty()){
-		room->setPlayerProperty(card_use.from,"jinbingxinUse",to_yizan);
-		if(room->askForCard(card_use.from,"@@jinbingxin","jinbingxin0:"+to_yizan,QVariant::fromValue(card_use),Card::MethodUse,nullptr,true)){
-			card_use.clientReply();
-		}else
-			return nullptr;
-	}*/
-	card_use.from->drawCards(1, "jinbingxin");
-	room->addPlayerMark(card_use.from, "jinbingxin_guhuo_remove_" + to_yizan + "-Clear");
-	if (use_card->isKindOf("Slash"))
-		room->addPlayerMark(card_use.from, "jinbingxin_guhuo_remove_normal_slash-Clear");
-	return use_card;
+	return validateInResponse(card_use.from);
 }
 
 const Card *JinBingxinCard::validateInResponse(ServerPlayer *player) const
 {
 	Room *room = player->getRoom();
 
-	QString to_yizan;
-	if (user_string == "peach+analeptic") {
-		QStringList guhuo_list;
-		guhuo_list << "peach";
-		if (Sanguosha->hasCard("analeptic")) guhuo_list << "analeptic";
-		to_yizan = room->askForChoice(player, "jinbingxin_saveself", guhuo_list.join("+"));
-	} else if (user_string.contains("slash") || user_string.contains("Slash")) {
-		QStringList guhuo_list = Sanguosha->getSlashNames();
-		if (guhuo_list.isEmpty()) guhuo_list << "slash";
-		to_yizan = room->askForChoice(player, "jinbingxin_slash", guhuo_list.join("+"));
-	} else
-		to_yizan = user_string;
-
-	Card *use_card = Sanguosha->cloneCard(to_yizan);
+	Card *use_card = Sanguosha->cloneCard(user_string);
 	use_card->setSkillName("jinbingxin");
 
 	player->drawCards(1, "jinbingxin");
-	room->addPlayerMark(player, "jinbingxin_guhuo_remove_" + to_yizan + "-Clear");
+	room->addPlayerMark(player, "jinbingxin_guhuo_remove_" + user_string + "-Clear");
 	if (use_card->isKindOf("Slash"))
 		room->addPlayerMark(player, "jinbingxin_guhuo_remove_normal_slash-Clear");
 	use_card->deleteLater();
@@ -3392,55 +3336,14 @@ public:
 	bool isEnabledAtResponse(const Player *player, const QString &pattern) const
 	{
 		if (Sanguosha->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE) return false;
-		if (pattern == "peach" && player->getMark("Global_PreventPeach") > 0) return false;
-		if (player->getHandcardNum() != player->getHp()) return false;
-		if (!player->isKongcheng()) {
-			const Card *card = player->getHandcards().first();
-			foreach (const Card *c, player->getHandcards()) {
-				if (!c->sameColorWith(card)) return false;
-			}
-		}
-		if(pattern.contains(",")){
-			foreach (QString name, pattern.split(",")) {
-				if(player->getMark("jinbingxin_guhuo_remove_"+name+"-Clear")>0)
-					continue;
-				Card *card = Sanguosha->cloneCard(name);
-				if (!card) continue;
-				card->setSkillName(objectName());
-				card->deleteLater();
-				if (card->isKindOf("BasicCard"))
-					return true;
-			}
-		}else{
-			foreach (QString name, pattern.split("+")) {
-				if(player->getMark("jinbingxin_guhuo_remove_"+name+"-Clear")>0)
-					continue;
-				Card *card = Sanguosha->cloneCard(name);
-				if (!card) continue;
-				card->setSkillName(objectName());
-				card->deleteLater();
-				if (card->isKindOf("BasicCard"))
-					return true;
-			}
-		}
-		return pattern=="@@jinbingxin";
+		if (!isEnabledAtPlay(player)) return false;
+ 		return pattern=="@@jinbingxin"||cardPattern(player,pattern,"BasicCard");
 	}
 
 	const Card *viewAs() const
 	{
-		QString pattern = Sanguosha->getCurrentCardUsePattern();
-		if(pattern=="@@jinbingxin"){
-			pattern = Self->property("jinbingxinUse").toString();
-			Card *use_card = Sanguosha->cloneCard(pattern);
-			use_card->setSkillName("jinbingxin");
-			return use_card;
-		}else if (Sanguosha->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE) {
-			JinBingxinCard *c = new JinBingxinCard;
-			c->setUserString(pattern);
-			return c;
-		}
-		const Card *c = Self->tag.value("jinbingxin").value<const Card *>();
-		if (c && c->isAvailable(Self)) {
+		const Card *c = Self->tag[objectName()].value<const Card *>();
+		if (c) {
 			JinBingxinCard *cc = new JinBingxinCard;
 			cc->setUserString(c->objectName());
 			return cc;
@@ -3564,98 +3467,55 @@ JinXianwanCard::JinXianwanCard()
 {
 }
 
+bool JinXianwanCard::targetFixed() const
+{
+    if (Sanguosha->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE) {
+        return true;
+    }
+
+	Card *card = Sanguosha->cloneCard(user_string);
+	if (card){
+		card->setCanRecast(false);
+		card->deleteLater();
+	}
+	return card && card->targetFixed();
+}
+
 bool JinXianwanCard::targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const
 {
-	if (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE) {
-		Card *c = Sanguosha->cloneCard(user_string.split("+").first());
-		if (c) {
-			c->setSkillName("jinxianwan");
-			c->deleteLater();
-			if (c->targetFixed())
-				return c->isAvailable(Self);
-		}
-		return c && c->targetFilter(targets, to_select, Self);
+	Card *c = Sanguosha->cloneCard(user_string);
+	if (c) {
+		c->setSkillName("jinxianwan");
+		c->deleteLater();
 	}
-
-	Slash *slash = new Slash(Card::NoSuit, 0);
-	slash->deleteLater();
-	slash->setSkillName("jinxianwan");
-	return slash->targetFilter(targets, to_select, Self);
+	return c && c->targetFilter(targets, to_select, Self);
 }
 
 bool JinXianwanCard::targetsFeasible(const QList<const Player *> &targets, const Player *Self) const
 {
-	if (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE) {
-		Card *c = Sanguosha->cloneCard(user_string.split("+").first());
-		if (c) {
-			c->setSkillName("jinxianwan");
-			c->deleteLater();
-		}
-		return c && c->targetsFeasible(targets, Self);
+	Card *c = Sanguosha->cloneCard(user_string);
+	if (c) {
+		c->setSkillName("jinxianwan");
+		c->deleteLater();
 	}
-
-	Slash *slash = new Slash(Card::NoSuit, 0);
-	slash->deleteLater();
-	slash->setSkillName("jinxianwan");
-	return slash->targetsFeasible(targets, Self);
+	return c && c->targetsFeasible(targets, Self);
 }
 
 const Card *JinXianwanCard::validate(CardUseStruct &cardUse) const
 {
-	ServerPlayer *source = cardUse.from;
-
-	QString str = user_string;
-	if (user_string.contains("Slash") || user_string.contains("slash"))
-		str = "slash";
-	if (user_string.contains("Jink") || user_string.contains("jink"))
-		str = "jink";
-
-	if (source->isChained() && str == "jink") return nullptr;
-	if (!source->isChained() && str == "slash") return nullptr;
-
-	Card *c = Sanguosha->cloneCard(str);
-	if (!c) return nullptr;
-	c->setSkillName("jinxianwan");
-	c->deleteLater();
-	if (source->isLocked(c)) return nullptr;
-
-	Room *room = source->getRoom();
-	room->setPlayerChained(source);
-
-	if (source->isDead()) return nullptr;
-
-	return c;
+	return validateInResponse(cardUse.from);
 }
 
 const Card *JinXianwanCard::validateInResponse(ServerPlayer *user) const
 {
-	QString str = user_string;
-	if (user_string.contains("Slash") || user_string.contains("slash"))
-		str = "slash";
-	if (user_string.contains("Jink") || user_string.contains("jink"))
-		str = "jink";
+	if (user->isChained() && user_string == "jink") return nullptr;
+	if (!user->isChained() && user_string == "slash") return nullptr;
 
-	if (user->isChained() && str == "jink") return nullptr;
-	if (!user->isChained() && str == "slash") return nullptr;
-
-	Card *c = Sanguosha->cloneCard(str);
-	if (!c) return nullptr;
+	Card *c = Sanguosha->cloneCard(user_string);
 	c->setSkillName("jinxianwan");
 	c->deleteLater();
-
-	if (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE) {
-		if (user->isCardLimited(c, Card::MethodResponse))
-			return nullptr;
-	} else {
-		if (user->isLocked(c))
-			return nullptr;
-	}
-
 	Room *room = user->getRoom();
 	room->setPlayerChained(user);
-
-	if (user->isDead()) return nullptr;
-
 	return c;
 }
 
@@ -3664,6 +3524,7 @@ class JinXianwan : public ZeroCardViewAsSkill
 public:
 	JinXianwan() : ZeroCardViewAsSkill("jinxianwan")
 	{
+        setDialogInfo("juguan", "slash,jink");
 	}
 
 	bool isEnabledAtPlay(const Player *player) const
@@ -3673,30 +3534,24 @@ public:
 
 	bool isEnabledAtResponse(const Player *player, const QString &pattern) const
 	{
-		if (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE) return false;
-		if (pattern.contains("Jink") || pattern.contains("jink"))
-			return !player->isChained();
-		if (pattern.contains("Slash") || pattern.contains("slash"))
-			return player->isChained();
-		return false;
+		if (Sanguosha->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE) return false;
+		foreach (const Card *c, cardsPattern(player,pattern)) {
+			if(c->isKindOf("Jink")){
+				return !player->isChained();
+			}else if(c->isKindOf("Slash"))
+				return player->isChained();
+		}
+        return false;
 	}
 
 	const Card *viewAs() const
 	{
-		if (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE) {
-			JinXianwanCard *c = new JinXianwanCard;
-			c->setUserString(Sanguosha->currentRoomState()->getCurrentCardUsePattern());
-			return c;
-		}
-
-		Slash *slash = new Slash(Card::NoSuit, 0);
-		slash->deleteLater();
-		slash->setSkillName("jinxianwan");
-		if (slash->IsAvailable(Self)) {
-			JinXianwanCard *c = new JinXianwanCard;
-			c->setUserString("slash");
-			return c;
-		}
+        const Card *c = Self->tag.value(objectName()).value<const Card *>();
+        if (c) {
+            JinXianwanCard *card = new JinXianwanCard;
+			card->setUserString(c->objectName());
+            return card;
+        }
 		return nullptr;
 	}
 };

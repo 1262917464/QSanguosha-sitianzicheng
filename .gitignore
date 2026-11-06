@@ -18,7 +18,6 @@ QSanguosha.pro.user*
 QSanguosha.exe
 QSanguosha
 QSanguosha.app
-debugQSanguosha
 lib/jsoncpp.lib
 lib/lua.lib
 lib/breakpad.lib
@@ -56,14 +55,11 @@ src/util/build_id.h
 *.lastcodeanalysissucceeded
 *.ipch
 serverlist.log
-record/
 moc_*
 *.o
 .qmake.stash
 QSanguosha.gch
-font/
-image/
-Bin/
+build/
 resource/QSimpleUpdater/
 
 # Test project build output

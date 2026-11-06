@@ -1947,7 +1947,7 @@ zd_lanyinjiaTrVS = sgs.CreateViewAsSkill{
 		return dc
 	end,
 	enabled_at_response = function(self,player,pattern)
-		return string.find(pattern,"jink")
+		return self:cardPattern(player,pattern,"jink")
 		and player:getHandcardNum()+player:getHandPile():length()>0
 	end,
 	enabled_at_play = function(self,player)
@@ -2539,8 +2539,8 @@ wl_luanwu = sgs.CreateTrickCard{
 				x = p:distanceTo(ap)
 				if x<=d then sj:append(ap) end
 			end
-			d = room:askForUseSlashTo(p,sj,"wl_luanwu_slash:")
-			if d then else room:loseHp(p,1,false,source,"wl_luanwu") end
+			if room:askForUseSlashTo(p,sj,"wl_luanwu_slash:") then
+			else room:loseHp(p,1,false,source,"wl_luanwu") end
 		end
 	end
 }
@@ -2886,8 +2886,8 @@ WenheOnTrigger = sgs.CreateTriggerSkill{
 						local x = to:distanceTo(p)
 						if x<=log then sj:append(p) end
 					end
-					log = room:askForUseSlashTo(to,sj,"wl_luanwu_slash:")
-					if log then else room:loseHp(to) end
+					if room:askForUseSlashTo(to,sj,"wl_luanwu_slash:") then
+					else room:loseHp(to,1,true,nil,"wl_luanwu") end
 				end
 			end
 		elseif event==sgs.CardsMoveOneTime then
@@ -2991,7 +2991,7 @@ WenheOnTrigger = sgs.CreateTriggerSkill{
 					for _,to in sgs.qlist(ap)do
 						if to:getEquips():length()>func
 						then continue end
-						room:loseHp(to)
+						room:loseHp(to,1,true,nil,"wl_hengdaoyuema")
 						if to:isDead() or sj:isEmpty() then continue end
 						for _,id in sgs.qlist(sj)do
 							if InstallEquip(id,to,"wenheluanwu")
@@ -3005,7 +3005,7 @@ WenheOnTrigger = sgs.CreateTriggerSkill{
 					log.arg = "wl_pofuchenzhou"
 					log.arg2 = ":wl_pofuchenzhou"
 					room:sendLog(log)
-					room:loseHp(player)
+					room:loseHp(player,1,true,nil,"wl_pofuchenzhou")
 					if player:isDead() then return end
 					player:drawCards(3,"wl_pofuchenzhou")
 				end

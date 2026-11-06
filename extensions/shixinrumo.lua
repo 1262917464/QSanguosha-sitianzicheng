@@ -136,7 +136,7 @@ yimiehaivs = sgs.CreateViewAsSkill{
 	end,
 	enabled_at_response = function(self,player,pattern)
 		if sgs.Sanguosha:getCurrentCardUseReason()~=sgs.CardUseStruct_CARD_USE_REASON_RESPONSE then
-			return pattern=="slash"
+			return self:cardPattern(player,pattern,"slash")
 		end
 	end,
 	enabled_at_play = function(self,player)
@@ -1698,7 +1698,7 @@ manrenwangvs = sgs.CreateViewAsSkill{
 		return dc
 	end,
 	enabled_at_response = function(self,player,pattern)
-		return string.find(pattern,"peach") and player:hasTurn()
+		return self:cardPattern(player,pattern,"peach") and player:hasTurn()
 		and player:getMark("manrenwangUse-Clear")<1
 	end,
 	enabled_at_play = function(self,player)
@@ -3080,7 +3080,7 @@ sgs.LoadTranslationTable {
 	["chenxiezhong"] = "挟众",
 	[":chenxiezhong"] = "准备阶段，你可以令X名角色选择一项（X为角色数的一半，向上取整）：摸两张牌，失去1点体力；将两张牌当做【杀】使用。然后你可以令另一名角色执行两次选择次数最多的一项。",
 	["chenqishi"] = "乞施",
-	[":chenqishi"] = "契定技，结束阶段，你可以从本回合置入弃牌堆的牌中获得至多5张其他角色置入的牌，然后跳过你的下一个弃牌阶段。",
+	[":chenqishi"] = "契定技，结束阶段，你可以从本回合置入弃牌堆的牌中获得至多5张其他角色置入的牌，然后跳过你的下一个摸牌阶段。",
 	[":chenqishi1"] = "锁定技，结束阶段，你从本回合置入弃牌堆的牌中获得至多5张其他角色置入的牌，然后跳过你的下一个摸牌阶段。",
 	["chenxiezhong0"] = "你可以发动“挟众”选择半数角色",
 	["chenxiezhong1"] = "挟众：你可以将两张牌当【杀】使用，或者摸两张牌并失去1点体力",
@@ -3333,23 +3333,21 @@ tanzezhuCard = sgs.CreateSkillCard{
 }
 tanzezhuvs = sgs.CreateViewAsSkill{
 	name = "tanzezhu",
-	response_pattern = "@@tanzezhu",
 	view_as = function(self,cards)
 		local dc = dummyCard("slash","tanzezhu")
 		dc:addSubcards(sgs.Self:getHandcards())
-		if dc:isAvailable(sgs.Self) then
+		if sgs.Sanguosha:getCurrentCardUsePattern()~="" or dc:isAvailable(sgs.Self) then
 			dc = tanzezhuCard:clone()
 			dc:addSubcards(sgs.Self:getHandcards())
 			return dc
 		end
 	end,
 	enabled_at_response = function(self,player,pattern)
-		if pattern=="@@tanzezhu" then return true end
 		for i,p in sgs.qlist(player:getAliveSiblings())do
 			if p:getHandcardNum()>player:getHandcardNum()
 			then return false end
 		end
-		return string.find(pattern,"slash")
+		return self:cardPattern(player,pattern,"slash")
 		and sgs.Sanguosha:getCurrentCardUseReason()~=sgs.CardUseStruct_CARD_USE_REASON_RESPONSE
 	end,
 	enabled_at_play = function(self,player)
@@ -3436,7 +3434,7 @@ tanxiace = sgs.CreateTriggerSkill{
 		end
 	end,
 }
-tan_chengong:addSkill(tanleixun)
+tan_chengong:addSkill(tanxiace)
 tanxiacebf = sgs.CreateCardLimitSkill{
 	name = "#tanxiacebf",
 	limit_list = function(self,player)
@@ -4014,10 +4012,8 @@ tanchangzuivs = sgs.CreateViewAsSkill{
 		return dc
 	end,
 	enabled_at_response = function(self,player,pattern)
-		if string.sub(pattern,1,1)=="." or string.sub(pattern,1,1)=="@"
-		or sgs.Sanguosha:getCurrentCardUseReason()==sgs.CardUseStruct_CARD_USE_REASON_RESPONSE
-		then return end
-		return string.find(pattern,"analeptic")
+		if sgs.Sanguosha:getCurrentCardUseReason()==sgs.CardUseStruct_CARD_USE_REASON_RESPONSE then return end
+		return self:cardPattern(player,pattern,"analeptic")
 	end,
 	enabled_at_play = function(self,player)
 		return sgs.Analeptic_IsAvailable(player)

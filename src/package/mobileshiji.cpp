@@ -1005,14 +1005,11 @@ public:
 
 MobileZhiMiewuCard::MobileZhiMiewuCard()
 {
-    mute = true;
-    will_throw = false;
-    handling_method = Card::MethodNone;
 }
 
 bool MobileZhiMiewuCard::targetFilter(const QList<const Player*> &targets, const Player*to_select, const Player*Self) const
 {
-	Card*card = Sanguosha->cloneCard(user_string.split("+").first());
+	Card*card = Sanguosha->cloneCard(user_string);
 	if (card) {
 		card->addSubcards(subcards);
 		card->setSkillName("mobilezhimiewu");
@@ -1035,17 +1032,16 @@ bool MobileZhiMiewuCard::targetFilter(const QList<const Player*> &targets, const
 
 bool MobileZhiMiewuCard::targetFixed() const
 {
-	if (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE)
+	if (Sanguosha->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE)
 		return true;
-	Card*card = Sanguosha->cloneCard(user_string.split("+").first());
+	Card*card = Sanguosha->cloneCard(user_string);
 	if (card) {
 		card->deleteLater();
 		return card->targetFixed();
 	}
 
 	const Card*_card = Self->tag.value("mobilezhimiewu").value<const Card*>();
-	if (_card == nullptr)
-		return false;
+	if (_card == nullptr) return false;
 
 	card = Sanguosha->cloneCard(_card);
 	card->deleteLater();
@@ -1054,7 +1050,7 @@ bool MobileZhiMiewuCard::targetFixed() const
 
 bool MobileZhiMiewuCard::targetsFeasible(const QList<const Player*> &targets, const Player*Self) const
 {
-	Card*card = Sanguosha->cloneCard(user_string.split("+").first());
+	Card*card = Sanguosha->cloneCard(user_string);
 	if (card) {
 		card->addSubcards(subcards);
 		card->setSkillName("mobilezhimiewu");
@@ -1064,8 +1060,7 @@ bool MobileZhiMiewuCard::targetsFeasible(const QList<const Player*> &targets, co
 	}
 
     const Card*_card = Self->tag.value("mobilezhimiewu").value<const Card*>();
-    if (_card == nullptr)
-        return false;
+    if (_card == nullptr) return false;
 
     card = Sanguosha->cloneCard(_card);
     card->setCanRecast(false);
@@ -1077,31 +1072,7 @@ bool MobileZhiMiewuCard::targetsFeasible(const QList<const Player*> &targets, co
 
 const Card*MobileZhiMiewuCard::validate(CardUseStruct &card_use) const
 {
-    ServerPlayer*player = card_use.from;
-    player->loseMark("&mobilezhiwuku");
-    Room*room = player->getRoom();
-    room->addPlayerMark(player, "mobilezhimiewu-Clear");
-
-    QString to_yizan = user_string;
-
-    if ((user_string.contains("slash") || user_string.contains("Slash")) &&
-            Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE) {
-        QStringList guhuo_list = Sanguosha->getSlashNames();
-        if (guhuo_list.isEmpty())
-            guhuo_list << "slash";
-        to_yizan = room->askForChoice(player, "mobilezhimiewu_slash", guhuo_list.join("+"));
-    }
-
-    const Card*card = Sanguosha->getCard(subcards.first());
-    if (to_yizan == "normal_slash")
-        to_yizan = "slash";
-
-    Card*use_card = Sanguosha->cloneCard(to_yizan, card->getSuit(), card->getNumber());
-    use_card->setSkillName("mobilezhimiewu");
-    use_card->addSubcards(getSubcards());
-    room->setCardFlag(use_card, "mobilezhimiewu");
-	use_card->deleteLater();
-    return use_card;
+    return validateInResponse(card_use.from);
 }
 
 const Card*MobileZhiMiewuCard::validateInResponse(ServerPlayer*player) const
@@ -1110,26 +1081,7 @@ const Card*MobileZhiMiewuCard::validateInResponse(ServerPlayer*player) const
     Room*room = player->getRoom();
     room->addPlayerMark(player, "mobilezhimiewu-Clear");
 
-    QString to_yizan;
-    if (user_string == "peach+analeptic") {
-        QStringList guhuo_list;
-        guhuo_list << "peach";
-        if (Sanguosha->hasCard("analeptic"))
-            guhuo_list << "analeptic";
-        to_yizan = room->askForChoice(player, "mobilezhimiewu_saveself", guhuo_list.join("+"));
-    } else if (user_string == "slash") {
-        QStringList guhuo_list = Sanguosha->getSlashNames();
-        if (guhuo_list.isEmpty())
-            guhuo_list << "slash";
-        to_yizan = room->askForChoice(player, "mobilezhimiewu_slash", guhuo_list.join("+"));
-    } else
-        to_yizan = user_string;
-
-    const Card*card = Sanguosha->getCard(subcards.first());
-    if (to_yizan == "normal_slash")
-        to_yizan = "slash";
-
-    Card*use_card = Sanguosha->cloneCard(to_yizan, card->getSuit(), card->getNumber());
+    Card*use_card = Sanguosha->cloneCard(user_string, getSuit(), getNumber());
     use_card->setSkillName("mobilezhimiewu");
     use_card->addSubcards(getSubcards());
     room->setCardFlag(use_card, "mobilezhimiewu");
@@ -1147,55 +1099,28 @@ public:
 
     bool isEnabledAtPlay(const Player*player) const
     {
-        if (!player->hasTurn()) return false;
-        return player->getMark("&mobilezhiwuku") > 0 && player->getMark("mobilezhimiewu-Clear") <= 0;
+        return player->hasTurn()&&player->getMark("&mobilezhiwuku") > 0 && player->getMark("mobilezhimiewu-Clear") <= 0;
     }
 
     bool isEnabledAtResponse(const Player*player, const QString &pattern) const
     {
-        if (!player->hasTurn()) return false;
-        if (player->getMark("&mobilezhiwuku") <= 0 || player->getMark("mobilezhimiewu-Clear") > 0) return false;
-        if (pattern.startsWith(".") || pattern.startsWith("@")) return false;
-        if (pattern == "peach" && player->getMark("Global_PreventPeach") > 0) return false;
-        for (int i = 0; i < pattern.length(); i++) {
-            QChar ch = pattern[i];
-            if (ch.isUpper() || ch.isDigit()) return false; // This is an extremely dirty hack!! For we need to prevent patterns like 'BasicCard'
-        }
-        return true;
+        if (!isEnabledAtPlay(player)) return false;
+		foreach (const Card *c, cardsPattern(player,pattern)) {
+			if(c->getTypeId()<3) return true;
+		}
+        return false;
     }
 
-    bool isEnabledAtNullification(const ServerPlayer*player) const
+    bool viewFilter(const QList<const Card*> &selected, const Card*) const
     {
-        ServerPlayer*current = player->getRoom()->getCurrent();
-        if (!current || current->isDead() || current->getPhase() == Player::NotActive) return false;
-        return player->getMark("&mobilezhiwuku") > 0 && player->getMark("mobilezhimiewu-Clear") <= 0;
-    }
-
-    bool viewFilter(const QList<const Card*> &selected, const Card*to_select) const
-    {
-        if (Sanguosha->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE) {
-            if (Self->isCardLimited(to_select, Card::MethodResponse))
-                return false;
-        } else {
-            if (Self->isLocked(to_select))
-                return false;
-        }
         return selected.isEmpty();
     }
 
     const Card*viewAs(const QList<const Card*> &cards) const
     {
         if (cards.length() != 1) return nullptr;
-        if (Sanguosha->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE
-            || Sanguosha->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE) {
-            MobileZhiMiewuCard*card = new MobileZhiMiewuCard;
-            card->setUserString(Sanguosha->getCurrentCardUsePattern());
-            card->addSubcards(cards);
-            return card;
-        }
-
         const Card*c = Self->tag.value("mobilezhimiewu").value<const Card*>();
-        if (c && c->isAvailable(Self)) {
+        if (c) {
             MobileZhiMiewuCard*card = new MobileZhiMiewuCard;
             card->setUserString(c->objectName());
             card->addSubcards(cards);
@@ -1831,10 +1756,10 @@ public:
 
     bool isEnabledAtResponse(const Player*player, const QString &pattern) const
     {
-        if (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE)
+        if (Sanguosha->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE)
             return false;
         if (!hasWangling(player)) return false;
-        return pattern.contains("jink") || pattern.contains("Jink") || pattern.contains("slash") || pattern.contains("Slash");
+        return cardPattern(player,pattern,"Jink,Slash");
     }
 
     const Card*viewAs(const Card*originalCard) const
@@ -4394,7 +4319,7 @@ public:
 
     bool isEnabledAtResponse(const Player*, const QString &pattern) const
     {
-       return pattern.startsWith("@@mobileyanyajun") ;
+       return pattern.contains("@@mobileyanyajun");
     }
 
     const Card*viewAs(const Card*originalCard) const

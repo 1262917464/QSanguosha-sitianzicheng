@@ -213,8 +213,8 @@ public:
         propertys.insert(property_name);
     }
     unsigned int m_expectedReplySerial; // Suggest the acceptable serial number of an expected response.
-    bool m_isClientResponseReady; //Suggest whether a valid player's reponse has been received.
-    bool m_isWaitingReply; // Suggest if the server player is waiting for client's response.
+    bool m_isClientResponseReady = false; //Suggest whether a valid player's reponse has been received.
+    bool m_isWaitingReply = false; // Suggest if the server player is waiting for client's response.
     QVariant m_cheatArgs; // Store the cheat code received from client.
     QSanProtocol::CommandType m_expectedReplyCommand; // Store the command to be sent to the client.
     QVariant m_commandArgs; // Store the command args to be sent to the client.
@@ -239,18 +239,18 @@ protected:
     static const int S_NUM_SEMAPHORES;
 
 private:
-    ClientSocket *socket;
+    ClientSocket *socket = nullptr;
     //QList<const Card *> handcards;
     Room *room;
 	ServerPlayer *onsole_owner;
-    AI *ai;
+    AI *ai = nullptr;
     AI *trust_ai;
     QList<ServerPlayer *> victims;
-    Recorder *recorder;
+    Recorder *recorder = nullptr;
     QList<Phase> phases;
-    int _m_phases_index;
+    int _m_phases_index = NotActive;
     QList<PhaseStruct> _m_phases_state;
-    ServerPlayer *next;
+    ServerPlayer *next = nullptr;
     QStringList selected; // 3v3 mode use only
     QDateTime test_time;
     QString m_clientResponseString;

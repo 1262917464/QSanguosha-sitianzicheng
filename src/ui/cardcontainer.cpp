@@ -16,7 +16,7 @@ namespace {
 CardContainer::CardContainer()
 {
     setTransform(QTransform::fromTranslate(-kCardContainerSize.width() / 2,
-                                           -kCardContainerSize.height() / 2), true);
+											-kCardContainerSize.height() / 2), true);
     _m_boundingRect = QRectF(QPointF(0, 0), kCardContainerSize);
     setFlag(ItemIsFocusable);
     setFlag(ItemIsMovable);
@@ -43,17 +43,16 @@ void CardContainer::fillCards(QList<int> card_ids, QList<int> disabled_ids)
     if (card_ids.isEmpty() && items.isEmpty())
         return;
     QList<CardItem *> card_items;
-	if(!items.isEmpty()){
+	if(items.length()>0){
 		if(card_ids.isEmpty()){
 			card_items = items;
-			items.clear();
 		}else{
-			retained_stack.push(retained());
 			items_stack.push(items);
+			retained_stack.push(retained());
 			foreach(CardItem *item, items)
 				item->hide();
-			items.clear();
 		}
+		items.clear();
 	}
 
     close_button->hide();
@@ -82,7 +81,6 @@ void CardContainer::fillCards(QList<int> card_ids, QList<int> disabled_ids)
         } else {
             int half = (n + 1) / 2;
             qreal real_skip = whole_width / (half - 1);
-
             if (i < half) {
                 pos = pos1;
                 pos.setX(pos.x() + i * real_skip);
@@ -108,7 +106,7 @@ bool CardContainer::_addCardItems(QList<CardItem *> &, const CardsMoveStruct &)
 
 bool CardContainer::retained()
 {
-    return close_button != nullptr && close_button->isVisible();
+    return close_button && close_button->isVisible();
 }
 
 void CardContainer::setMainTitle(const QString &title)

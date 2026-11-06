@@ -137,7 +137,7 @@ kelqjunshenVS = sgs.CreateOneCardViewAsSkill{
 		return sgs.Slash_IsAvailable(player)
 	end,
 	enabled_at_response = function(self,player,pattern)
-		return pattern == "slash"
+		return self:cardPattern(player,pattern,"slash")
 	end
 }
 
@@ -312,7 +312,7 @@ kelqlizhongUse = sgs.CreateViewAsSkill{
 		return new_card
 	end,
 	enabled_at_response = function(self,player,pattern)
-		return pattern=="nullification"
+		return self:cardPattern(player,pattern,"nullification")
 	end,
 	enabled_at_play = function(self,player)
 		return false
@@ -357,7 +357,7 @@ kelqjuesuiUse = sgs.CreateViewAsSkill{
 		return new_card
 	end,
 	enabled_at_response = function(self,player,pattern)
-		return pattern=="slash"
+		return self:cardPattern(player,pattern,"slash")
 	end,
 	enabled_at_play = function(self,player)
 		return sgs.Slash_IsAvailable(player)
@@ -715,7 +715,7 @@ tywushengVS = sgs.CreateOneCardViewAsSkill{
 		return ("slash"):cardAvailable(player,"wusheng")
 	end,
 	enabled_at_response = function(self,player,pattern)
-		return string.find(pattern,"slash")
+		return self:cardPattern(player,pattern,"slash")
 	end
 }
 tywusheng = sgs.CreateTriggerSkill{
@@ -1605,15 +1605,15 @@ ty2chengshivs = sgs.CreateViewAsSkill{
 		return new_card
 	end,
 	enabled_at_response = function(self,player,pattern)
-		for _,p in sgs.list(player:getAliveSiblings())do
+		for _,p in sgs.qlist(player:getAliveSiblings())do
 			if p:getMark("&ty2chengshi+#"..player:objectName().."_lun")>0 then
-				return player:getCardCount()>0 and pattern:contains("slash")
+				return player:getCardCount()>0 and self:cardPattern(player,pattern"slash")
 				and sgs.Sanguosha:getCurrentCardUseReason()~=sgs.CardUseStruct_CARD_USE_REASON_RESPONSE
 			end
 		end
 	end,
 	enabled_at_play = function(self,player)
-		for _,p in sgs.list(player:getAliveSiblings())do
+		for _,p in sgs.qlist(player:getAliveSiblings())do
 			if p:getMark("&ty2chengshi+#"..player:objectName().."_lun")>0 then
 				return player:getCardCount()>0 and dummyCard():isAvailable(player)
 			end

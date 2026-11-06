@@ -1148,7 +1148,8 @@ public:
     }
 };
 
-JijiangViewAsSkill::JijiangViewAsSkill() : ZeroCardViewAsSkill("jijiang$")
+JijiangViewAsSkill::JijiangViewAsSkill()
+ : ZeroCardViewAsSkill("jijiang$")
 {
 }
 
@@ -1159,10 +1160,9 @@ bool JijiangViewAsSkill::isEnabledAtPlay(const Player *player) const
 
 bool JijiangViewAsSkill::isEnabledAtResponse(const Player *player, const QString &pattern) const
 {
-    return hasShuGenerals(player)
-        && (pattern.contains("slash") || pattern.contains("Slash") || pattern == "@jijiang")
-        && Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE
-        && !player->hasFlag("Global_JijiangFailed");
+	if(pattern == "@jijiang") return true;
+    return hasShuGenerals(player)&&cardPattern(player,pattern,"Slash")&&!player->hasFlag("Global_JijiangFailed")
+	&& Sanguosha->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE;
 }
 
 const Card *JijiangViewAsSkill::viewAs() const
@@ -1238,9 +1238,9 @@ public:
         return Slash::IsAvailable(player);
     }
 
-    bool isEnabledAtResponse(const Player *, const QString &pattern) const
+    bool isEnabledAtResponse(const Player *player, const QString &pattern) const
     {
-        return pattern.contains("slash") || pattern.contains("Slash");
+        return cardPattern(player,pattern,"Slash");
     }
 
     bool viewFilter(const Card *card) const
@@ -1422,28 +1422,14 @@ public:
     Longdan() : OneCardViewAsSkill("longdan")
     {
         response_or_use = true;
+        setDialogInfo("juguan", "slash,jink");
     }
 
     bool viewFilter(const Card *to_select) const
     {
-        const Card *card = to_select;
-
-        switch (Sanguosha->currentRoomState()->getCurrentCardUseReason()) {
-        case CardUseStruct::CARD_USE_REASON_PLAY: {
-            return card->isKindOf("Jink");
-        }
-        case CardUseStruct::CARD_USE_REASON_RESPONSE:
-        case CardUseStruct::CARD_USE_REASON_RESPONSE_USE: {
-            QString pattern = Sanguosha->currentRoomState()->getCurrentCardUsePattern();
-            if (pattern.contains("slash") || pattern.contains("Slash"))
-                return card->isKindOf("Jink");
-            else if (pattern == "jink")
-                return card->isKindOf("Slash");
-            return false;
-        }
-        default:
-            return false;
-        }
+        const Card*c = Self->tag[objectName()].value<const Card*>();
+		if(c&&c->isKindOf("Jink")) return to_select->isKindOf("Slash");
+		return to_select->isKindOf("Jink");
     }
 
     bool isEnabledAtPlay(const Player *player) const
@@ -1451,9 +1437,9 @@ public:
         return Slash::IsAvailable(player);
     }
 
-    bool isEnabledAtResponse(const Player *, const QString &pattern) const
+    bool isEnabledAtResponse(const Player *player, const QString &pattern) const
     {
-        return pattern == "jink" || pattern.contains("slash") || pattern.contains("Slash");
+        return cardPattern(player,pattern,"Jink,Slash");
     }
 
     const Card *viewAs(const Card *originalCard) const
@@ -1468,8 +1454,8 @@ public:
             slash->addSubcard(originalCard);
             slash->setSkillName(objectName());
             return slash;
-        } else
-            return nullptr;
+        }
+		return nullptr;
     }
 
     int getEffectIndex(const ServerPlayer *player, const Card *) const
@@ -2857,8 +2843,7 @@ public:
 
     bool isEnabledAtResponse(const Player *player, const QString &pattern) const
     {
-        return pattern.contains("peach") && player->getMark("Global_PreventPeach")<1
-            && !player->hasFlag("CurrentPlayer");
+        return cardPattern(player,pattern,"Peach") && !player->hasFlag("CurrentPlayer");
     }
 
     const Card *viewAs(const Card *originalCard) const

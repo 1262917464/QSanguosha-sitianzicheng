@@ -767,6 +767,7 @@ public:
     Jiuchi() : OneCardViewAsSkill("jiuchi")
     {
         filter_pattern = ".|spade|.|hand";
+        response_pattern = "Analeptic";
         response_or_use = true;
     }
 
@@ -775,16 +776,11 @@ public:
         return Analeptic::IsAvailable(player);
     }
 
-    bool isEnabledAtResponse(const Player *, const QString &pattern) const
-    {
-        return  pattern.contains("analeptic");
-    }
-
     const Card *viewAs(const Card *originalCard) const
     {
         Analeptic *analeptic = new Analeptic(originalCard->getSuit(), originalCard->getNumber());
         analeptic->setSkillName(objectName());
-        analeptic->addSubcard(originalCard->getId());
+        analeptic->addSubcard(originalCard);
         return analeptic;
     }
 };

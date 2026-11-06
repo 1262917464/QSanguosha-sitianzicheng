@@ -2886,34 +2886,24 @@ ny_tenth_fengying_skill.getTurnUseCard=function(self,inclusive)
 	end
 	if (not need) then return end
 
-	local names = self.player:getTag("ny_tenth_fengying"):toString():split("+")
-	if (not names) or (#names <= 0) then return end
-
-	for _,name in sgs.list(names)do
-		local c = sgs.Sanguosha:cloneCard(name)
-		c:addSubcard(need)
-		local mark = string.format("ny_tenth_fengying_%s-Clear", name)
-		if c and c:isAvailable(self.player)
-		and self:getCardsNum(c:getClassName())<1
-		and self.player:getMark(mark) == 0
-		then
-			--local dummy = self:aiUseCard(c)
-			local dummy = {isDummy=true,to=sgs.SPlayerList()}
-			self:useCardByClassName(c, dummy)
-
-			if dummy.card
-			and dummy.to
-			then
-				if c:canRecast()
-				and dummy.to:length()<1
-				then continue end
-				self.ny_tenth_fengying_to = dummy.to
-				sgs.ai_use_priority["#ny_tenth_fengying"] = sgs.ai_use_priority[c:getClassName()]
-				local card_str = string.format("#ny_tenth_fengying:%s:%s",need:getEffectiveId(), name)
-				return sgs.Card_Parse(card_str)
+    for _,m in ipairs(self.player:getMarkNames()) do
+        if string.find(m, "_ny_tenth_fengying") then
+			local ms = m:split("_")
+			local c = dummyCard(ms[1],"ny_tenth_fengying")
+			c:addSubcard(need)
+			if c:isAvailable(self.player)
+			and self:getCardsNum(c:getClassName())<1
+			and self.player:getMark(ms[1].."ny_tenth_fengyingBan-Clear")<1 then
+				local dummy = self:aiUseCard(c)
+				if dummy.card and dummy.to then
+					if c:canRecast() and dummy.to:length()<1 then continue end
+					self.ny_tenth_fengying_to = dummy.to
+					sgs.ai_use_priority["ny_tenth_fengying"] = sgs.ai_use_priority[c:getClassName()]
+					local card_str = string.format("#ny_tenth_fengying:%s:%s",need:getEffectiveId(), ms[1])
+					return sgs.Card_Parse(card_str)
+				end
 			end
 		end
-		if c then c:deleteLater() end
 	end
 end
 
@@ -2925,31 +2915,11 @@ end
 sgs.ai_use_priority.ny_tenth_fengying = 6
 
 sgs.ai_guhuo_card.ny_tenth_fengying = function(self,toname,class_name)
-	if sgs.Sanguosha:getCurrentCardUseReason() == sgs.CardUseStruct_CARD_USE_REASON_RESPONSE then return end
-	
-	local names = self.player:getTag("ny_tenth_fengying"):toString():split("+")
-	if (not names) or (#names <= 0) then return end
-
 	local cards = sgs.QList2Table(self.player:getHandcards())
 	self:sortByKeepValue(cards)
-	local need
 	for _,card in ipairs(cards) do
 		if card:getNumber() <= self.player:getMark("&ny_10th_jiao") then
-			need = card
-			break
-		end
-	end
-	if (not need) then return end
-
-	local pattern = toname
-	if string.find(pattern, "slash") then pattern = "slash" end
-
-	for _,name in ipairs(names) do
-		if string.find(name, pattern) then
-			local mark = string.format("ny_tenth_fengying_%s-Clear", name)
-			if self.player:getMark(mark) == 0 then
-				return string.format("#ny_tenth_fengying:%s:%s",need:getEffectiveId(), name)
-			end
+			return string.format("#ny_tenth_fengying:%s:%s",card:getEffectiveId(), toname)
 		end
 	end
 end
@@ -4098,8 +4068,8 @@ sgs.ai_card_intention.ny_tenth_miyun = -80
 
 --胆迎
 
-sgs.ai_cardsview_valuable.ny_10th_danyin = function(self,class_name,player)
-	if player:getMark("ny_10th_danyin-Clear") > 0 then return end
+sgs.ai_cardsview_valuable.ny_10th_danying = function(self,class_name,player)
+	if player:getMark("ny_10th_danying-Clear") > 0 then return end
 	local HandPile = sgs.QList2Table(player:getHandcards())
 	self:sortByKeepValue(HandPile)
 	local find = false
@@ -4111,14 +4081,14 @@ sgs.ai_cardsview_valuable.ny_10th_danyin = function(self,class_name,player)
 	local can_use = {["Slash"] = "slash", ["Jink"] = "jink"}
 	local name = can_use[class_name]
 	if not name then return end
-	return string.format("#ny_10th_danyin:.:%s", name)
+	return string.format("#ny_10th_danying:.:%s", name)
 end
 
-local ny_10th_danyin_skill = {}
-ny_10th_danyin_skill.name = "ny_10th_danyin"
-table.insert(sgs.ai_skills, ny_10th_danyin_skill)
-ny_10th_danyin_skill.getTurnUseCard = function(self)
-	if self.player:getMark("ny_10th_danyin-Clear") > 0 then return end
+local ny_10th_danying_skill = {}
+ny_10th_danying_skill.name = "ny_10th_danying"
+table.insert(sgs.ai_skills, ny_10th_danying_skill)
+ny_10th_danying_skill.getTurnUseCard = function(self)
+	if self.player:getMark("ny_10th_danying-Clear") > 0 then return end
 	local HandPile = sgs.QList2Table(self.player:getHandcards())
 	local find = false
 	for _,c in sgs.list(HandPile)do
@@ -4131,15 +4101,15 @@ ny_10th_danyin_skill.getTurnUseCard = function(self)
 	local usec = {isDummy=true,to=sgs.SPlayerList()}
 	self:useCardByClassName(card, usec)
 	if usec.card then
-		self.ny_10th_danyin_to = usec.to
-		local card_str = string.format("#ny_10th_danyin:.:%s", "slash")
+		self.ny_10th_danying_to = usec.to
+		local card_str = string.format("#ny_10th_danying:.:%s", "slash")
 		return sgs.Card_Parse(card_str)
 	end
 end
 
-sgs.ai_skill_use_func["#ny_10th_danyin"] = function(card, use, self)
+sgs.ai_skill_use_func["#ny_10th_danying"] = function(card, use, self)
 	use.card = card
-	if use.to then use.to = self.ny_10th_danyin_to end
+	if use.to then use.to = self.ny_10th_danying_to end
 end
 
 sgs.ai_use_priority.ny_tenth_miyun = sgs.ai_use_priority.Slash
@@ -4476,10 +4446,10 @@ sgs.ai_card_intention.NYTShuiyanqijun = 50
 
 --绝武
 
-local ny_tenth_jvewu_skill = {}
-ny_tenth_jvewu_skill.name = "ny_tenth_jvewu"
-table.insert(sgs.ai_skills, ny_tenth_jvewu_skill)
-ny_tenth_jvewu_skill.getTurnUseCard = function(self, inclusive)
+local ny_tenth_juewu_skill = {}
+ny_tenth_juewu_skill.name = "ny_tenth_juewu"
+table.insert(sgs.ai_skills, ny_tenth_juewu_skill)
+ny_tenth_juewu_skill.getTurnUseCard = function(self, inclusive)
 	local alls = sgs.QList2Table(self.player:getCards("he"))
 	self:sortByKeepValue(alls)
 	local cards = {}
@@ -4502,48 +4472,31 @@ ny_tenth_jvewu_skill.getTurnUseCard = function(self, inclusive)
 		end
 	end
 
-	local able = {}
+	local types = {"BasicCard","TrickCard"}
 	for _,name in ipairs(names) do
 		local card = sgs.Sanguosha:cloneCard(name)
-		card:deleteLater()
-		local mark = string.format("ny_tenth_jvewu_%s-Clear", card:objectName())
-		if card:isKindOf("Slash") then mark = "ny_tenth_jvewu_Slash-Clear" end
-		if self.player:getMark(mark) == 0 and card:isAvailable(self.player) then
-			table.insert(able, name)
-		end
-	end
-	if #able <= 0 then return end
-
-	for _,pattern in ipairs(able) do
-		local card = sgs.Sanguosha:cloneCard(pattern)
+		card:setSkillName("ny_tenth_juewu")
 		card:addSubcard(cards[1])
 		card:deleteLater()
-		local types = {"BasicCard","TrickCard"}
-		local dummy = {isDummy=true,to=sgs.SPlayerList()}
-		self["use"..types[card:getTypeId()]](self,card,dummy)
-		if dummy.card and dummy.to then
-			self.ny_tenth_jvewu_to = dummy.to
-			local card_str = string.format("#ny_tenth_jvewu:%s:%s",cards[1]:getEffectiveId(), pattern)
-			return sgs.Card_Parse(card_str)
+		local mark = string.format("ny_tenth_juewu_%s-Clear", card:objectName())
+		if card:isKindOf("Slash") then mark = "ny_tenth_juewu_slash-Clear" end
+		if self.player:getMark(mark) == 0 and card:isAvailable(self.player) then
+			local dummy = self:aiUseCard(card)
+			if dummy.card and dummy.to then
+				self.ny_tenth_juewu_to = dummy.to
+				local card_str = string.format("#ny_tenth_juewu:%s:%s",cards[1]:getEffectiveId(), name)
+				return sgs.Card_Parse(card_str)
+			end
 		end
 	end
-		
 end
 
-sgs.ai_skill_use_func["#ny_tenth_jvewu"] = function(card, use, self)
+sgs.ai_skill_use_func["#ny_tenth_juewu"] = function(card, use, self)
 	use.card = card
-	if use.to then use.to = self.ny_tenth_jvewu_to end
+	if use.to then use.to = self.ny_tenth_juewu_to end
 end
 
-sgs.ai_cardsview_valuable.ny_tenth_jvewu = function(self, class_name, player)
-	if self.player:isKongcheng() then return end
-	if self.player:getMark("ny_tenth_jvewu_Slash-Clear") > 0 then return end
-	if sgs.Sanguosha:getCurrentCardUseReason() == sgs.CardUseStruct_CARD_USE_REASON_RESPONSE then return end
-	local classname2objectname = {
-		["Slash"] = "slash", ["FireSlash"] = "fire_slash", ["ThunderSlash"] = "thunder_slash",
-	}
-	local name = classname2objectname[class_name]
-	if not name then return end
+sgs.ai_cardsview_valuable.ny_tenth_juewu = function(self, class_name, player)
 	for _,card in sgs.qlist(self.player:getHandcards()) do
 		if card:isKindOf(class_name) then return end
 	end
@@ -4551,12 +4504,12 @@ sgs.ai_cardsview_valuable.ny_tenth_jvewu = function(self, class_name, player)
 	self:sortByKeepValue(cards)
 	for _,card in ipairs(cards) do
 		if card:getNumber() == 2 then
-			return string.format("#ny_tenth_jvewu:%s:%s",card:getEffectiveId(), name)
+			return string.format("#ny_tenth_juewu:%s:%s",card:getEffectiveId(), class_name)
 		end
 	end
 end
 
-sgs.ai_use_priority.ny_tenth_jvewu = 7
+sgs.ai_use_priority.ny_tenth_juewu = 7
 
 --武佑
 
@@ -4776,16 +4729,16 @@ ny_10th_kongwu.getTurnUseCard = function(self, inclusive)
 		for i,p in ipairs(self.enemies) do
 			if self:doDisCard(p,"he") and p:getCardCount()>#ids/2 then
 				self.ny_10th_kongwu_to = dummy.to:at(0)
-				return sgs.Card_Parse("#ny_tenth_jvewu:"..table.concat(ids,"+"))
+				return sgs.Card_Parse("#ny_tenth_juewu:"..table.concat(ids,"+"))
 			end
 		end
 	else
-		local dc = dummyCard(nil,"ny_tenth_jvewu")
+		local dc = dummyCard(nil,"ny_tenth_juewu")
 		if dc:isAvailable(self.player) then
 			local dummy = self:aiUseCard(dc)
 			if dummy.card then
 				self.ny_10th_kongwu_to = dummy.to:at(0)
-				return sgs.Card_Parse("#ny_tenth_jvewu:"..table.concat(ids,"+")..":slash")
+				return sgs.Card_Parse("#ny_tenth_juewu:"..table.concat(ids,"+")..":slash")
 			end
 		end
 	end

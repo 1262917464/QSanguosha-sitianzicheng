@@ -222,7 +222,7 @@ ge_furan_use = sgs.CreateOneCardViewAsSkill{
 		return false
 	end,
 	enabled_at_response = function(self, player, pattern)
-		if string.find(pattern, "peach") then
+		if self:cardPattern(player,pattern,"peach") then
 			for _,p in sgs.qlist(player:getAliveSiblings()) do
 				if p:hasFlag("Global_Dying") and p:hasSkill("ge_furan") and not player:isYourFriend(p)
 				then return true end

@@ -1,5 +1,5 @@
 #include "gamerule.h"
-//#include "serverplayer.h"
+#include "serverinfostruct.h"
 #include "room.h"
 //#include "standard.h"
 //#include "maneuvering.h"
@@ -149,7 +149,7 @@ bool GameRule::trigger(TriggerEvent triggerEvent,Room *room,ServerPlayer *player
 				room->setPlayerProperty(p,"kingdom",room->askForKingdom(p,general->objectName() + "_ChooseKingdom")); 
 			if(p->getKingdom()=="demon")
 				room->setPlayerProperty(p,"kingdom",room->askForKingdom(p,"gamerule_demon"));
-			else if(p->getKingdom()=="god"&&Sanguosha->getBanPackages().contains("godlailailai")){
+			else if(p->getKingdom()=="god"&&ServerInfo.BanPackages.contains("godlailailai")){
 				if(p->getGeneralName()!="anjiang"&&!p->getGeneralName().startsWith("boss_")&&!room->getScenario())
 					room->setPlayerProperty(p,"kingdom",room->askForKingdom(p,"gamerule_god"));
 			}
@@ -248,7 +248,7 @@ bool GameRule::trigger(TriggerEvent triggerEvent,Room *room,ServerPlayer *player
 				foreach (QString to_gen,Sanguosha->spConvertPairs().values(p->getGeneralName())) {
 					if(Config.value("Banlist/Roles").toStringList().contains(to_gen)) continue;
 					const General *gen = Sanguosha->getGeneral(to_gen);
-					if(gen&&!Sanguosha->getBanPackages().contains(gen->getPackage()))
+					if(gen&&!ServerInfo.BanPackages.contains(gen->getPackage()))
 						choicelist << to_gen;
 				}
 				if(choicelist.isEmpty()) continue;/*
@@ -438,7 +438,7 @@ bool GameRule::trigger(TriggerEvent triggerEvent,Room *room,ServerPlayer *player
     }
     case ChangeSlash: {
 		CardUseStruct card_use = data.value<CardUseStruct>();
-		if(card_use.from->getKingdom()=="god"&&card_use.card->objectName()=="slash"&&!Sanguosha->getBanPackages().contains("godlailailai")){
+		if(card_use.from->getKingdom()=="god"&&card_use.card->objectName()=="slash"&&!ServerInfo.BanPackages.contains("godlailailai")){
 			Card *gs = Sanguosha->cloneCard("_god_slash");
 			gs->setSkillName("_god_effect");
 			gs->addSubcard(card_use.card);

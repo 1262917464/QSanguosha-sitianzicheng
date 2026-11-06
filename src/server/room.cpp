@@ -936,6 +936,7 @@ ServerPlayer*Room::getRaceResult(QList<ServerPlayer*> players, QSanProtocol::Com
 
 bool Room::doNotify(ServerPlayer*player, QSanProtocol::CommandType command, const QVariant&arg)
 {
+	//if(player->isOffline()) return false;
 	Packet packet(S_SRC_ROOM | S_TYPE_NOTIFICATION | S_DEST_CLIENT, command);
 	packet.setMessageBody(arg);
 	player->invoke(&packet);
@@ -2735,7 +2736,7 @@ void Room::notifyDebugAIValue(const char *who, const char *guess,
 	if (!owner) return;
 	JsonArray json;
 	json << (int)S_GAME_EVENT_DEBUG_AI_VALUE << QString(who) << QString(guess)
-	     << loyalist << renegade << deltaField << deltaValue;
+			<< loyalist << renegade << deltaField << deltaValue;
 	doNotify(owner, S_COMMAND_LOG_EVENT, json);
 }
 
@@ -2777,7 +2778,7 @@ void Room::aiBreakpoint(ServerPlayer *actor, int decisionType,
 	foreach (ServerPlayer *p, involved) names << p->objectName();
 	JsonArray json;
 	json << (int)S_GAME_EVENT_DEBUG_AI_BREAK << actor->objectName()
-	     << decisionType << QString(actionDesc) << QVariant::fromValue(names) << perspective;
+			<< decisionType << QString(actionDesc) << QVariant::fromValue(names) << perspective;
 	doNotify(owner, S_COMMAND_LOG_EVENT, json);
 
 	// 阻塞等待房主指令
@@ -4275,7 +4276,7 @@ void Room::damage(DamageStruct damage)
 				if (damage.from!=damage.to) addPlayerMark(damage.from, "damage_point_turn-Clear", damage.damage);
 				if (damage.from->getPhase()==Player::Play) addPlayerMark(damage.from, "damage_point_play_phase", damage.damage);
 			}else
-				doAnimate(1,"tablePile",damage.to->objectName());
+				doAnimate(1,".",damage.to->objectName());
 
 			thread->trigger(DamageDone, this, damage.to, data);
 			damage = data.value<DamageStruct>();
@@ -5857,12 +5858,8 @@ QString Room::askForKingdom(ServerPlayer*player, const QString&reason, QStringLi
 		const General*general = Sanguosha->getGeneral(new_reason);
 		if (general) kingdoms = general->getKingdoms().split("+");
 	}
-	if(kingdoms.isEmpty()||kingdoms.first().isEmpty()){
-		kingdoms = Sanguosha->getKingdoms();
-		//kingdoms.removeOne(player->getKingdom());
-		kingdoms.removeOne("demon");
-		kingdoms.removeOne("god");
-	}
+	if(kingdoms.isEmpty()||kingdoms.first().isEmpty())
+		kingdoms = Sanguosha->getKingdoms(true);
 	if (kingdoms.isEmpty()) return "god";
 	QString result = kingdoms.first();
 	AI*ai = player->getAI();

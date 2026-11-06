@@ -84,6 +84,8 @@ public:
     virtual bool isEnabledAtResponse(const Player *player, const QString &pattern) const;
     virtual bool isEnabledAtNullification(const ServerPlayer *player) const;
     static const ViewAsSkill *parseViewAsSkill(const Skill *skill);
+    bool cardPattern(const Player *player, const QString &pattern, const QString &class_name = "..") const;
+    QList<const Card *> cardsPattern(const Player *player, const QString &pattern) const;
 
     inline virtual bool isResponseOrUse() const
     {

@@ -535,28 +535,26 @@ function sgs.ai_cardneed.tianxiang(to,card,self)
 	and (getKnownCard(to,self.player,"heart",false)+getKnownCard(to,self.player,"spade",false))<2
 end
 
-
-sgs.ai_skill_choice.guhuo = function(self,choices)
-	local yuji = self.room:findPlayerBySkillName("guhuo")
-	if not self:isEnemy(yuji) then return "noquestion" end
+sgs.ai_skill_choice.guhuo = function(self,choices,data)
+	local yuji = self.room:findPlayerByObjectName(data:toString():split(":")[1])
+	if self:isFriend(yuji) then return "noquestion" end
 	local guhuoname = self.room:getTag("GuhuoType"):toString()
-	if guhuoname=="peach+analeptic" then guhuoname = "peach" end
-	if guhuoname=="normal_slash" then guhuoname = "slash" end
 	local guhuocard = dummyCard(guhuoname)
 	local guhuotype = guhuocard:getClassName()
-	if guhuotype and self:getRestCardsNum(guhuotype,yuji)==0 and self.player:getHp()>0 then return "question" end
-	if guhuotype and guhuotype=="AmazingGrace" then return "noquestion" end
-	if self.player:hasSkill("hunzi") and self.player:getMark("hunzi")==0 and math.random(1,15)~=1 then return "noquestion" end
-	if guhuotype:match("Slash") then
-		if yuji:getState()~="robot" and math.random(1,8)==1 then return "question" end
+	if self.player:getHp()>0 and self:getRestCardsNum(guhuotype,yuji)<1 then return "question" end
+	if guhuotype=="AmazingGrace" then return "noquestion" end
+	if self.player:hasSkill("hunzi") and self.player:getMark("hunzi")<1
+	and math.random(15)~=1 then return "noquestion" end
+	if guhuoname:match("slash") then
+		if yuji:getState()~="robot" and math.random(8)==1 then return "question" end
 		if not self:hasCrossbowEffect(yuji) then return "noquestion" end
 	end
-	local x = 5
-	if guhuoname=="peach" or guhuoname=="ex_nihilo" then
+	local x = 4
+	if guhuocard:targetFixed() and not guhuocard:isDamageCard() then
 		x = 2
-		if getKnownCard(yuji,self.player,guhuotype,false)>0 then x = x*3 end
+		if getKnownCard(yuji,self.player,guhuotype,false)>0 then x = x*2 end
 	end
-	return math.random(1,x)==1 and "question" or "noquestion"
+	return math.random(x)==1 and "question" or "noquestion"
 end
 
 local guhuo_skill = {}

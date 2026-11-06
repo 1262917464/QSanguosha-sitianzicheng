@@ -295,23 +295,14 @@ public:
 		return Slash::IsAvailable(player);
 	}
 
-	bool isEnabledAtResponse(const Player *, const QString &pattern) const
+	bool isEnabledAtResponse(const Player *player, const QString &pattern) const
 	{
-		return pattern.contains("slash") || pattern.contains("Slash");
+        return cardPattern(player,pattern,"Slash");
 	}
 
 	bool viewFilter(const Card *card) const
 	{
-		if (!card->isRed())
-			return false;
-
-		if (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_PLAY) {
-			Slash *slash = new Slash(Card::SuitToBeDecided, -1);
-			slash->addSubcard(card->getEffectiveId());
-			slash->deleteLater();
-			return slash->isAvailable(Self);
-		}
-		return true;
+		return card->isRed();
 	}
 
 	const Card *viewAs(const Card *originalCard) const
@@ -1968,11 +1959,13 @@ public:
 	}
 };
 
-TenyearChunlaoCard::TenyearChunlaoCard(QString tenyearchunlao) : tenyearchunlao(tenyearchunlao)
+TenyearChunlaoCard::TenyearChunlaoCard(QString tenyearchunlao)
+ : tenyearchunlao(tenyearchunlao)
 {
 	will_throw = false;
 	target_fixed = true;
 	handling_method = Card::MethodNone;
+	m_skillName = tenyearchunlao;
 }
 
 void TenyearChunlaoCard::use(Room *, ServerPlayer *source, QList<ServerPlayer *> &) const
@@ -1980,26 +1973,24 @@ void TenyearChunlaoCard::use(Room *, ServerPlayer *source, QList<ServerPlayer *>
 	source->addToPile("wine", this);
 }
 
-TenyearChunlaoWineCard::TenyearChunlaoWineCard(QString tenyearchunlao) : tenyearchunlao(tenyearchunlao)
+TenyearChunlaoWineCard::TenyearChunlaoWineCard(QString tenyearchunlao)
+ : tenyearchunlao(tenyearchunlao)
 {
-	m_skillName = tenyearchunlao;
 	target_fixed = true;
 	will_throw = false;
 	handling_method = Card::MethodNone;
+	m_skillName = tenyearchunlao;
 }
 
 void TenyearChunlaoWineCard::use(Room *room, ServerPlayer *source, QList<ServerPlayer *> &) const
 {
 	ServerPlayer *who = room->getCurrentDyingPlayer();
-	if (!who) return;
-
-	if (subcards.length() != 0) {
+	if (who&&subcards.length() != 0) {
 		room->throwCard(subcards, CardMoveReason(CardMoveReason::S_REASON_REMOVE_FROM_PILE, source->objectName(), tenyearchunlao, ""), nullptr);
 		Analeptic *analeptic = new Analeptic(Card::NoSuit, 0);
 		analeptic->setSkillName("_" + tenyearchunlao);
 		room->useCard(CardUseStruct(analeptic, who, who, false));
 		analeptic->deleteLater();
-
 		const Card *card = Sanguosha->getCard(getSubcards().first());
 		if (card->getClassName() == "FireSlash")
 			room->recover(source, RecoverStruct(tenyearchunlao, source));
@@ -2011,7 +2002,8 @@ void TenyearChunlaoWineCard::use(Room *room, ServerPlayer *source, QList<ServerP
 class TenyearChunlaoViewAsSkill : public ViewAsSkill
 {
 public:
-	TenyearChunlaoViewAsSkill(const QString &tenyearchunlao) : ViewAsSkill(tenyearchunlao), tenyearchunlao(tenyearchunlao)
+	TenyearChunlaoViewAsSkill(const QString &tenyearchunlao)
+	: ViewAsSkill(tenyearchunlao), tenyearchunlao(tenyearchunlao)
 	{
 		expand_pile = "wine";
 	}
@@ -2023,36 +2015,30 @@ public:
 
 	bool isEnabledAtResponse(const Player *player, const QString &pattern) const
 	{
-		return pattern == "@@" + tenyearchunlao
-			|| (pattern.contains("peach") && !player->getPile("wine").isEmpty());
+		if(pattern == "@@" + tenyearchunlao) return true;
+		return !player->getPile("wine").isEmpty()&&cardPattern(player,pattern,"Peach");
 	}
 
 	bool viewFilter(const QList<const Card *> &selected, const Card *to_select) const
 	{
-		QString pattern = Sanguosha->currentRoomState()->getCurrentCardUsePattern();
-		if (pattern == "@@" + tenyearchunlao)
-			return to_select->isKindOf("Slash");
-		else {
-			ExpPattern pattern(".|.|.|wine");
-			if (!pattern.match(Self, to_select)) return false;
-			return selected.length() == 0;
-		}
+		QString pattern = Sanguosha->getCurrentCardUsePattern();
+		if (pattern == "@@" + tenyearchunlao) return to_select->isKindOf("Slash");
+		return selected.isEmpty()&&Self->getPileName(to_select->getId())=="wine";
 	}
 
 	const Card *viewAs(const QList<const Card *> &cards) const
 	{
-		QString pattern = Sanguosha->currentRoomState()->getCurrentCardUsePattern();
+		QString pattern = Sanguosha->getCurrentCardUsePattern();
 		if (pattern == "@@" + tenyearchunlao) {
 			if (cards.length() == 0) return nullptr;
-
 			Card *acard = nullptr;
 			if (tenyearchunlao == "tenyearchunlao")
 				acard = new TenyearChunlaoCard;
 			else if (tenyearchunlao == "secondtenyearchunlao")
 				acard = new SecondTenyearChunlaoCard;
 			if (!acard) return nullptr;
-			acard->addSubcards(cards);
 			acard->setSkillName(tenyearchunlao);
+			acard->addSubcards(cards);
 			return acard;
 		} else {
 			if (cards.length() != 1) return nullptr;
@@ -2062,8 +2048,8 @@ public:
 			else if (tenyearchunlao == "secondtenyearchunlao")
 				wine = new SecondTenyearChunlaoWineCard;
 			if (!wine) return nullptr;
-			wine->addSubcards(cards);
 			wine->setSkillName(tenyearchunlao);
+			wine->addSubcards(cards);
 			return wine;
 		}
 	}
@@ -2102,10 +2088,10 @@ public:
 		return Slash::IsAvailable(player);
 	}
 
-	bool isEnabledAtResponse(const Player *, const QString &pattern) const
+	bool isEnabledAtResponse(const Player*player, const QString&pattern) const
 	{
-		return Sanguosha->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE
-			&& (pattern.contains("slash") || pattern.contains("Slash"));
+        if (Sanguosha->getCurrentCardUseReason() != CardUseStruct::CARD_USE_REASON_RESPONSE_USE) return false;
+        return cardPattern(player,pattern,"Slash");
 	}
 
 	const Card *viewAs(const Card *originalCard) const
@@ -5802,13 +5788,12 @@ void TenyearJiaozhaoCard::use(Room *room, ServerPlayer *source, QList<ServerPlay
 			if (source->distanceTo(p) == distance)
 				targets << p;
 		}
-		if (targets.isEmpty()) return;
 		target = room->askForPlayerChosen(source, targets, "tenyearjiaozhao", "@jiaozhao-target");
 		room->doAnimate(QSanProtocol::S_ANIMATE_INDICATE, source->objectName(), target->objectName());
 	}
 
-	QStringList alllist;
 	QList<int> ids;
+	QStringList alllist;
 	bool basic = source->getMark("tenyearjiaozhao_basic-Clear") > 0;
 	bool trick = source->getMark("tenyearjiaozhao_trick-Clear") > 0;
 	foreach(int id, Sanguosha->getRandomCards()) {
@@ -5821,7 +5806,7 @@ void TenyearJiaozhaoCard::use(Room *room, ServerPlayer *source, QList<ServerPlay
 		ids << id;
 	}
 	if (ids.isEmpty()) return;
-	room->broadcastSkillInvoke(getSkillName(),1);
+	room->broadcastSkillInvoke("tenyearjiaozhao",1);
 
 	room->fillAG(ids, target, QList<int>(), target, "tenyearjiaozhao");
 	int id = room->askForAG(target, ids, false, "tenyearjiaozhao");
@@ -5838,10 +5823,8 @@ void TenyearJiaozhaoCard::use(Room *room, ServerPlayer *source, QList<ServerPlay
 
 	room->setPlayerProperty(source, "tenyearjiaozhao_name", name);
 	if (card->isKindOf("BasicCard")) {
-		room->setPlayerProperty(source, "tenyearjiaozhao_basic_name", name);
 		room->setPlayerMark(source, "tenyearjiaozhao_basic-Clear", selfcardid + 1);
 	} else if (card->isKindOf("TrickCard")) {
-		room->setPlayerProperty(source, "tenyearjiaozhao_trick_name", name);
 		room->setPlayerMark(source, "tenyearjiaozhao_trick-Clear", selfcardid + 1);
 	}
 }
@@ -5861,7 +5844,8 @@ public:
 		if (choice.startsWith("use")) {
 			int basic = Self->getMark("tenyearjiaozhao_basic-Clear") - 1;
 			int trick = Self->getMark("tenyearjiaozhao_trick-Clear") - 1;
-			return to_select->getEffectiveId() == basic || to_select->getEffectiveId() == trick;
+			return to_select->getEffectiveId() == basic
+			|| to_select->getEffectiveId() == trick;
 		} else if (choice.startsWith("basic")) {
 			int basic = Self->getMark("tenyearjiaozhao_basic-Clear") - 1;
 			return to_select->getEffectiveId() == basic;
@@ -5874,77 +5858,18 @@ public:
 
 	const Card *viewAs(const Card *originalCard) const
 	{
-		if (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_PLAY) {
-			QString choice = Self->tag["tenyearjiaozhao"].toString();
-			if (choice == "show") {
-				TenyearJiaozhaoCard *card = new TenyearJiaozhaoCard;
-				card->addSubcard(originalCard);
-				return card;
-			} else if (choice.startsWith("use")) {
-				int basic = Self->getMark("tenyearjiaozhao_basic-Clear") - 1;
-				int trick = Self->getMark("tenyearjiaozhao_trick-Clear") - 1;
-				if (basic > -1) {
-					QString bname = Self->property("tenyearjiaozhao_basic_name").toString();
-					Card *use_card = Sanguosha->cloneCard(bname);
-					if (!use_card) return nullptr;
-					use_card->setCanRecast(false);
-					use_card->addSubcard(originalCard);
-					use_card->setSkillName("tenyearjiaozhao");
-					return use_card;
-				} else if (trick > -1) {
-					QString tname = Self->property("tenyearjiaozhao_trick_name").toString();
-					Card *use_card = Sanguosha->cloneCard(tname);
-					if (!use_card) return nullptr;
-					use_card->setCanRecast(false);
-					use_card->addSubcard(originalCard);
-					use_card->setSkillName("tenyearjiaozhao");
-					return use_card;
-				}
-			} else if (choice.startsWith("basic")) {
-				int basic = Self->getMark("tenyearjiaozhao_basic-Clear") - 1;
-				if (basic < 0) return nullptr;
-				QString bname = Self->property("tenyearjiaozhao_basic_name").toString();
-				Card *use_card = Sanguosha->cloneCard(bname);
-				if (!use_card) return nullptr;
-				use_card->setCanRecast(false);
-				use_card->addSubcard(originalCard);
-				use_card->setSkillName("tenyearjiaozhao");
-				return use_card;
-			} else if (choice.startsWith("trick")) {
-				int trick = Self->getMark("tenyearjiaozhao_trick-Clear") - 1;
-				if (trick < 0) return nullptr;
-				QString tname = Self->property("tenyearjiaozhao_trick_name").toString();
-				Card *use_card = Sanguosha->cloneCard(tname);
-				if (!use_card) return nullptr;
-				use_card->setCanRecast(false);
-				use_card->addSubcard(originalCard);
-				use_card->setSkillName("tenyearjiaozhao");
-				return use_card;
-			}
-		} else {
-			QString pattern = Sanguosha->getCurrentCardUsePattern();
-			if (pattern == "nullification") {
-				int trick = Self->getMark("tenyearjiaozhao_trick-Clear") - 1;
-				if (trick < 0) return nullptr;
-				QString tname = Self->property("tenyearjiaozhao_trick_name").toString();
-				if (tname != "nullification") return nullptr;
-				Card *use_card = Sanguosha->cloneCard(tname);
-				if (!use_card) return nullptr;
-				use_card->setCanRecast(false);
-				use_card->addSubcard(trick);
-				use_card->setSkillName("tenyearjiaozhao");
-				return use_card;
-			} else {
-				int basic = Self->getMark("tenyearjiaozhao_basic-Clear") - 1;
-				if (basic < 0) return nullptr;
-				QString bname = Self->property("tenyearjiaozhao_basic_name").toString();
-				Card *use_card = Sanguosha->cloneCard(bname);
-				if (!use_card) return nullptr;
-				use_card->setCanRecast(false);
-				use_card->addSubcard(basic);
-				use_card->setSkillName("tenyearjiaozhao");
-				return use_card;
-			}
+		if (Sanguosha->getCurrentCardUsePattern().isEmpty()&&Self->tag[objectName()].toString()=="show") {
+			TenyearJiaozhaoCard *card = new TenyearJiaozhaoCard;
+			card->addSubcard(originalCard);
+			return card;
+		}
+		QString tname = Self->property("tenyearjiaozhao_name").toString();
+		Card*use_card = Sanguosha->cloneCard(tname);
+		if (use_card){
+			use_card->setCanRecast(false);
+			use_card->setSkillName(objectName());
+			use_card->addSubcard(originalCard);
+			return use_card;
 		}
 		return nullptr;
 	}
@@ -5955,24 +5880,15 @@ public:
 		int level = player->property("tenyearjiaozhao_level").toInt();
 
 		if (level < 2 && player->hasUsed("JiaozhaoCard")) {
-			Card *use_card = nullptr;
-			QString bname = player->property("tenyearjiaozhao_basic_name").toString();
-			QString tname = player->property("tenyearjiaozhao_trick_name").toString();
-			int basic = player->getMark("tenyearjiaozhao_basic-Clear") - 1;
-			int trick = player->getMark("tenyearjiaozhao_trick-Clear") - 1;
-
-			if (!bname.isEmpty() && basic > -1) {
-				use_card = Sanguosha->cloneCard(bname);
-				if (!use_card) return false;
-				use_card->addSubcard(basic);
-			} else if (!tname.isEmpty() && trick > -1) {
-				use_card = Sanguosha->cloneCard(tname);
-				if (!use_card) return false;
-				use_card->addSubcard(trick);
+			QString tname = Self->property("tenyearjiaozhao_name").toString();
+			Card *use_card = Sanguosha->cloneCard(tname);
+			if (use_card->isKindOf("BasicCard")) {
+				use_card->addSubcard(player->getMark("tenyearjiaozhao_basic-Clear")-1);
+			} else {
+				use_card->addSubcard(player->getMark("tenyearjiaozhao_trick-Clear")-1);
 			}
-
-			use_card->setCanRecast(false);
 			use_card->setSkillName("tenyearjiaozhao");
+			use_card->setCanRecast(false);
 			use_card->deleteLater();
 			return use_card->isAvailable(player);
 		}
@@ -5981,40 +5897,16 @@ public:
 
 	bool isEnabledAtResponse(const Player *player, const QString &pattern) const
 	{
-		if (Sanguosha->currentRoomState()->getCurrentCardUseReason() != CardUseStruct::CARD_USE_REASON_RESPONSE_USE)
+		if (Sanguosha->getCurrentCardUseReason() != CardUseStruct::CARD_USE_REASON_RESPONSE_USE)
 			return false;
-		if (pattern.startsWith(".") || pattern.startsWith("@"))
-			return false;
-
-		QString bname = player->property("tenyearjiaozhao_basic_name").toString();
-		QString tname = player->property("tenyearjiaozhao_trick_name").toString();
-		if (bname.isEmpty() && tname.isEmpty()) return false;
-
-		int basic = player->getMark("tenyearjiaozhao_basic-Clear") - 1;
-		int trick = player->getMark("tenyearjiaozhao_trick-Clear") - 1;
-		if (!bname.isEmpty() && basic < 0) return false;
-		if (!tname.isEmpty() && trick < 0) return false;
-
-		if (pattern == "nullification")
-			return tname == "nullification";
-
-		int level = player->property("tenyearjiaozhao_level").toInt();
-		QString pattern_names = pattern;
-		if (pattern.contains("slash") || pattern.contains("Slash"))
-			pattern_names = Sanguosha->getSlashNames().join("+");
-		else if (pattern == "peach" && player->getMark("Global_PreventPeach") > 0)
-			return false;
-		else if (pattern == "peach+analeptic")
-			return level >= 2 && pattern_names.split("+").contains(bname);
-		return pattern_names.split("+").contains(bname);
-	}
-
-	bool isEnabledAtNullification(const ServerPlayer *player) const
-	{
-		QString tname = player->property("tenyearjiaozhao_trick_name").toString();
-		if (tname.isEmpty()) return false;
-		int trick = player->getMark("tenyearjiaozhao_trick-Clear") - 1;
-		return trick > -1 && tname == "nullification";
+		if (!player->hasUsed("JiaozhaoCard")) return false;
+		QString tname = player->property("tenyearjiaozhao_name").toString();
+		foreach (const Card*c,cardsPattern(player,pattern)) {
+			if(c->objectName()==tname){
+				return true;
+			}
+		}
+		return false;
 	}
 };
 
@@ -6038,8 +5930,7 @@ public:
 		PhaseChangeStruct change = data.value<PhaseChangeStruct>();
 		if (change.to == Player::NotActive) {
 			room->setPlayerMark(player, "ViewAsSkill_tenyearjiaozhaoEffect", 0);
-			room->setPlayerProperty(player, "tenyearjiaozhao_basic_name", "");
-			room->setPlayerProperty(player, "tenyearjiaozhao_trick_name", "");
+			room->setPlayerProperty(player, "tenyearjiaozhao_name", "");
 		}
 		return false;
 	}
@@ -6831,7 +6722,6 @@ const Card *TenyearXiansiSlashCard::validate(CardUseStruct &cardUse) const
 	Slash *slash = new Slash(Card::SuitToBeDecided, -1);
 	slash->setSkillName("_tenyearxiansi");
 	slash->deleteLater();
-
 	return slash;
 }
 
@@ -6851,22 +6741,19 @@ public:
 
 	bool isEnabledAtResponse(const Player *player, const QString &pattern) const
 	{
-		return (pattern.contains("slash") || pattern.contains("Slash"))
-			&& Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE
-			&& canSlashLiufeng(player);
+        if (Sanguosha->getCurrentCardUseReason()==CardUseStruct::CARD_USE_REASON_RESPONSE_USE) return false;
+        return canSlashLiufeng(player)&&cardPattern(player,pattern,"Slash");
 	}
 
 	bool viewFilter(const QList<const Card *> &selected, const Card *to_select) const
 	{
 		if (selected.length() >= 2)
 			return false;
-
 		foreach (const Player *p, Self->getAliveSiblings()) {
 			if (p->hasSkill("tenyearxiansi") && p->getPile("counter").length() > 1) {
 				return p->getPile("counter").contains(to_select->getId());
 			}
 		}
-
 		return false;
 	}
 

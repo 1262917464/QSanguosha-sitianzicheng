@@ -1990,14 +1990,9 @@ public:
     bool isEnabledAtResponse(const Player *player, const QString &pattern) const
     {
         if (Sanguosha->getCurrentCardUseReason() != CardUseStruct::CARD_USE_REASON_RESPONSE_USE) return false;
-		foreach (QString pn, pattern.split("+")) {
-			Card *c = Sanguosha->cloneCard(pn);
-			if(c){
-				c->deleteLater();
-				if(c->isKindOf("BasicCard")&&!c->isKindOf("Analeptic")){
-					return player->getCardCount()>0;
-				}
-			}
+		foreach (const Card *c, cardsPattern(player,pattern)) {
+			if(c->isKindOf("BasicCard")&&!c->isKindOf("Analeptic"))
+				return player->getCardCount()>0;
 		}
         return false;
     }

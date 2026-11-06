@@ -754,16 +754,7 @@ public:
 			has = player->getMark("ifanjieBf"+p->objectName())>0;
 			if(has) break;
 		}
-		if(!has) return false;
-		foreach(QString cn,pattern.split("+")){
-			Card*dc = Sanguosha->cloneCard(cn);
-			if(dc){
-				dc->deleteLater();
-				if(dc->getTypeId()>0)
-					return true;
-			}
-		}
-		return false;
+        return has&&player->hasTurn()&&cardPattern(player,pattern,"BasicCard");
 	}
 
 	bool isEnabledAtPlay(const Player *player) const
@@ -1122,13 +1113,9 @@ public:
 			if(has) break;
 		}
 		if(!has||player->hasFlag("ifsixiangFailed")) return false;
-		foreach(QString cn,pattern.split("+")){
-			Card*dc = Sanguosha->cloneCard(cn);
-			if(dc){
-				dc->deleteLater();
-				if(player->getMark(dc->getType()+"ifsixiangBan-Clear")<1)
-					return true;
-			}
+		foreach (const Card *c, cardsPattern(player,pattern)) {
+			if(player->getMark(c->getType()+"ifsixiangBan-Clear")<1)
+				return player->hasTurn();
 		}
 		return false;
 	}
@@ -1215,10 +1202,11 @@ public:
 
 	bool isEnabledAtResponse(const Player*player,const QString&pattern) const
 	{
-		if(!pattern.contains("slash")) return false;
-		foreach(const Player*p,player->getAliveSiblings()){
-			if(p->hasLordSkill("ifjizhi")&&p->getMark("ifjizhiBan-Clear")<1)
-				return true;
+		if(cardPattern(player,pattern,"Slash")){
+			foreach(const Player*p,player->getAliveSiblings()){
+				if(p->hasLordSkill("ifjizhi")&&p->getMark("ifjizhiBan-Clear")<1)
+					return true;
+			}
 		}
 		return false;
 	}
@@ -1353,11 +1341,13 @@ public:
 
 	bool isEnabledAtResponse(const Player*player,const QString&pattern) const
 	{
-		if(Sanguosha->getCurrentCardUseReason()!=CardUseStruct::CARD_USE_REASON_RESPONSE_USE
-		||!pattern.contains("slash")) return false;
-		foreach(const Card*h,player->getHandcards()){
-			if(h->isDamageCard()) continue;
-			return true;
+		if(Sanguosha->getCurrentCardUseReason()!=CardUseStruct::CARD_USE_REASON_RESPONSE_USE)
+			return false;
+		if(cardPattern(player,pattern,"Slash")){
+			foreach(const Card*h,player->getHandcards()){
+				if(h->isDamageCard()) continue;
+				return true;
+			}
 		}
 		return false;
 	}

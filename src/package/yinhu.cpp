@@ -1445,84 +1445,33 @@ YHBuqueCard::YHBuqueCard()
 
 bool YHBuqueCard::targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const
 {
-	if (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE) {
-		Card *card = Sanguosha->cloneCard(user_string.split("+").first());
-		if (card){
-			card->setCanRecast(false);
-			card->deleteLater();
-		}
-		return card && card->targetFilter(targets, to_select, Self);
-	} else if (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE) {
+	if (Sanguosha->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE) {
 		return false;
 	}
-
-	return false;
+	Card *card = Sanguosha->cloneCard(user_string.split("+")[0]);
+	if (card){
+		card->setCanRecast(false);
+		card->deleteLater();
+	}
+	return card && card->targetFilter(targets, to_select, Self);
 }
 
 bool YHBuqueCard::targetsFeasible(const QList<const Player *> &targets, const Player *Self) const
 {
-	if (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE) {
-		Card *card = Sanguosha->cloneCard(user_string.split("+").first());
+	if (Sanguosha->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE) {
+		Card *card = Sanguosha->cloneCard(user_string.split("+")[0]);
 		if (card){
 			card->setCanRecast(false);
 			card->deleteLater();
 		}
 		return card && card->targetsFeasible(targets, Self);
 	}
-
 	return true;
 }
 
 const Card *YHBuqueCard::validate(CardUseStruct &card_use) const
 {
-	ServerPlayer *source = card_use.from;
-	Room *room = source->getRoom();
-
-	LogMessage log;
-	log.type = "#InvokeSkill";
-	log.from = source;
-	log.arg = "yhbuque";
-	room->sendLog(log);
-	room->broadcastSkillInvoke("yhbuque");
-	room->notifySkillInvoked(source, "yhbuque");
-
-	QString tl = user_string;
-	if ((user_string.contains("slash") || user_string.contains("Slash")))
-		tl = "slash";
-
-	QList<int> ids, disable_ids, enable_ids;
-	foreach (int id, room->getDrawPile()) {
-		const Card *card = Sanguosha->getCard(id);
-		if (!card->hasFlag("visible")) continue;
-		if ((tl.isEmpty() && card->isKindOf("Slash") && Slash::IsAvailable(source)) ||
-				(tl.isEmpty() && card->isKindOf("Analeptic") && Analeptic::IsAvailable(source)) ||
-				(tl.isEmpty() && card->isAvailable(source)) || (!tl.isEmpty() && card->sameNameWith(tl)))
-			enable_ids << id;
-		else
-			disable_ids << id;
-		ids << id;
-	}
-
-	if (enable_ids.isEmpty()) {
-		room->setPlayerFlag(source, "Global_YHBuqueFailed");
-		return nullptr;
-	}
-
-	room->fillAG(ids, source, disable_ids, source, "yhbuque");
-	int id = room->askForAG(source, enable_ids, false, "yhbuque");
-	room->clearAG();
-
-	const Card *card = Sanguosha->getCard(id);
-	if (!tl.isEmpty() && !card->sameNameWith(tl)) return nullptr;
-
-	if (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_PLAY) {
-		room->setPlayerMark(source, "buqueCard", id + 1);
-		if (!room->askForUseCard(source, "@@yhbuque", "@yhbuque:" + card->objectName()))
-			room->setPlayerFlag(source, "Global_YHBuqueFailed");
-		return nullptr;
-	} else
-		return card;
-	return nullptr;
+	return validateInResponse(card_use.from);
 }
 
 const Card *YHBuqueCard::validateInResponse(ServerPlayer *source) const
@@ -1537,44 +1486,40 @@ const Card *YHBuqueCard::validateInResponse(ServerPlayer *source) const
 	room->broadcastSkillInvoke("yhbuque");
 	room->notifySkillInvoked(source, "yhbuque");
 
-	QString tl;
-	if (user_string == "peach+analeptic")
-		tl = "analeptic";
-	else if ((user_string.contains("slash") || user_string.contains("Slash")))
-		tl = "slash";
-	else
-		tl = user_string;
-
 	QList<int> ids, disable_ids, enable_ids;
 	foreach (int id, room->getDrawPile()) {
 		const Card *card = Sanguosha->getCard(id);
 		if (!card->hasFlag("visible")) continue;
 		ids << id;
-		if (card->sameNameWith(tl)) {
-			enable_ids << id;
-			continue;
+		if(user_string.isEmpty()){
+			if(card->isAvailable(source))
+				enable_ids << id;
+			else
+				disable_ids << id;
+		}else{
+            if(Sanguosha->matchPattern(user_string,source,card))
+				enable_ids << id;
+			else
+				disable_ids << id;
 		}
-		if (tl == "analeptic" && card->isKindOf("Peach")) {
-			enable_ids << id;
-			continue;
-		}
-		disable_ids << id;
 	}
 
-	if (enable_ids.isEmpty()) {
+	room->fillAG(ids, source, disable_ids, source, "yhbuque");
+	int id = room->askForAG(source, enable_ids, true, "yhbuque");
+	room->clearAG(source);
+	if (id<0) {
 		room->setPlayerFlag(source, "Global_YHBuqueFailed");
 		return nullptr;
 	}
 
-	room->fillAG(ids, nullptr, disable_ids, source, "yhbuque");
-	int id = room->askForAG(source, enable_ids, true, "yhbuque");
-	room->clearAG();
-
 	const Card *card = Sanguosha->getCard(id);
-	if (card->sameNameWith(tl) || (tl == "analeptic" && card->isKindOf("Peach")))
-		return card;
-
-	return nullptr;
+	if (user_string.isEmpty()) {
+		room->setPlayerMark(source, "buqueCard", id);
+		if (!room->askForUseCard(source, "@@yhbuque", "@yhbuque:" + card->objectName()))
+			room->setPlayerFlag(source, "Global_YHBuqueFailed");
+		return nullptr;
+	}
+	return card;
 }
 
 class YHBuqueVS : public ZeroCardViewAsSkill
@@ -1589,59 +1534,23 @@ public:
 		return !player->hasFlag("Global_YHBuqueFailed");
 	}
 
-	bool isEnabledAtNullification(const ServerPlayer *player) const
-	{
-		return !player->hasFlag("Global_YHBuqueFailed");
-	}
-
 	bool isEnabledAtResponse(const Player *player, const QString &pattern) const
 	{
-		if (pattern == "@@yhbuque") return true;
-		if (player->hasFlag("Global_YHBuqueFailed")) return false;
-		if (pattern == "peach" && player->getMark("Global_PreventPeach") > 0) return false;
-		if (pattern == "nullification") return true;
-
-		bool basic = false;
-		QStringList patterns = pattern.split("+");
-		foreach (QString name, patterns) {
-			name = name.toLower();
-			Card *card = Sanguosha->cloneCard(name);
-			if (!card) continue;
-			card->deleteLater();
-			if (card->isKindOf("BasicCard"))
-				basic = true;
-		}
-		if (!basic) {
-			patterns = pattern.split(",");
-			foreach (QString name, patterns) {
-				name = name.toLower();
-				Card *card = Sanguosha->cloneCard(name);
-				if (!card) continue;
-				card->deleteLater();
-				if (card->isKindOf("BasicCard"))
-					basic = true;
-			}
-		}
-		return basic;
+		if(pattern=="@@yhbuque") return true;
+		if(player->hasFlag("Global_YHBuqueFailed")) return false;
+		return cardPattern(player,pattern);
 	}
 
 	const Card *viewAs() const
 	{
-		if (Sanguosha->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE ||
-				Sanguosha->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE) {
-			QString pattern = Sanguosha->getCurrentCardUsePattern();
-			if (pattern == "@@yhbuque") {
-				int id = Self->getMark("buqueCard") - 1;
-				if (id < 0) return nullptr;
-				return Sanguosha->getCard(id);
-			} else {
-				YHBuqueCard *card = new YHBuqueCard;
-				card->setUserString(Sanguosha->getCurrentCardUsePattern());
-				return card;
-			}
+		QString pattern = Sanguosha->getCurrentCardUsePattern();
+		if (pattern == "@@yhbuque") {
+			return Sanguosha->getCard(Self->getMark("buqueCard"));
+		} else {
+			YHBuqueCard *card = new YHBuqueCard;
+			card->setUserString(pattern);
+			return card;
 		}
-		YHBuqueCard *card = new YHBuqueCard;
-		return card;
 	}
 };
 
@@ -3194,91 +3103,44 @@ YHYurenCard::YHYurenCard()
 
 bool YHYurenCard::targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const
 {
-	if (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE) {
-		Card *card = Sanguosha->cloneCard(user_string.split("+").first());
-		if (card){
-			card->setCanRecast(false);
-			card->deleteLater();
-		}
-		return card && card->targetFilter(targets, to_select, Self) && !Self->isProhibited(to_select, card, targets);
+	Card *card = Sanguosha->cloneCard(user_string.split("+").first());
+	if (card){
+		card->setCanRecast(false);
+		card->deleteLater();
 	}
-
-	const Card *card = Self->tag.value("yhyuren").value<const Card *>();
-	return card && card->targetFilter(targets, to_select, Self) && !Self->isProhibited(to_select, card, targets);
+	return card && card->targetFilter(targets, to_select, Self);
 }
 
 bool YHYurenCard::targetFixed() const
 {
-	if (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE) {
-		Card *card = Sanguosha->cloneCard(user_string.split("+").first());
-		if (card){
-			card->setCanRecast(false);
-			card->deleteLater();
-		}
-		return card && card->targetFixed();
+	Card *card = Sanguosha->cloneCard(user_string);
+	if (card){
+		card->setCanRecast(false);
+		card->deleteLater();
 	}
-
-	const Card *card = Self->tag.value("yhyuren").value<const Card *>();
 	return card && card->targetFixed();
 }
 
 bool YHYurenCard::targetsFeasible(const QList<const Player *> &targets, const Player *Self) const
 {
-	if (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE) {
-		Card *card = Sanguosha->cloneCard(user_string.split("+").first());
-		if (card){
-			card->setCanRecast(false);
-			card->deleteLater();
-		}
-		return card && card->targetsFeasible(targets, Self);
+	Card *card = Sanguosha->cloneCard(user_string);
+	if (card){
+		card->setCanRecast(false);
+		card->deleteLater();
 	}
-
-	const Card *card = Self->tag.value("yhyuren").value<const Card *>();
 	return card && card->targetsFeasible(targets, Self);
 }
 
 const Card *YHYurenCard::validate(CardUseStruct &card_use) const
 {
-	ServerPlayer *player = card_use.from;
-	Room *room = player->getRoom();
-
-	QString to_yizan = user_string;
-	if ((user_string.contains("slash") || user_string.contains("Slash")) && Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE) {
-		QStringList guhuo_list = Sanguosha->getSlashNames();
-		if (guhuo_list.isEmpty())
-			guhuo_list << "slash";
-		to_yizan = room->askForChoice(player, "yhyuren_slash", guhuo_list.join("+"));
-	}
-
-	Card *use_card = Sanguosha->cloneCard(to_yizan, Card::SuitToBeDecided, -1);
-	use_card->setSkillName("yhyuren");
-	use_card->addSubcards(getSubcards());
-	use_card->deleteLater();
-	return use_card;
+	return validateInResponse(card_use.from);
 }
 
-const Card *YHYurenCard::validateInResponse(ServerPlayer *player) const
+const Card *YHYurenCard::validateInResponse(ServerPlayer *) const
 {
-	Room *room = player->getRoom();
-
-	QString to_yizan;
-	if (user_string == "peach+analeptic") {
-		QStringList guhuo_list;
-		guhuo_list << "peach";
-		if (Sanguosha->hasCard("analeptic"))
-			guhuo_list << "analeptic";
-		to_yizan = room->askForChoice(player, "yhyuren_saveself", guhuo_list.join("+"));
-	} else if (user_string.contains("slash") || user_string.contains("Slash")) {
-		QStringList guhuo_list = Sanguosha->getSlashNames();
-		if (guhuo_list.isEmpty())
-			guhuo_list << "slash";
-		to_yizan = room->askForChoice(player, "yhyuren_slash", guhuo_list.join("+"));
-	} else
-		to_yizan = user_string;
-
-	Card *use_card = Sanguosha->cloneCard(to_yizan, Card::SuitToBeDecided, -1);
+	Card *use_card = Sanguosha->cloneCard(user_string);
 	use_card->setSkillName("yhyuren");
-	use_card->addSubcards(getSubcards());
+	use_card->addSubcards(subcards);
 	use_card->deleteLater();
 	return use_card;
 }
@@ -3300,44 +3162,18 @@ public:
 	bool isEnabledAtResponse(const Player *player, const QString &pattern) const
 	{
 		if (Sanguosha->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE) return false;
-		if (pattern.startsWith(".") || pattern.startsWith("@")) return false;
-		if (pattern == "peach" && player->getMark("Global_PreventPeach") > 0) return false;
-		QStringList patterns = pattern.split("+");
-		foreach (QString name, patterns) {
-			name = name.toLower();
-			Card *card = Sanguosha->cloneCard(name);
-			if (!card) continue;
-			card->deleteLater();
-			if (card->isKindOf("BasicCard"))
-				return true;
-		}
-		patterns = pattern.split(",");
-		foreach (QString name, patterns) {
-			name = name.toLower();
-			Card *card = Sanguosha->cloneCard(name);
-			if (!card) continue;
-			card->deleteLater();
-			if (card->isKindOf("BasicCard"))
-				return true;
-		}
-		return false;
+		return cardPattern(player,pattern,"BasicCard");
 	}
 
 	bool viewFilter(const Card *to_select) const
 	{
-		return to_select->isKindOf("Slash") && !Self->isLocked(to_select);
+		return to_select->isKindOf("Slash");
 	}
 
 	const Card *viewAs(const Card *card) const
 	{
-		if (Sanguosha->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE) {
-			YHYurenCard *c = new YHYurenCard;
-			c->setUserString(Sanguosha->getCurrentCardUsePattern());
-			c->addSubcard(card);
-			return c;
-		}
-		const Card *c = Self->tag.value("yhyuren").value<const Card *>();
-		if (c && c->isAvailable(Self)) {
+		const Card *c = Self->tag[objectName()].value<const Card *>();
+		if (c) {
 			YHYurenCard *cc = new YHYurenCard;
 			cc->setUserString(c->objectName());
 			cc->addSubcard(card);

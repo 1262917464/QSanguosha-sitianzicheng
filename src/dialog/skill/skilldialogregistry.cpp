@@ -12,37 +12,35 @@ QDialog *SkillDialogRegistry::dialogFor(const Skill *skill)
         return nullptr;
 
     const SkillDialogInfo &info = skill->dialogInfo();
-    const QString &t = info.type;
-    if (t.isEmpty())
+    if (info.type.isEmpty())
         return nullptr;
 
-    const QString &p = info.param;
     const QString name = skill->objectName();
 
-    if (t == "guhuo")
-        return GuhuoDialog::getInstance(name, p.contains("l"), p.contains("r"),
-            !p.startsWith("!"), p.contains("s"), p.contains("d"), p.contains("u"));
-    if (t == "juguan")
-        return JuguanDialog::getInstance(name, p);
-    if (t == "tiansuan")
-        return TiansuanDialog::getInstance(name, p);
-    if (t == "youlong")
+    if (info.type == "guhuo")
+        return GuhuoDialog::getInstance(name, info.param.contains("l"), info.param.contains("r"),
+            info.param.contains("s"), info.param.contains("d"), info.param.contains("u"));
+    if (info.type == "juguan")
+        return JuguanDialog::getInstance(name, info.param);
+    if (info.type == "tiansuan")
+        return TiansuanDialog::getInstance(name, info.param);
+    if (info.type == "youlong")
         return YoulongDialog::getInstance(name);
-    if (t == "shefu")
+    if (info.type == "shefu")
         return ShefuDialog::getInstance(name);
-    if (t == "caozhao")
+    if (info.type == "caozhao")
         return CaozhaoDialog::getInstance(name);
-    if (t == "taoluan")
+    if (info.type == "taoluan")
         return TaoluanDialog::getInstance(name);
-    if (t == "mobilejianying")
+    if (info.type == "mobilejianying")
         return MobileJianyingDialog::getInstance(name);
-    if (t == "huomo")
+    if (info.type == "huomo")
         return HuomoDialog::getInstance();
-    if (t == "weidi")
+    if (info.type == "weidi")
         return WeidiDialog::getInstance();
-    if (t == "pingjian")
+    if (info.type == "pingjian")
         return PingjianDialog::getInstance();
-    if (t == "huashen") {
+    if (info.type == "huashen") {
         // HuashenDialog 不按 objectName 索引(getInstance 无参形态);
         // 但原代码两个技能(huashen / olhuashen)各有独立的 static 实例,
         // 为保持「主 exe 行为零变化」,这里按 objectName 各缓存一个。
@@ -52,7 +50,7 @@ QDialog *SkillDialogRegistry::dialogFor(const Skill *skill)
         return cache.value(name);
     }
 
-    qWarning("SkillDialogRegistry: unknown dialog type '%s' for skill '%s'",
-        qPrintable(t), qPrintable(name));
+    qWarning("SkillDialogRegistry: unknown dialog type '%s' for skill '%s'", qPrintable(info.type), qPrintable(name));
     return nullptr;
 }
+

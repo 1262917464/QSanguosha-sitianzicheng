@@ -136,20 +136,17 @@ public:
 
     bool isEnabledAtResponse(const Player *player, const QString &pattern) const
     {
-        return pattern == "nullification" && player->getHandcardNum() > player->getHp();
+        if (pattern.contains("@")) return false;
+        return cardPattern(player,pattern,"Nullification")
+		&&player->getHandcardNum() > player->getHp();
     }
 
     const Card *viewAs(const Card *originalCard) const
     {
         Nullification *ncard = new Nullification(originalCard->getSuit(), originalCard->getNumber());
-        ncard->addSubcard(originalCard);
         ncard->setSkillName(objectName());
+        ncard->addSubcard(originalCard);
         return ncard;
-    }
-
-    bool isEnabledAtNullification(const ServerPlayer *player) const
-    {
-        return player->getHandcardNum() > player->getHp() && !player->getEquips().isEmpty();
     }
 };
 
@@ -1986,16 +1983,7 @@ class ZhaoxinViewAsSkill : public ZeroCardViewAsSkill
 public:
     ZhaoxinViewAsSkill() : ZeroCardViewAsSkill("zhaoxin")
     {
-    }
-
-    bool isEnabledAtPlay(const Player *) const
-    {
-        return false;
-    }
-
-    bool isEnabledAtResponse(const Player *player, const QString &pattern) const
-    {
-        return pattern == "@@zhaoxin" && Slash::IsAvailable(player);
+        response_pattern = "@@zhaoxin";
     }
 
     const Card *viewAs() const
@@ -2020,15 +2008,12 @@ public:
         if (simazhao->isKongcheng() || !Slash::IsAvailable(simazhao))
             return false;
 
-        QList<ServerPlayer *> targets;
-        foreach(ServerPlayer *p, room->getAllPlayers())
-            if (simazhao->canSlash(p))
-                targets << p;
-
-        if (targets.isEmpty())
-            return false;
-
-        room->askForUseCard(simazhao, "@@zhaoxin", "@zhaoxin");
+        foreach(ServerPlayer *p, room->getAllPlayers()){
+            if (simazhao->canSlash(p)){
+				room->askForUseCard(simazhao, "@@zhaoxin", "@zhaoxin");
+				break;
+			}
+		}
         return false;
     }
 };

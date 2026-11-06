@@ -1719,21 +1719,6 @@ kechengnianen_skill.getTurnUseCard = function(self, inclusive)
 	end
 end
 
-sgs.ai_skill_use_func["#kechengnianenCard"] = function(card, use, self)
-	if (self.player:getMark("&bannianen-Clear") == 0) then
-		local userstring = card:toString()
-		userstring = (userstring:split(":"))[4]
-		local kechengnianencard = sgs.Sanguosha:cloneCard(userstring, card:getSuit(), card:getNumber())
-		kechengnianencard:setSkillName("kechengnianen")
-		self:useBasicCard(kechengnianencard, use)
-		if not use.card then return end
-		use.card = card
-	end
-end
-
-sgs.ai_use_priority["kechengnianenCard"] = 9
-sgs.ai_use_value["kechengnianenCard"] = 9
-
 sgs.ai_cardsview["kechengnianen"] = function(self,class_name,player)
 	local handcards = self:addHandPile("he")
 	for _, c in sgs.list(handcards) do
@@ -1747,20 +1732,15 @@ sgs.ai_cardsview["kechengnianen"] = function(self,class_name,player)
 				local dc = dummyCard()
 				dc:setSkillName("kechengnianen")
 				dc:addSubcard(c)
-				if not player:isLocked(dc) then
-					return dc:toString()
-				end
+				return dc:toString()
 			end
 		end
 	end
-	local cn = patterns(class_name)
-	for _, c in ipairs(handcards) do
-		local dc = dummyCard(cn)
+	for _,c in ipairs(handcards) do
+		local dc = dummyCard(class_name)
 		dc:setSkillName("kechengnianen")
 		dc:addSubcard(c)
-		if not player:isLocked(dc) then
-			return dc:toString()
-		end
+		return dc:toString()
 	end
 end
 
@@ -1923,7 +1903,7 @@ end
 sgs.ai_cardsview["kechengjixiangex"] = function(self,class_name,player)
 	local cp = self.room:getCurrent()
 	local pn = patterns(class_name)
-	if not self:isEnemy(cp) and cp:getMark(pn.."kechengjixiang-Clear")<1 then
+	if not self:isEnemy(cp) and self.player:getMark("kechengjixiang_guhuo_remove_"..pn.."-Clear")<1 then
 		return "#kechengjixiangCard:.:"..pn
 	end
 end
@@ -2255,8 +2235,7 @@ kezhuanzhenfeng.name="kezhuanzhenfeng"
 table.insert(sgs.ai_skills,kezhuanzhenfeng)
 kezhuanzhenfeng.getTurnUseCard = function(self)
 	for _,p in sgs.list(zhuanJfNames(self.player))do
-		local dc = dummyCard(p)
-		dc:setSkillName("kezhuanzhenfeng")
+		local dc = dummyCard(p,"kezhuanzhenfeng")
 		if dc:isKindOf("Dongzhuxianji") and self.player:hasSkill("kezhuandingce",true)
 		and self:isWeak() or not dc:isAvailable(self.player) then continue end
 		local dummy = self:aiUseCard(dc)

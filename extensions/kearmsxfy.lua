@@ -136,17 +136,12 @@ kesxquedi = sgs.CreateOneCardViewAsSkill{
 	name = "kesxquedi",
 	response_or_use = true,
 	view_filter = function(self,card)
-		if not card:isKindOf("Slash") then return false end
-		local juedou = sgs.Sanguosha:cloneCard("duel")
-		juedou:addSubcard(card:getEffectiveId())
-		juedou:setSkillName("kesxquedi")
-		juedou:deleteLater()
-		return juedou:isAvailable(sgs.Self)
+		return card:isKindOf("Slash")
 	end,
 	view_as = function(self,card)
 		local juedou = sgs.Sanguosha:cloneCard("duel")
-		juedou:addSubcard(card:getId())
 		juedou:setSkillName("kesxquedi")
+		juedou:addSubcard(card)
 		return juedou
 	end,
 	enabled_at_play = function(self,player)
@@ -156,7 +151,7 @@ kesxquedi = sgs.CreateOneCardViewAsSkill{
 		return juedou:isAvailable(player)
 	end,
 	enabled_at_response = function(self,player,pattern)
-		return pattern:contains("duel")
+		return self:cardPattern(player,pattern,"duel")
 		and sgs.Sanguosha:getCurrentCardUseReason()~=sgs.CardUseStruct_CARD_USE_REASON_RESPONSE
 	end
 }
@@ -2346,9 +2341,8 @@ sxshuchen = sgs.CreateViewAsSkill{
 		end
 	end,
 	enabled_at_response = function(self,player,pattern)
-		return string.find(pattern,"peach")
-		and not player:hasFlag("CurrentPlayer")
-		and player:getHandcardNum()>player:getMaxCards()
+		return self:cardPattern(player,pattern,"peach")
+		and not player:hasFlag("CurrentPlayer") and player:getHandcardNum()>player:getMaxCards()
 	end,
 	enabled_at_play = function(self,player)
 		return not player:hasFlag("CurrentPlayer")
@@ -2472,7 +2466,7 @@ sxchengji = sgs.CreateViewAsSkill{
 		end
 	end,
 	enabled_at_response = function(self,player,pattern)
-		return string.find(pattern,"slash")
+		return self:cardPattern(player,pattern,"slash")
 		and player:getCardCount()>1
 	end,
 	enabled_at_play = function(self,player)
@@ -2487,6 +2481,7 @@ sxzhengnanvs = sgs.CreateViewAsSkill{
 	name = "sxzhengnan",
 	n = 1,
 	response_or_use = true,
+	response_pattern = "@@sxzhengnan",
 	view_filter = function(self,selected,to_select)
 		return to_select:isRed() and not to_select:isEquipped()
 	end,
@@ -2497,12 +2492,6 @@ sxzhengnanvs = sgs.CreateViewAsSkill{
 			dc:addSubcard(cards[1])
 			return dc
 		end
-	end,
-	enabled_at_response = function(self,player,pattern)
-		return string.find(pattern,"sxzhengnan")
-	end,
-	enabled_at_play = function(self,player)
-		return false
 	end,
 }
 sxzhengnan = sgs.CreateTriggerSkill{
@@ -2625,6 +2614,7 @@ sxhuituovs = sgs.CreateViewAsSkill{
 	name = "sxhuituo",
 	n = 4,
 	expand_pile = "#sxhuituo",
+	response_pattern = "@@sxhuituo",
 	view_filter = function(self,selected,to_select)
         return true
 	end,
@@ -2642,12 +2632,6 @@ sxhuituovs = sgs.CreateViewAsSkill{
 			end
 			return sc
 		end
-	end,
-	enabled_at_response = function(self,player,pattern)
-		return string.find(pattern,"sxhuituo")
-	end,
-	enabled_at_play = function(self,player)
-		return false
 	end,
 }
 sxhuituo = sgs.CreateTriggerSkill{
@@ -3698,7 +3682,7 @@ sxguijie = sgs.CreateViewAsSkill{
 		end
 	end,
 	enabled_at_response = function(self,player,pattern)
-		return string.find(pattern,"jink") and player:getCardCount()>1
+		return self:cardPattern(player,pattern,"jink") and player:getCardCount()>1
 	end,
 	enabled_at_play = function(self,player)
 		return false
@@ -4953,12 +4937,9 @@ sxzhitu = sgs.CreateViewAsSkill{
 			n = n+c:getNumber()
 		end
 		if #cards<2 or n~=13 then return end
-		local pattern = sgs.Sanguosha:getCurrentCardUsePattern()
-		if pattern=="" then
-			local c = sgs.Self:getTag("sxzhitu"):toCard()
-			if c then pattern = c:objectName() else return end
-		end
-		local sc = sgs.Sanguosha:cloneCard(pattern)
+		local c = sgs.Self:getTag("sxzhitu"):toCard()
+		if c==nil then return end
+		local sc = sgs.Sanguosha:cloneCard(c:objectName())
 		sc:setSkillName(self:objectName())
 		for _,c in sgs.list(cards)do
 			sc:addSubcard(c)
@@ -4966,9 +4947,10 @@ sxzhitu = sgs.CreateViewAsSkill{
 		return sc
 	end,
 	enabled_at_response = function(self,player,pattern)
-		if string.find(pattern,"@@") then return end
-		local dc = dummyCard(pattern)
-		return dc and dc:isNDTrick() and player:getCardCount()>1
+		if player:getCardCount()<2 then return end
+		for _,c in sgs.qlist(self:cardsPattern(player,pattern))do
+			if c:isNDTrick() then return true end
+		end
 	end,
 	enabled_at_play = function(self,player)
 		return player:getCardCount()>1
@@ -6192,13 +6174,11 @@ sxpingjianvs = sgs.CreateViewAsSkill{
 		end
 	end,
 	enabled_at_response = function(self,player,pattern)
-		if string.sub(pattern,1,1)=="." or string.sub(pattern,1,1)=="@" or player:isKongcheng()
-		or sgs.Sanguosha:getCurrentCardUseReason()==sgs.CardUseStruct_CARD_USE_REASON_RESPONSE
-		then return end
-		for _,id in sgs.qlist(player:getPile("sxfangke"))do
-			local c = sgs.Sanguosha:getCard(id)
-			for _,cn in sgs.list(pattern:split("+"))do
-				if c:objectName():contains(cn)
+		if sgs.Sanguosha:getCurrentCardUseReason()==sgs.CardUseStruct_CARD_USE_REASON_RESPONSE
+		or player:isKongcheng() then return end
+		for _,dc in sgs.list(self:cardsPattern(player,pattern))do
+			for _,id in sgs.qlist(player:getPile("sxfangke"))do
+				if sgs.Sanguosha:getCard(id):sameNameWith(dc)
 				then return true end
 			end
 		end
@@ -6341,7 +6321,7 @@ sxfushivs = sgs.CreateViewAsSkill{
 		end
 	end,
 	enabled_at_response = function(self,player,pattern)
-		return pattern:contains("slash")
+		return self:cardPattern(player,pattern,"slash")
 	end,
 	enabled_at_play = function(self,player)
 		return sgs.Slash_IsAvailable(player)
@@ -7074,23 +7054,19 @@ zcbizunVS = sgs.CreateViewAsSkill{
 	end,
 	view_as = function(self,cards)
 		if #cards > 0 then
-			local pattern = sgs.Sanguosha:getCurrentCardUsePattern()
-			if pattern=="" then pattern = "slash" end
-			for _,p in sgs.list(pattern:split("+"))do
-				if p=="jink" or p=="slash" then
-					local sc = sgs.Sanguosha:cloneCard(p)
-					sc:setSkillName(self:objectName())
-					for _,c in sgs.list(cards)do
-						sc:addSubcard(c)
-					end
-					return sc
-				end
+			local c = sgs.Self:getTag(self:objectName()):toCard()
+			if c==nil then return end
+			local sc = sgs.Sanguosha:cloneCard(c:objectName())
+			sc:setSkillName(self:objectName())
+			for _,c in sgs.list(cards)do
+				sc:addSubcard(c)
 			end
+			return sc
 		end
 	end,
 	enabled_at_response = function(self,player,pattern)
 		return player:getMark("zcbizunBan-Clear")<1 and player:hasTurn()
-		and (string.find(pattern,"slash") or string.find(pattern,"jink"))
+		and self:cardPattern(player,pattern,"Slash,Jink")
 	end,
 	enabled_at_play = function(self,player)
 		return player:getMark("zcbizunBan-Clear")<1
@@ -7099,6 +7075,7 @@ zcbizunVS = sgs.CreateViewAsSkill{
 }
 zcbizun = sgs.CreateTriggerSkill{
 	name = "zcbizun",
+	juguan_type = "slash,jink",
 	events = {sgs.PreCardUsed,sgs.CardFinished},
 	view_as_skill = zcbizunVS;
 	on_trigger = function(self,event,player,data,room)

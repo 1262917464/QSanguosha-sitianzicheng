@@ -1722,18 +1722,17 @@ addAiSkills("mobilejianying").getTurnUseCard = function(self)
     cards = sgs.QList2Table(cards) -- 将列表转换为表
     self:sortByKeepValue(cards) -- 按保留值排序
 	if #cards<1 then return end
+	local s = self.player:getTag("MobileJianyingLastSuitString"):toString()
 	for _,name in sgs.list(patterns())do
-		local c = dummyCard(name)
-		local card = self.player:getTag("mobilejianying"):toCard()
-		if card then c = dummyCard(name,card:getSuit()) end
-		if c==nil or self:getCardsNum(c:getClassName())>0
-		or c:getTypeId()~=1 then continue end
+		local c = dummyCard(name,"mobilejianying")
+		if c==nil or c:getTypeId()~=1
+		or self:getCardsNum(c:getClassName())>0
+		then continue end
 		c:addSubcard(cards[1])
 		if c:isAvailable(self.player) then
          	local dummy = self:aiUseCard(c)
     		if dummy.card and dummy.to then
-	           	if c:canRecast()
-				and dummy.to:length()<1
+	           	if c:canRecast() and dummy.to:length()<1
 				then continue end
 				self.jy_to = dummy.to
 				sgs.ai_use_priority.MobileJianyingCard = sgs.ai_use_priority[c:getClassName()]

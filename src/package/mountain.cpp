@@ -1680,14 +1680,12 @@ public:
 Longhun::Longhun() : ViewAsSkill("longhun")
 {
     response_or_use = true;
+	setDialogInfo("juguan","fire_slash,jink,peach,nullification");
 }
 
 bool Longhun::isEnabledAtResponse(const Player *player, const QString &pattern) const
 {
-    return (pattern.contains("slash") || pattern.contains("Slash"))
-        || pattern == "jink"
-        || (pattern.contains("peach") && player->getMark("Global_PreventPeach") == 0)
-        || pattern == "nullification";
+    return cardPattern(player,pattern,"Slash,Jink,Peach,Nullification");
 }
 
 bool Longhun::isEnabledAtPlay(const Player *player) const
@@ -1697,45 +1695,21 @@ bool Longhun::isEnabledAtPlay(const Player *player) const
 
 bool Longhun::viewFilter(const QList<const Card *> &selected, const Card *card) const
 {
-    int n = getEffHp(Self);
-
-    if (selected.length() >= n || card->hasFlag("using"))
+    if (selected.length() >= getEffHp(Self) || card->hasFlag("using"))
         return false;
-
-    if (n > 1 && !selected.isEmpty()) {
-        Card::Suit suit = selected.first()->getSuit();
-        return card->getSuit() == suit;
+    if (!selected.isEmpty()) {
+        return card->getSuit() == selected.first()->getSuit();
     }
-
-    switch (Sanguosha->currentRoomState()->getCurrentCardUseReason()) {
-    case CardUseStruct::CARD_USE_REASON_PLAY: {
-        if (Self->isWounded() && card->getSuit() == Card::Heart)
-            return true;
-        else if (card->getSuit() == Card::Diamond) {
-            FireSlash *slash = new FireSlash(Card::SuitToBeDecided, -1);
-            slash->addSubcards(selected);
-            slash->addSubcard(card->getEffectiveId());
-            slash->deleteLater();
-            return slash->isAvailable(Self);
-        } else
-            return false;
-    }
-    case CardUseStruct::CARD_USE_REASON_RESPONSE:
-    case CardUseStruct::CARD_USE_REASON_RESPONSE_USE: {
-        QString pattern = Sanguosha->currentRoomState()->getCurrentCardUsePattern();
-        if (pattern == "jink")
-            return card->getSuit() == Card::Club;
-        else if (pattern == "nullification")
-            return card->getSuit() == Card::Spade;
-        else if (pattern == "peach" || pattern == "peach+analeptic")
-            return card->getSuit() == Card::Heart;
-        else if (pattern.contains("slash") || pattern.contains("Slash"))
-            return card->getSuit() == Card::Diamond;
-    }
-    default:
-        break;
-    }
-
+	const Card*c = Self->tag[objectName()].value<const Card*>();
+	if(c==nullptr)return false;
+	if(c->isKindOf("Slash"))
+		return card->getSuit() == Card::Diamond;
+	if(c->isKindOf("Jink"))
+		return card->getSuit() == Card::Club;
+	if(c->isKindOf("Peach"))
+		return card->getSuit() == Card::Heart;
+	if(c->isKindOf("Nullification"))
+		return card->getSuit() == Card::Spade;
     return false;
 }
 
@@ -1849,10 +1823,7 @@ public:
 
     bool isEnabledAtResponse(const Player *player, const QString &pattern) const
     {
-        return (pattern.contains("slash") || pattern.contains("Slash"))
-            || pattern == "jink"
-            || (pattern.contains("peach") && player->getMark("Global_PreventPeach") == 0)
-            || pattern == "nullification";
+		return cardPattern(player,pattern,"Slash,Jink,Peach,Nullification");
     }
 
     bool isEnabledAtPlay(const Player *player) const
@@ -1866,38 +1837,18 @@ public:
             return false;
 
         if (!selected.isEmpty()) {
-            Card::Suit suit = selected.first()->getSuit();
-            return card->getSuit() == suit;
+            return card->getSuit() == selected.first()->getSuit();
         }
-
-        switch (Sanguosha->currentRoomState()->getCurrentCardUseReason()) {
-        case CardUseStruct::CARD_USE_REASON_PLAY: {
-            if (Self->isWounded() && card->getSuit() == Card::Heart)
-                return true;
-            else if (card->getSuit() == Card::Diamond) {
-                FireSlash *slash = new FireSlash(Card::SuitToBeDecided, -1);
-                slash->addSubcards(selected);
-                slash->addSubcard(card->getEffectiveId());
-                slash->deleteLater();
-                return slash->isAvailable(Self);
-            } else
-                return false;
-        }
-        case CardUseStruct::CARD_USE_REASON_RESPONSE:
-        case CardUseStruct::CARD_USE_REASON_RESPONSE_USE: {
-            QString pattern = Sanguosha->currentRoomState()->getCurrentCardUsePattern();
-            if (pattern == "jink")
-                return card->getSuit() == Card::Club;
-            else if (pattern == "nullification")
-                return card->getSuit() == Card::Spade;
-            else if (pattern == "peach" || pattern == "peach+analeptic")
-                return card->getSuit() == Card::Heart;
-            else if (pattern.contains("slash") || pattern.contains("Slash"))
-                return card->getSuit() == Card::Diamond;
-        }
-        default:
-            break;
-        }
+		const Card*c = Self->tag[objectName()].value<const Card*>();
+		if(c==nullptr)return false;
+		if(c->isKindOf("Slash"))
+			return card->getSuit() == Card::Diamond;
+		if(c->isKindOf("Jink"))
+			return card->getSuit() == Card::Club;
+		if(c->isKindOf("Peach"))
+			return card->getSuit() == Card::Heart;
+		if(c->isKindOf("Nullification"))
+			return card->getSuit() == Card::Spade;
         return false;
     }
 
@@ -1906,10 +1857,9 @@ public:
         if (cards.length() == 0 || cards.length() > 2)
             return nullptr;
 
-        const Card *card = cards.first();
         Card *new_card = nullptr;
 
-        switch (card->getSuit()) {
+        switch (cards.first()->getSuit()) {
         case Card::Spade: {
             new_card = new Nullification(Card::SuitToBeDecided, 0);
             break;
@@ -1929,27 +1879,11 @@ public:
         default:
             break;
         }
-
         if (new_card) {
             new_card->setSkillName(objectName());
             new_card->addSubcards(cards);
         }
-
         return new_card;
-    }
-
-    bool isEnabledAtNullification(const ServerPlayer *player) const
-    {
-        foreach (const Card *card, player->getHandcards() + player->getEquips()) {
-            if (card->getSuit() == Card::Spade)
-                return true;
-        }
-
-        foreach (int id, player->getHandPile()) {
-            if (Sanguosha->getCard(id)->getSuit() == Card::Spade)
-                return true;
-        }
-        return false;
     }
 };
 

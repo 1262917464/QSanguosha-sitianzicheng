@@ -2615,16 +2615,13 @@ addAiSkills("ov_chaofeng").getTurnUseCard = function(self)
 	local cards = self:addHandPile("he")
 	cards = self:sortByKeepValue(cards,nil,true)
 	for _,h in sgs.list(cards)do
-		if h:isKindOf("Jink")
-		then
-			for c,pn in sgs.list(patterns())do
-				c = dummyCard(pn)
-				if c and c:isKindOf("Slash")
-				then
+		if h:isKindOf("Jink") then
+			for _,pn in sgs.list(patterns())do
+				local c = dummyCard(pn)
+				if c and c:isKindOf("Slash") then
 					c:setSkillName("ov_chaofeng")
 					c:addSubcard(h)
 					if c:isAvailable(self.player)
-					and self:aiUseCard(c).card
 					then return c end
 				end
 			end
@@ -2634,7 +2631,7 @@ end
 
 sgs.ai_guhuo_card.ov_chaofeng = function(self,toname,class_name)
 	if class_name=="Slash" then
-		local cards = self:addHandPile("he")
+		local cards = self:addHandPile("h")
 		cards = self:sortByKeepValue(cards,nil,true)
 		for _,h in sgs.list(cards)do
 			if h:isKindOf("Jink") then
@@ -2645,7 +2642,7 @@ sgs.ai_guhuo_card.ov_chaofeng = function(self,toname,class_name)
 			end
 		end
 	elseif class_name=="Jink" then
-		local cards = self:addHandPile("he")
+		local cards = self:addHandPile("h")
 		cards = self:sortByKeepValue(cards,nil,true)
 		for _,h in sgs.list(cards)do
 			if h:isKindOf("Slash") then

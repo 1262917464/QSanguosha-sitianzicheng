@@ -4002,9 +4002,9 @@ ny_10th_lifengvs = sgs.CreateViewAsSkill{
     end,
     view_as = function(self, cards)
         if #cards == 1 then
-			local pattern = sgs.Sanguosha:getCurrentCardUsePattern():split("+")
-			if #pattern<1 then pattern = {"slash"} end
-            local cc = sgs.Sanguosha:cloneCard(pattern[1])
+			local c = sgs.Self:getTag(self:objectName()):toCard()
+			if c==nil then return end
+            local cc = sgs.Sanguosha:cloneCard(c:objectName())
             cc:setSkillName(self:objectName())
             cc:addSubcard(cards[1])
             return cc
@@ -4016,14 +4016,15 @@ ny_10th_lifengvs = sgs.CreateViewAsSkill{
     enabled_at_response = function(self, player, pattern)
         if sgs.Sanguosha:getCurrentCardUseReason() == sgs.CardUseStruct_CARD_USE_REASON_RESPONSE
 		or player:isKongcheng() then return false end
-        return pattern == "slash" or pattern == "Slash" or pattern == "nullification"
+        return self:cardPattern(player,pattern,"Slash,Nullification")
     end,
 }
 
 ny_10th_lifeng = sgs.CreateTriggerSkill{
     name = "ny_10th_lifeng",
-    events = {sgs.CardUsed, sgs.CardResponded},
+	juguan_type = "slash,nullification",
     view_as_skill = ny_10th_lifengvs,
+    events = {sgs.CardUsed, sgs.CardResponded},
     on_trigger = function(self, event, player, data)
         local room = player:getRoom()
         local card
@@ -4891,17 +4892,12 @@ ny_10th_jiudun = sgs.CreateTriggerSkill{
                     room:broadcastSkillInvoke(self:objectName())
                     player:drawCards(1, self:objectName())
                     if player:isDead() then return false end
-                    local usec = sgs.CardUseStruct()
                     local analeptic = sgs.Sanguosha:cloneCard("analeptic")
                     analeptic:setSkillName("_"..self:objectName())
 					analeptic:deleteLater()
-                    if not analeptic:isAvailable(player) then 
-                        return false
+                    if analeptic:isAvailable(player) then 
+						room:useCard(sgs.CardUseStruct(analeptic,player))
                     end
-                    usec.card = analeptic
-                    usec.from = player
-                    usec.to:append(player)
-                    room:useCard(usec, false)
                 end
             else
                 local prompt = string.format("@ny_10th_jiudun:%s:", use.card:objectName())
@@ -6054,13 +6050,12 @@ ny_tenth_shizong = sgs.CreateViewAsSkill{
     view_filter = function(self, selected, to_select)
         local pattern = sgs.Sanguosha:getCurrentCardUsePattern()
         if pattern == "@@ny_tenth_shizong!" then
-            return #selected < (sgs.Self:getMark("&ny_tenth_shizong-Clear") + 1)
+            return #selected <= sgs.Self:getMark("&ny_tenth_shizong-Clear")
         end
         return false
     end,
     view_as = function(self, cards)
-        local pattern = sgs.Sanguosha:getCurrentCardUsePattern()
-        if pattern == "@@ny_tenth_shizong!" then
+        if sgs.Sanguosha:getCurrentCardUsePattern() == "@@ny_tenth_shizong!" then
             if #cards == (sgs.Self:getMark("&ny_tenth_shizong-Clear") + 1) then
                 local card = ny_tenth_shizong_giveCard:clone()
                 for _,cc in ipairs(cards) do
@@ -6069,37 +6064,23 @@ ny_tenth_shizong = sgs.CreateViewAsSkill{
                 return card
             end
         else
-            if sgs.Sanguosha:getCurrentCardUseReason()==sgs.CardUseStruct_CARD_USE_REASON_PLAY then
-			    local card = sgs.Self:getTag("ny_tenth_shizong"):toCard()
-				if card==nil then return end
-			    pattern = card:objectName()
-		    end
+			local c = sgs.Self:getTag("ny_tenth_shizong"):toCard()
+			if c==nil then return end
             local card = ny_tenth_shizongCard:clone()
-            local names = pattern:split("+")
-            if #names ~= 1 then pattern = names[1] end
-            if pattern == "Slash" then pattern = "slash" end
-            if pattern == "Jink" then pattern = "jink" end
-            card:setUserString(pattern)
+            card:setUserString(c:objectName())
             return card
         end
     end,
     enabled_at_play = function(self, player)
         if player:getMark("ny_tenth_shizong_disable-Clear") > 0 then return false end
-        local num = player:getHandcardNum() + player:getEquips():length()
-        return num >= (player:getMark("&ny_tenth_shizong-Clear") + 1)
+        return player:getCardCount()>player:getMark("&ny_tenth_shizong-Clear")
     end,
     enabled_at_response = function(self,player,pattern)
         if player:getMark("ny_tenth_shizong_disable-Clear") > 0 then return false end
         if pattern == "@@ny_tenth_shizong!" then return true end
         if sgs.Sanguosha:getCurrentCardUseReason()==sgs.CardUseStruct_CARD_USE_REASON_RESPONSE then return false end
-        local basics = {"slash", "jink", "peach", "analeptic", "Jink", "Slash"}
-        for _,basic in ipairs(basics) do
-            if string.find(pattern, basic) then
-                local num = player:getHandcardNum() + player:getEquips():length()
-                return num >= (player:getMark("&ny_tenth_shizong-Clear") + 1)
-            end
-        end
-        return false
+        return self:cardPattern(pattern, player,"BasicCard")
+		and player:getCardCount()>player:getMark("&ny_tenth_shizong-Clear")
     end
 }
 ny_tenth_shizong:setGuhuoDialog("l")
@@ -6109,13 +6090,9 @@ ny_tenth_shizongCard = sgs.CreateSkillCard
     name = "ny_tenth_shizong",
     will_throw = false,
     filter = function(self, targets, to_select,player)
-        local pattern = self:getUserString()
-		if pattern=="normal_slash" then pattern = "slash" end
-
-		local card = sgs.Sanguosha:cloneCard(pattern)
+		local card = sgs.Sanguosha:cloneCard(self:getUserString())
 		card:setSkillName("ny_tenth_shizong")
         card:deleteLater()
-
 		if card:targetFixed() then
 			return false
 		end
@@ -6126,54 +6103,20 @@ ny_tenth_shizongCard = sgs.CreateSkillCard
 		return card:targetFilter(qtargets, to_select, player)
 	end,
 	feasible = function(self, targets, player)
-		local pattern = self:getUserString()
-		if pattern=="normal_slash" then pattern = "slash" end
-
-		local card = sgs.Sanguosha:cloneCard(pattern)
+		local card = sgs.Sanguosha:cloneCard(self:getUserString())
 		card:setSkillName("ny_tenth_shizong")
         card:deleteLater()
-
+		if card:targetFixed() then
+			return true
+		end
 		local qtargets = sgs.PlayerList()
 		for _, p in ipairs(targets) do
 			qtargets:append(p)
 		end
-		if card:canRecast() and #targets == 0 then
-			return false
-		end
 		return card:targetsFeasible(qtargets, player) --and card:isAvailable(sgs.Self)
 	end,
 	on_validate = function(self, card_use)
-		local player = card_use.from
-        local room = player:getRoom()
-
-        local pattern = self:getUserString()
-		if pattern=="normal_slash" then pattern = "slash" end
-
-        room:broadcastSkillInvoke(self:objectName())
-        local log = sgs.LogMessage()
-        log.type = "$ny_tenth_shizong_log"
-        log.from = card_use.from
-        log.arg = self:objectName()
-        log.arg2 = pattern
-        room:sendLog(log)
-
-        player:setTag("ny_tenth_shizong_used", sgs.QVariant(pattern))
-
-        local prompt = string.format("ny_tenth_shizong_give:%s:", player:getMark("&ny_tenth_shizong-Clear")+1)
-        room:askForUseCard(player, "@@ny_tenth_shizong!", prompt)
-
-        local viewers = sgs.SPlayerList()
-        viewers:append(player)
-        room:addPlayerMark(player, "&ny_tenth_shizong-Clear", 1, viewers)
-
-        if player:hasFlag("ny_tenth_shizong_success") then
-            room:setPlayerFlag(player, "-ny_tenth_shizong_success")
-		    local card = sgs.Sanguosha:cloneCard(pattern)
-		    card:setSkillName("_ny_tenth_shizong")
-			card:deleteLater()
-		    return card
-        end
-        return nil
+        return self:validateInResponse(card_use.from)
 	end,
     on_validate_in_response = function(self, player)
         local room = player:getRoom()
@@ -6214,7 +6157,7 @@ ny_tenth_shizong_giveCard = sgs.CreateSkillCard
     name = "ny_tenth_shizong_give",
     will_throw = false,
     filter = function(self, targets, to_select,player)
-        return #targets < 1 and to_select:objectName() ~= player:objectName()
+        return #targets < 1 and to_select ~= player
     end,
     about_to_use = function(self,room,use)
         room:obtainCard(use.to:at(0), self, false)
@@ -6734,10 +6677,10 @@ ny_tenth_xiaoyin_buff = sgs.CreateTriggerSkill{
 
 ny_tenth_huahuo = sgs.CreateViewAsSkill{
     name = "ny_tenth_huahuo",
-    n = 99,
+    n = 1,
+	response_or_use = true,
     view_filter = function(self, selected, to_select)
-        return to_select:isRed() and #selected < 1
-        and sgs.Self:getHandcards():contains(to_select)
+        return to_select:isRed() and sgs.Self:getHandcards():contains(to_select)
     end,
     view_as = function(self, cards)
         if #cards == 1 then
@@ -6753,7 +6696,7 @@ ny_tenth_huahuo = sgs.CreateViewAsSkill{
         if player:getPhase() ~= sgs.Player_Play then return false end
         if player:hasUsed("#ny_tenth_huahuo") then return false end
         if sgs.Sanguosha:getCurrentCardUseReason() == sgs.CardUseStruct_CARD_USE_REASON_RESPONSE then return false end
-        return pattern == "slash" or pattern == "Slash"
+        return self:cardPattern(player,pattern,"Slash")
     end,
 }
 
@@ -6770,6 +6713,7 @@ ny_tenth_huahuoCard = sgs.CreateSkillCard
         local card = sgs.Sanguosha:cloneCard("fire_slash")
         card:addSubcards(self:getSubcards())
         card:setSkillName(self:objectName())
+        card:setCanRecast(false)
 
         card:deleteLater()
         return card:targetFilter(qtargets, to_select, player)
@@ -6778,6 +6722,7 @@ ny_tenth_huahuoCard = sgs.CreateSkillCard
         local use_card = sgs.Sanguosha:cloneCard("fire_slash")
         use_card:addSubcards(self:getSubcards())
         use_card:setSkillName(self:objectName())
+        use_card:setCanRecast(false)
         use_card:deleteLater()
 
         local qtargets = sgs.PlayerList()
@@ -6785,16 +6730,11 @@ ny_tenth_huahuoCard = sgs.CreateSkillCard
             qtargets:append(p)
         end
 
-        if use_card and use_card:canRecast() and #targets == 0 then
-			return false
-		end
-
         return use_card:targetsFeasible(qtargets, player) 
     end,
     on_validate = function(self, cardUse)
-        local source = cardUse.from
         local player = cardUse.from
-        local room = source:getRoom()
+        local room = player:getRoom()
 
         local card = sgs.Sanguosha:cloneCard("fire_slash")
         card:addSubcards(self:getSubcards())
@@ -6803,23 +6743,21 @@ ny_tenth_huahuoCard = sgs.CreateSkillCard
 
         local choices = "cancel"
         for _,to in sgs.qlist(cardUse.to) do
-            if not to:getPile("ny_tenth_xiaoyin"):isEmpty() then 
+            if to:getPile("ny_tenth_xiaoyin"):length()>0 then 
                 choices = "change+cancel" 
                 break
             end
         end
 
-        local choice = room:askForChoice(player, self:objectName(), choices)
-        if choice == "change" then
-            cardUse.to = sgs.SPlayerList()
+        if room:askForChoice(player, self:objectName(), choices) == "change" then
+            cardUse.to:clear()
             for _,other in sgs.qlist(room:getOtherPlayers(player)) do
-                if (not other:getPile("ny_tenth_xiaoyin"):isEmpty())
-                and (not player:isProhibited(other, card)) then 
-                    cardUse.to:append(other)
-                end
+                if (other:getPile("ny_tenth_xiaoyin"):length()>0)
+                and (player:canSlash(other,card,false))
+				then cardUse.to:append(other) end
             end
-            room:sortByActionOrder(cardUse.to)
         end
+		cardUse.m_addHistory = false
 
         room:setCardFlag(card, "ny_tenth_huahuo")
         room:setCardFlag(card, "RemoveFromHistory")
@@ -8075,13 +8013,12 @@ ny_10th_shouze = sgs.CreateTriggerSkill{
 ny_tenth_fengyingVS = sgs.CreateViewAsSkill
 {
     name = "ny_tenth_fengying",
-    n = 99,
+    n = 1,
 	response_or_use = true,
     response_pattern = "@@ny_tenth_fengying",
     view_filter = function(self, selected, to_select)
         if sgs.Sanguosha:getCurrentCardUseReason() == sgs.CardUseStruct_CARD_USE_REASON_RESPONSE_USE then
-            return #selected < 1 and not to_select:isEquipped()
-            and to_select:getNumber() <= sgs.Self:getMark("&ny_10th_jiao")
+            return not to_select:isEquipped() and to_select:getNumber() <= sgs.Self:getMark("&ny_10th_jiao")
         end
         return false
     end,
@@ -8090,10 +8027,16 @@ ny_tenth_fengyingVS = sgs.CreateViewAsSkill
             local pattern = sgs.Sanguosha:getCurrentCardUsePattern()
             if pattern == "@@ny_tenth_fengying" then
                 pattern = sgs.Self:property("ny_tenth_fengying_card"):toString()
-            elseif pattern == "Jink" then
-                pattern = "jink"
+            else
+				for _,c in sgs.qlist(self:cardsPattern(sgs.Self,pattern)) do
+					if sgs.Self:getMark(c:objectName().."_ny_tenth_fengying-Clear")>0 then
+						if sgs.Self:getMark(c:objectName().."ny_tenth_fengyingBan-Clear")<1 then
+							pattern = c:objectName()
+							break
+						end
+					end
+				end
             end
-            if string.find(pattern, "analeptic") then pattern = "analeptic" end
             if #cards == 1 then
                 local card = ny_tenth_fengyingCard:clone()
                 card:setUserString(pattern)
@@ -8105,37 +8048,19 @@ ny_tenth_fengyingVS = sgs.CreateViewAsSkill
         end
     end,
     enabled_at_play = function(self, player)
-        if player:getMark("&ny_10th_jiao") <= 0 then return false end
-        return true
+        return player:getMark("&ny_10th_jiao")>0
     end,
-    --[[enabled_at_nullification = function(self, player)
-        if player:getMark("&ny_10th_jiao") <= 0 then return false end
-        if sgs.Sanguosha:getCurrentCardUseReason() == sgs.CardUseStruct_CARD_USE_REASON_RESPONSE then return false end
-
-        local need = string.format("ny_tenth_fengying_record_%s", "nullification")
-        local mark = string.format("ny_tenth_fengying_%s-Clear", "nullification")
-        return player:getMark(mark) == 0 and player:getMark(need) > 0
-    end,]]
     enabled_at_response = function(self, player, pattern)
-        if player:getMark("&ny_10th_jiao") <= 0 then return false end
         if pattern == "@@ny_tenth_fengying" then return true end
+        if player:getMark("&ny_10th_jiao") <= 0 then return false end
         if sgs.Sanguosha:getCurrentCardUseReason() == sgs.CardUseStruct_CARD_USE_REASON_RESPONSE then return false end
-        local real = pattern
-
-        if real == "Slash" then real = "slash" end
-        if real == "Jink" then real = "jink" end
-        if string.find(real, "analeptic") then real = "analeptic" end
-
-        for _,mark in sgs.list(player:getMarkNames()) do
-            if mark:startsWith("ny_tenth_fengying_record") and player:getMark(mark) > 0 then
-                if string.find(mark, real) then
-                    local thispattern = string.sub(mark, 26)
-                    local need = string.format("ny_tenth_fengying_%s-Clear", thispattern)
-                    if player:getMark(need) <= 0 then return true end
-                end
-            end
-        end
-
+        for _,c in sgs.qlist(self:cardsPattern(player,pattern)) do
+			if player:getMark(c:objectName().."_ny_tenth_fengying-Clear")>0 then
+				if player:getMark(c:objectName().."ny_tenth_fengyingBan-Clear")<1 then
+					return true
+				end
+			end
+		end
         return false 
     end,
 }
@@ -8147,25 +8072,20 @@ ny_tenth_fengyingSelectCard = sgs.CreateSkillCard
     target_fixed = true,
     about_to_use = function(self,room,use)
         local player = use.from
-        local names = player:getTag("ny_tenth_fengying"):toString():split("+")
         
-        if (not names) or (#names <= 0) then
-            room:askForChoice(player, "ny_tenth_fengying", "cancel+nocards")
-            return false
-        end
-
         local choices = {}
         local disable = {}
-        for _,name in ipairs(names) do
-            local card = sgs.Sanguosha:cloneCard(name)
-            card:setSkillName("ny_tenth_fengying")
-            card:deleteLater()
-            local mark = string.format("ny_tenth_fengying_%s-Clear", name)
-            if player:getMark(mark) == 0 and card:isAvailable(player) then
-                table.insert(choices, name)
-            else
-                table.insert(disable, name)
-            end
+        for _,m in ipairs(player:getMarkNames()) do
+            if string.find(m, "_ny_tenth_fengying") then
+				local ms = m:split("_")
+				local dc = dummyCard(ms[1],"ny_tenth_fengying")
+				if player:getMark(ms[1].."ny_tenth_fengyingBan-Clear")<1
+				and dc:isAvailable(player) then
+					table.insert(choices, name)
+				else
+					table.insert(disable, name)
+				end
+			end
         end
         if #choices <= 0 then
             room:askForChoice(player, "ny_tenth_fengying", "cancel+nocards")
@@ -8184,12 +8104,10 @@ ny_tenth_fengyingCard = sgs.CreateSkillCard
     name = "ny_tenth_fengying",
     will_throw = false,
     filter = function(self, targets, to_select,player)
-        local pattern = self:getUserString()
-		if pattern == "Slash" then pattern = "slash" end
-
-		local card = sgs.Sanguosha:cloneCard(pattern)
+		local card = sgs.Sanguosha:cloneCard(self:getUserString())
 		card:setSkillName("ny_tenth_fengying")
         card:addSubcards(self:getSubcards())
+        card:setCanRecast(false)
         card:deleteLater()
 
 		if card:targetFixed() then
@@ -8202,76 +8120,30 @@ ny_tenth_fengyingCard = sgs.CreateSkillCard
 		return card:targetFilter(qtargets, to_select, player)
 	end,
 	feasible = function(self, targets,player)
-		local pattern = self:getUserString()
-		if pattern == "Slash" then pattern = "slash" end
-
-		local card = sgs.Sanguosha:cloneCard(pattern)
+		local card = sgs.Sanguosha:cloneCard(self:getUserString())
 		card:setSkillName("ny_tenth_fengying")
         card:addSubcards(self:getSubcards())
+        card:setCanRecast(false)
         card:deleteLater()
+		if card:targetFixed() then
+			return true
+		end
 
 		local qtargets = sgs.PlayerList()
 		for _, p in ipairs(targets) do
 			qtargets:append(p)
 		end
-		if card:canRecast() and #targets == 0 then
-			return false
-		end
 		return card:targetsFeasible(qtargets, player)
 	end,
 	on_validate = function(self, card_use)
-		local player = card_use.from
-        local room = player:getRoom()
-
-        local pattern = self:getUserString()
-		if pattern == "Slash" then 
-            local choices = {}
-            local names = player:getTag("ny_tenth_fengying"):toString():split("+")
-            for _,name in ipairs(names) do
-                if string.find(name, "slash") then
-                    local mark = string.format("ny_tenth_fengying_%s-Clear", name)
-                    if player:getMark(mark) == 0 then
-                        table.insert(choices, name)
-                    end
-                end
-            end
-            if #choices <= 0 then choices = {"slash"} end
-            pattern = room:askForChoice(player, self:objectName(), table.concat(choices,"+"), sgs.QVariant(3))
-        end
-
-        local mark = string.format("ny_tenth_fengying_%s-Clear", pattern)
-        room:setPlayerMark(player, mark, 1)
-
-		local card = sgs.Sanguosha:cloneCard(pattern)
-		card:setSkillName("ny_tenth_fengying")
-        card:addSubcards(self:getSubcards())
-        room:setCardFlag(card, "RemoveFromHistory")
-        card:deleteLater()
-		return card
+		return self:validateInResponse(card_use.from)
 	end,
     on_validate_in_response = function(self, player)
         local room = player:getRoom()
 
-        local pattern = self:getUserString()
-		if pattern == "Slash" then 
-            local choices = {}
-            local names = player:getTag("ny_tenth_fengying"):toString():split("+")
-            for _,name in ipairs(names) do
-                if string.find(name, "slash") then
-                    local mark = string.format("ny_tenth_fengying_%s-Clear", name)
-                    if player:getMark(mark) == 0 then
-                        table.insert(choices, name)
-                    end
-                end
-            end
-            if #choices <= 0 then choices = {"slash"} end
-            pattern = room:askForChoice(player, self:objectName(), table.concat(choices,"+"), sgs.QVariant(3))
-        end
+        room:setPlayerMark(player, self:getUserString().."ny_tenth_fengyingBan-Clear", 1)
 
-        local mark = string.format("ny_tenth_fengying_%s-Clear", pattern)
-        room:setPlayerMark(player, mark, 1)
-
-		local card = sgs.Sanguosha:cloneCard(pattern)
+		local card = sgs.Sanguosha:cloneCard(self:getUserString())
 		card:setSkillName("ny_tenth_fengying")
         card:addSubcards(self:getSubcards())
         room:setCardFlag(card, "RemoveFromHistory")
@@ -8289,28 +8161,10 @@ ny_tenth_fengying = sgs.CreateTriggerSkill{
         local room = player:getRoom()
         local change = data:toPhaseChange()
         if change.from ~= sgs.Player_NotActive then return false end
-        for _,p in sgs.qlist(room:getAlivePlayers()) do
-            if p:getTag("ny_tenth_fengying") and p:hasSkill(self:objectName()) then 
-                local names = p:getTag("ny_tenth_fengying"):toString():split("+")
-                for _,name in ipairs(names) do
-                    local mark = string.format("ny_tenth_fengying_record_%s", name)
-                    room:setPlayerMark(p, mark, 0)
-                end
-                p:removeTag("ny_tenth_fengying") 
-            end
-        end
-        local names = {}
         for _,id in sgs.qlist(room:getDiscardPile()) do
             local card = sgs.Sanguosha:getCard(id)
-            if card:isBlack() and (card:isKindOf("BasicCard") or card:isNDTrick()) and (not table.contains(names, card:objectName())) then
-                table.insert(names, card:objectName())
-            end
-        end
-        for _,p in sgs.qlist(room:getAlivePlayers()) do
-            p:setTag("ny_tenth_fengying", sgs.QVariant(table.concat(names, "+")))
-            for _,name in ipairs(names) do
-                local mark = string.format("ny_tenth_fengying_record_%s", name)
-                room:setPlayerMark(p, mark, 1)
+            if card:isBlack() and (card:isKindOf("BasicCard") or card:isNDTrick()) then
+                room:addPlayerMark(player,card:objectName().."_ny_tenth_fengying-clear")
             end
         end
     end,
@@ -8323,11 +8177,13 @@ ny_tenth_fengying_buff = sgs.CreateTargetModSkill{
     name = "#ny_tenth_fengying_buff",
     pattern = ".",
     residue_func = function(self, from, card)
-        if card:getSkillName() == "ny_tenth_fengying" then return 999 end
+        if card:getSkillName() == "ny_tenth_fengying"
+		then return 999 end
         return 0
     end,
     distance_limit_func = function(self, from, card)
-        if card:getSkillName() == "ny_tenth_fengying" then return 999 end
+        if card:getSkillName() == "ny_tenth_fengying"
+		then return 999 end
         return 0
     end,
 }
@@ -9296,23 +9152,15 @@ ny_10th_longhunvs = sgs.CreateViewAsSkill
     n = 1,
 	response_or_use = true,
     view_filter = function(self, selected, to_select)
-        if sgs.Sanguosha:getCurrentCardUseReason() == sgs.CardUseStruct_CARD_USE_REASON_PLAY then
-			if (to_select:getSuit() == sgs.Card_Heart) then
-				return sgs.Self:isWounded()
-			elseif (to_select:getSuit() == sgs.Card_Diamond) then
-				return sgs.Slash_IsAvailable(sgs.Self)
-			end
-		else
-			local pattern = sgs.Sanguosha:getCurrentCardUsePattern()
-			if pattern == "nullification" then
-				return to_select:getSuit() == sgs.Card_Spade
-			elseif pattern == "jink" then
-				return to_select:getSuit() == sgs.Card_Club
-			elseif string.find(pattern, "peach") then
-				return to_select:getSuit() == sgs.Card_Heart
-			elseif pattern == "slash" then
-				return to_select:getSuit() == sgs.Card_Diamond
-			end
+		local c = sgs.Self:getTag(self:objectName()):toCard()
+		if c:objectName() == "nullification" then
+			return to_select:getSuit() == sgs.Card_Spade
+		elseif c:objectName() == "jink" then
+			return to_select:getSuit() == sgs.Card_Club
+		elseif string.find(c:objectName(), "peach") then
+			return to_select:getSuit() == sgs.Card_Heart
+		elseif c:objectName() == "slash" then
+			return to_select:getSuit() == sgs.Card_Diamond
 		end
 		return false
     end,
@@ -9341,27 +9189,13 @@ ny_10th_longhunvs = sgs.CreateViewAsSkill
 	end,
 	enabled_at_response = function(self, player, pattern)
         if player:getMark("&ny_10th_longhun-Clear") >= 20 then return false end
-		return (pattern == "slash")
-			or (pattern == "jink")
-			or (string.find(pattern, "peach") and (not player:hasFlag("Global_PreventPeach")))
-			or (pattern == "nullification")
+		return self:cardPattern(player,pattern,"Slash,Jink,Peach,Nullification")
 	end,
-	--[[enabled_at_nullification = function(self, player)
-        if player:getMark("&ny_10th_longhun-Clear") >= 20 then return false end
-		local count = 0
-		for _, card in sgs.qlist(player:getHandcards()) do
-			if card:getSuit() == sgs.Card_Spade then count = count + 1 end
-			if count >= 1 then return true end
-		end
-		for _, card in sgs.qlist(player:getEquips()) do
-			if card:getSuit() == sgs.Card_Spade then count = count + 1 end
-			if count >= 1 then return true end
-		end
-	end,]]
 }
 
 ny_10th_longhun = sgs.CreateTriggerSkill{
     name = "ny_10th_longhun",
+	juguan_type = "fire_slash,jink,peach,nullification",
     events = {sgs.CardUsed,sgs.CardResponded},
     view_as_skill = ny_10th_longhunvs,
     on_trigger = function(self, event, player, data)
@@ -11014,153 +10848,97 @@ ny_tenth_miyun = sgs.CreateTriggerSkill{
     end,
 }
 
-ny_10th_danyin = sgs.CreateZeroCardViewAsSkill
+ny_10th_danying = sgs.CreateZeroCardViewAsSkill
 {
-    name = "ny_10th_danyin",
+    name = "ny_10th_danying",
+	juguan_type = "slash,jink",
     view_as = function(self)
-        local pattern
-        if sgs.Sanguosha:getCurrentCardUseReason() == sgs.CardUseStruct_CARD_USE_REASON_PLAY then
-            pattern = "slash"
-        else
-            pattern = sgs.Sanguosha:getCurrentCardUsePattern()
-            if string.find(pattern, "slash") or string.find(pattern, "Slash") then
-                pattern = "slash"
-            end
-            if string.find(pattern, "jink") or string.find(pattern, "Jink") then
-                pattern = "jink"
-            end
-        end
-        if pattern ~= "" then
-            local card = ny_10th_danyinCard:clone()
-            card:setUserString(pattern)
+		local c = sgs.Self:getTag(self:objectName()):toCard()
+        if c then
+            local card = ny_10th_danyingCard:clone()
+            card:setUserString(c:objectName())
             return card
         end
     end,
     enabled_at_play = function(self, player)
-        local find = false
+        if player:getMark("ny_10th_danying-Clear") > 0 then return false end
         for _,card in sgs.qlist(player:getHandcards()) do
             if card:hasFlag("ny_tenth_miyun_an") then
-                find = true
-                break
+				return sgs.Slash_IsAvailable(player)
             end
         end
-        if (not find) then return false end
-
-        if player:getMark("ny_10th_danyin-Clear") > 0 then return false end
-
-        return sgs.Slash_IsAvailable(player)
     end,
     enabled_at_response = function(self, player, pattern)
-        local find = false
+        if player:getMark("ny_10th_danying-Clear") > 0 then return false end
         for _,card in sgs.qlist(player:getHandcards()) do
             if card:hasFlag("ny_tenth_miyun_an") then
-                find = true
-                break
+                return self:cardPattern(player,pattern,"Slash,Jink")
             end
-        end
-        if (not find) then return false end
-
-        if player:getMark("ny_10th_danyin-Clear") > 0 then return false end
-        if (not player:hasTurn()) then return false end
-
-        if string.find(pattern, "slash") or string.find(pattern, "Slash") then
-            return true
-        end
-        if string.find(pattern, "jink") or string.find(pattern, "Jink") then
-            return true
         end
     end,
 }
 
-ny_10th_danyinCard = sgs.CreateSkillCard
+ny_10th_danyingCard = sgs.CreateSkillCard
 {
-    name = "ny_10th_danyin",
+    name = "ny_10th_danying",
     will_throw = false,
     filter = function(self, targets, to_select, player)
         local qtargets = sgs.PlayerList()
         for _,p in ipairs(targets) do
             qtargets:append(p)
         end
-    
-        local pattern = self:getUserString()
-        local card = sgs.Sanguosha:cloneCard(pattern)
+        local card = sgs.Sanguosha:cloneCard(self:getUserString())
         card:setSkillName(self:objectName())
         card:deleteLater()
-
         if card:targetFixed() then return false end
-
         return card:targetFilter(qtargets, to_select, player)
     end,
     feasible = function(self, targets, player)
-        local user_string = self:getUserString()
-        local use_card = sgs.Sanguosha:cloneCard(user_string)
+        local use_card = sgs.Sanguosha:cloneCard(self:getUserString())
         use_card:setSkillName(self:objectName())
         use_card:deleteLater()
-
+        if card:targetFixed() then return true end
         local qtargets = sgs.PlayerList()
         for _,p in ipairs(targets) do
             qtargets:append(p)
         end
-
-        if use_card:canRecast() and #targets == 0 then
-			return false
-		end
-
         return use_card:targetsFeasible(qtargets, player) 
     end,
     on_validate = function(self, cardUse)
-        local source = cardUse.from
-        local player = source
-        local room = source:getRoom()
-
-        for _,cc in sgs.qlist(source:getHandcards()) do
-            if cc:hasFlag("ny_tenth_miyun_an") then
-                room:showCard(player, cc:getEffectiveId())
-            end
-        end
-
-        local pattern = self:getUserString()
-        local card = sgs.Sanguosha:cloneCard(pattern)
-        card:setSkillName(self:objectName())
-
-        room:setPlayerMark(player, "ny_10th_danyin-Clear", 1)
-		card:deleteLater()
-        return card
+        return self:validateInResponse(cardUse.from)
     end,
     on_validate_in_response = function(self, source)
         local room = source:getRoom()
-        local player = source
 
-        for _,cc in sgs.qlist(source:getHandcards()) do
-            if cc:hasFlag("ny_tenth_miyun_an") then
-                room:showCard(player, cc:getEffectiveId())
+        for _,h in sgs.qlist(source:getHandcards()) do
+            if h:hasFlag("ny_tenth_miyun_an") then
+                room:showCard(source, h:getEffectiveId())
             end
         end
 
-        local pattern = self:getUserString()
-        local card = sgs.Sanguosha:cloneCard(pattern)
+        local card = sgs.Sanguosha:cloneCard(self:getUserString())
         card:setSkillName(self:objectName())
 
-        room:setPlayerMark(player, "ny_10th_danyin-Clear", 1)
+        room:setPlayerMark(source, "ny_10th_danying-Clear", 1)
 		card:deleteLater()
         return card
     end,
 }
 
-ny_10th_danyin_buff = sgs.CreateTriggerSkill{
-    name = "#ny_10th_danyin_buff",
+ny_10th_danying_buff = sgs.CreateTriggerSkill{
+    name = "#ny_10th_danying_buff",
     events = {sgs.TargetConfirmed},
     frequency = sgs.Skill_NotFrequent,
     on_trigger = function(self, event, player, data)
         local room = player:getRoom()
         local use = data:toCardUse()
         if use.card:isKindOf("SkillCard") then return false end
-        if player:getMark("ny_10th_danyin-Clear") ~= 1 then return false end
+        if player:getMark("ny_10th_danying-Clear") ~= 1 then return false end
         if use.to:contains(player) and use.from and use.from:isAlive() then
-            room:sendCompulsoryTriggerLog(player, "ny_10th_danyin", true, true)
-            room:addPlayerMark(player, "ny_10th_danyin-Clear", 1)
+            room:sendCompulsoryTriggerLog(player, "ny_10th_danying", true, true)
+            room:addPlayerMark(player, "ny_10th_danying-Clear", 1)
             if (not player:isNude()) then
-                local card = room:askForCardChosen(use.from, player, "he", "ny_10th_danyin")
+                local card = room:askForCardChosen(use.from, player, "he", "ny_10th_danying")
                 room:throwCard(card, player, use.from)
             end
         end
@@ -11172,9 +10950,9 @@ ny_10th_danyin_buff = sgs.CreateTriggerSkill{
 
 ny_10th_zhoushan:addSkill(ny_tenth_miyun)
 ny_10th_zhoushan:addSkill(ny_tenth_miyunVS)
-ny_10th_zhoushan:addSkill(ny_10th_danyin)
-ny_10th_zhoushan:addSkill(ny_10th_danyin_buff)
-extension:insertRelatedSkills("ny_10th_danyin", "#ny_10th_danyin_buff")
+ny_10th_zhoushan:addSkill(ny_10th_danying)
+ny_10th_zhoushan:addSkill(ny_10th_danying_buff)
+extension:insertRelatedSkills("ny_10th_danying", "#ny_10th_danying_buff")
 
 ny_10th_liuli = sgs.General(extension, "ny_10th_liuli", "shu", 3, true, false, false)
 
@@ -12241,7 +12019,7 @@ ny_10th_caoshuang:addSkill(ny_10th_fanshi)
 ny_10th_caoshuang:addSkill(ny_10th_fudou_record)
 extension:insertRelatedSkills("ny_10th_fanshi", "#ny_10th_fudou_record")
 
-ny_10th_duyu_second = sgs.General(extension, "ny_10th_duyu_second", "wei", 4, true, false, false)
+ny10thecond_duyu = sgs.General(extension, "ny10thecond_duyu", "wei", 4, true, false, false)
 
 ny_10th_jianguo_second = sgs.CreateZeroCardViewAsSkill
 {
@@ -12287,8 +12065,8 @@ ny_10th_jianguo_secondCard = sgs.CreateSkillCard
     end
 }
 
-ny_10th_duyu_second:addSkill(ny_10th_jianguo_second)
-ny_10th_duyu_second:addSkill("ny_10th_qinshi")
+ny10thecond_duyu:addSkill(ny_10th_jianguo_second)
+ny10thecond_duyu:addSkill("ny_10th_qinshi")
 
 ny_10th_caofang = sgs.General(extension, "ny_10th_caofang$", "wei", 4, true, false, false)
 
@@ -12596,27 +12374,36 @@ ny_tenth_yixianCard = sgs.CreateSkillCard
     end
 }           
 
-ny_tenth_jvewuVS = sgs.CreateViewAsSkill
+ny_tenth_juewuVS = sgs.CreateViewAsSkill
 {
-    name = "ny_tenth_jvewu",
-    n = 99,
+    name = "ny_tenth_juewu",
+    n = 1,
 	response_or_use = true,
     view_filter = function(self, selected, to_select)
-        if sgs.Sanguosha:getCurrentCardUseReason() == sgs.CardUseStruct_CARD_USE_REASON_PLAY then return false end
-        return #selected < 1 and to_select:getNumber() == 2
+        return to_select:getNumber() == 2
+		and sgs.Sanguosha:getCurrentCardUseReason() ~= sgs.CardUseStruct_CARD_USE_REASON_PLAY
     end,
     view_as = function(self, cards)
-        if sgs.Sanguosha:getCurrentCardUseReason() == sgs.CardUseStruct_CARD_USE_REASON_PLAY then
-            return ny_tenth_jvewu_selectCard:clone()
+		local pattern = sgs.Sanguosha:getCurrentCardUsePattern()
+        if pattern=="" then
+            return ny_tenth_juewu_selectCard:clone()
         else
             if #cards == 1 then
-                local pattern
-                if sgs.Sanguosha:getCurrentCardUsePattern() == "@@ny_tenth_jvewu" then
-                    pattern = sgs.Self:property("ny_tenth_jvewu_card"):toString()
+                if pattern == "@@ny_tenth_juewu" then
+                    pattern = sgs.Self:property("ny_tenth_juewu_card"):toString()
                 else
-                    pattern = "Slash"
+					for _,c in sgs.qlist(self:cardsPattern(sgs.Self,pattern)) do
+						if c:isDamageCard() then
+							local cn = c:objectName()
+							if c:isKindOf("Slash") then cn = "slash" end
+							if sgs.Self:getMark("ny_tenth_juewu_"..cn.."-Clear")<1 then
+								pattern = c:objectName()
+								break
+							end
+						end
+					end
                 end
-                local cc = ny_tenth_jvewuCard:clone()
+                local cc = ny_tenth_juewuCard:clone()
                 cc:addSubcard(cards[1])
                 cc:setUserString(pattern)
                 return cc
@@ -12627,16 +12414,24 @@ ny_tenth_jvewuVS = sgs.CreateViewAsSkill
         return true
     end,
     enabled_at_response = function(self, player, pattern)
-        return pattern == "@@ny_tenth_jvewu" and player:hasTurn()
-        or ((string.find(pattern, "slash") or string.find(pattern, "Slash"))
-        and sgs.Sanguosha:getCurrentCardUseReason() ~= sgs.CardUseStruct_CARD_USE_REASON_RESPONSE
-        and player:getMark("ny_tenth_jvewu_Slash-Clear") == 0)
+        if pattern == "@@ny_tenth_juewu" then return true end
+        if sgs.Sanguosha:getCurrentCardUseReason()==sgs.CardUseStruct_CARD_USE_REASON_RESPONSE
+		then return false end
+		for _,c in sgs.qlist(self:cardsPattern(player,pattern)) do
+			if c:isDamageCard() then
+				local cn = c:objectName()
+				if c:isKindOf("Slash") then cn = "slash" end
+				if player:getMark("ny_tenth_juewu_"..cn.."-Clear")<1 then
+					return player:hasTurn()
+				end
+			end
+		end
     end,
 }
 
-ny_tenth_jvewu_selectCard = sgs.CreateSkillCard
+ny_tenth_juewu_selectCard = sgs.CreateSkillCard
 {
-    name = "ny_tenth_jvewu_select",
+    name = "ny_tenth_juewu_select",
     will_throw = false,
     target_fixed = true,
     about_to_use = function(self,room,use)
@@ -12657,8 +12452,8 @@ ny_tenth_jvewu_selectCard = sgs.CreateSkillCard
         for _,name in ipairs(names) do
             local card = sgs.Sanguosha:cloneCard(name)
             card:deleteLater()
-            local mark = string.format("ny_tenth_jvewu_%s-Clear", card:objectName())
-            if card:isKindOf("Slash") then mark = "ny_tenth_jvewu_Slash-Clear" end
+            local mark = string.format("ny_tenth_juewu_%s-Clear", name)
+            if card:isKindOf("Slash") then mark = "ny_tenth_juewu_slash-Clear" end
             if player:getMark(mark) == 0 and card:isAvailable(player) then
                 table.insert(able, name)
             else
@@ -12666,28 +12461,26 @@ ny_tenth_jvewu_selectCard = sgs.CreateSkillCard
             end
         end
         if #able <= 0 then
-            room:askForChoice(player, "ny_tenth_jvewu", "disable+cancel")
+            room:askForChoice(player, "ny_tenth_juewu", "disable+cancel")
             return false
         end
         table.insert(able, "cancel")
-        local pattern = room:askForChoice(player, "ny_tenth_jvewu", table.concat(able, "+"), sgs.QVariant(), table.concat(enable, "+"))
+        local pattern = room:askForChoice(player, "ny_tenth_juewu", table.concat(able, "+"), sgs.QVariant(), table.concat(enable, "+"))
         if pattern == "cancel" then return false end
-        room:setPlayerProperty(player, "ny_tenth_jvewu_card", sgs.QVariant(pattern))
-        room:askForUseCard(player, "@@ny_tenth_jvewu", "@ny_tenth_jvewu:"..pattern)
+        room:setPlayerProperty(player, "ny_tenth_juewu_card", sgs.QVariant(pattern))
+        room:askForUseCard(player, "@@ny_tenth_juewu", "@ny_tenth_juewu:"..pattern)
     end
 }
 
-ny_tenth_jvewuCard = sgs.CreateSkillCard
+ny_tenth_juewuCard = sgs.CreateSkillCard
 {
-    name = "ny_tenth_jvewu",
+    name = "ny_tenth_juewu",
     will_throw = false,
     filter = function(self, targets, to_select,player)
-        local pattern = self:getUserString()
-		if pattern == "Slash" then pattern = "slash" end
-
-		local card = sgs.Sanguosha:cloneCard(pattern)
+		local card = sgs.Sanguosha:cloneCard(self:getUserString())
 		card:setSkillName(self:objectName())
         card:addSubcards(self:getSubcards())
+        card:setCanRecast(false)
         card:deleteLater()
 
 		if card:targetFixed() then
@@ -12700,90 +12493,58 @@ ny_tenth_jvewuCard = sgs.CreateSkillCard
 		return card:targetFilter(qtargets, to_select, player)
 	end,
 	feasible = function(self, targets,player)
-		local pattern = self:getUserString()
-		if pattern == "Slash" then pattern = "slash" end
-
-		local card = sgs.Sanguosha:cloneCard(pattern)
+		local card = sgs.Sanguosha:cloneCard(self:getUserString())
 		card:setSkillName(self:objectName())
         card:addSubcards(self:getSubcards())
+        card:setCanRecast(false)
         card:deleteLater()
+		if card:targetFixed() then
+			return true
+		end
 
 		local qtargets = sgs.PlayerList()
 		for _, p in ipairs(targets) do
 			qtargets:append(p)
 		end
-		if card:canRecast() and #targets == 0 then
-			return false
-		end
 		return card:targetsFeasible(qtargets, player) --and card:isAvailable(sgs.Self)
 	end,
 	on_validate = function(self, card_use)
-		local player = card_use.from
-        local room = player:getRoom()
-
-        local pattern = self:getUserString()
-        if pattern == "Slash" then
-            pattern = room:askForChoice(player, "ny_tenth_jvewu_slash", "fire_slash+thunder_slash+slash")
-        end
-        local card = sgs.Sanguosha:cloneCard(pattern)
-        card:addSubcards(self:getSubcards())
-        card:setSkillName(self:objectName())
-        local mark = string.format("ny_tenth_jvewu_%s-Clear", card:objectName())
-        if card:isKindOf("Slash") then mark = "ny_tenth_jvewu_Slash-Clear" end
-        room:setPlayerMark(player, mark, 1)
-
-        if sgs.Sanguosha:getCard(self:getSubcards():at(0)):hasFlag("ny_tenth_jvewu") then
-            room:setCardFlag(sgs.Sanguosha:getCard(self:getSubcards():at(0)), "-ny_tenth_jvewu")
-        end
-        card:deleteLater()
-        return card
+        return self:validateInResponse(card_use.from)
 	end,
     on_validate_in_response = function(self, player)
         local room = player:getRoom()
-        local pattern = self:getUserString()
-        if pattern == "Slash" then
-            pattern = room:askForChoice(player, "ny_tenth_jvewu_slash", "fire_slash+thunder_slash+slash")
-        end
-        local card = sgs.Sanguosha:cloneCard(pattern)
+        local card = sgs.Sanguosha:cloneCard(self:getUserString())
         card:addSubcards(self:getSubcards())
         card:setSkillName(self:objectName())
-        local mark = string.format("ny_tenth_jvewu_%s-Clear", card:objectName())
-        if card:isKindOf("Slash") then mark = "ny_tenth_jvewu_Slash-Clear" end
+        local mark = string.format("ny_tenth_juewu_%s-Clear", card:objectName())
+        if card:isKindOf("Slash") then mark = "ny_tenth_juewu_slash-Clear" end
         room:setPlayerMark(player, mark, 1)
-
-        if sgs.Sanguosha:getCard(self:getSubcards():at(0)):hasFlag("ny_tenth_jvewu") then
-            room:setCardFlag(sgs.Sanguosha:getCard(self:getSubcards():at(0)), "-ny_tenth_jvewu")
-        end
         card:deleteLater()
         return card
     end
 }
 
-ny_tenth_jvewu = sgs.CreateTriggerSkill{
-    name = "ny_tenth_jvewu",
+ny_tenth_juewu = sgs.CreateTriggerSkill{
+    name = "ny_tenth_juewu",
     events = {sgs.CardsMoveOneTime},
     frequency = sgs.Skill_NotFrequent,
-    view_as_skill = ny_tenth_jvewuVS,
+    view_as_skill = ny_tenth_juewuVS,
     on_trigger = function(self, event, player, data)
         local room = player:getRoom()
         local move = data:toMoveOneTime()
-        if move.from and (move.from:objectName() ~= player:objectName())
-        and (move.from_places:contains(sgs.Player_PlaceHand)
-        or move.from_places:contains(sgs.Player_PlaceEquip))
-        and move.to and move.to:objectName() == player:objectName()
-        and move.to_place == sgs.Player_PlaceHand then
+        if (move.from_places:contains(sgs.Player_PlaceHand) or move.from_places:contains(sgs.Player_PlaceEquip))
+		and move.from:objectName() ~= player:objectName()
+        and move.to_place == sgs.Player_PlaceHand
+		and move.to:objectName() == player:objectName() then
             local cards = sgs.CardList()
             for _,id in sgs.qlist(move.card_ids) do
                 local card = sgs.Sanguosha:getCard(id)
                 if card:getNumber() == 2 then continue end
+                room:setCardFlag(card, "ny_tenth_juewu")
                 cards:append(card)
-                room:setCardFlag(card, "ny_tenth_jvewu")
             end
 			room:filterCards(player, cards, true)
         end
-    end,
-    can_trigger = function(self, target)
-        return target and target:hasSkill(self:objectName())
     end,
 }
 
@@ -12791,8 +12552,8 @@ ny_tenth_jvewu = sgs.CreateTriggerSkill{
 --摸牌阶段摸牌时，手牌中点数为2的牌越少越容易摸到点数为2的牌
 --判定时，血量越少越容易天过
 
-ny_tenth_jvewu_dividend = sgs.CreateTriggerSkill{
-    name = "#ny_tenth_jvewu_dividend",
+ny_tenth_juewu_dividend = sgs.CreateTriggerSkill{
+    name = "#ny_tenth_juewu_dividend",
     events = {sgs.DrawNCards,sgs.StartJudge},
     frequency = sgs.Skill_NotFrequent,
     on_trigger = function(self, event, player, data)
@@ -12853,15 +12614,15 @@ ny_tenth_jvewu_dividend = sgs.CreateTriggerSkill{
         end
     end,
     can_trigger = function(self, target)
-        return target and target:hasSkill("ny_tenth_jvewu")
+        return target and target:hasSkill("ny_tenth_juewu")
         and target:getGeneralName() == "ny_10th_wuguanyu"
     end,
 }
 
-ny_tenth_jvewu_change = sgs.CreateFilterSkill{
-	name = "#ny_tenth_jvewu_change",
+ny_tenth_juewu_change = sgs.CreateFilterSkill{
+	name = "#ny_tenth_juewu_change",
 	view_filter = function(self, to_select)
-		return to_select:hasFlag("ny_tenth_jvewu")
+		return to_select:hasFlag("ny_tenth_juewu")
 	end,
 	view_as = function(self, card)
 		local new_card = sgs.Sanguosha:cloneCard(card:objectName(),card:getSuit(),2)
@@ -12870,15 +12631,15 @@ ny_tenth_jvewu_change = sgs.CreateFilterSkill{
 	end
 }
 
-ny_10th_wuguanyu:addSkill(ny_tenth_jvewu)
-ny_10th_wuguanyu:addSkill(ny_tenth_jvewuVS)
-ny_10th_wuguanyu:addSkill(ny_tenth_jvewu_dividend)
-ny_10th_wuguanyu:addSkill(ny_tenth_jvewu_change)
+ny_10th_wuguanyu:addSkill(ny_tenth_juewu)
+ny_10th_wuguanyu:addSkill(ny_tenth_juewuVS)
+ny_10th_wuguanyu:addSkill(ny_tenth_juewu_dividend)
+ny_10th_wuguanyu:addSkill(ny_tenth_juewu_change)
 ny_10th_wuguanyu:addSkill(ny_tenth_wuyou)
 ny_10th_wuguanyu:addSkill(ny_tenth_wuyou_buff)
 ny_10th_wuguanyu:addSkill(ny_tenth_yixian)
 extension:insertRelatedSkills("ny_tenth_wuyou", "#ny_tenth_wuyou_buff")
-extension:insertRelatedSkills("ny_tenth_jvewu", "#ny_tenth_jvewu_change")
+extension:insertRelatedSkills("ny_tenth_juewu", "#ny_tenth_juewu_change")
 
 ny_tenth_shuiyanqijun = sgs.CreateTrickCard{
 	name = "_ny_tenth_shuiyanqijun",
@@ -13834,7 +13595,7 @@ ny_10th_zhenrao = sgs.CreateTriggerSkill{
         if use.card:isKindOf("SkillCard") then return false end
         if use.from == player or use.to:contains(player) then 
             local targets = sgs.SPlayerList()
-            if use.from:getHandcardNum() > player:getHandcardNum()
+            if use.from and use.from:getHandcardNum() > player:getHandcardNum()
             and player:getMark("ny_10th_zhenrao_"..use.from:objectName().."-Clear") == 0
 			then targets:append(use.from) end
             for _,to in sgs.qlist(use.to) do
@@ -13849,9 +13610,6 @@ ny_10th_zhenrao = sgs.CreateTriggerSkill{
 				room:damage(sgs.DamageStruct(self:objectName(), player, target, 1, sgs.DamageStruct_Normal))
             end
         end
-    end,
-    can_trigger = function(self, target)
-        return target and target:hasSkill(self:objectName())
     end,
 }
 
@@ -14849,8 +14607,8 @@ sgs.LoadTranslationTable{
 	["illustrator:ny_10th_ruanji"] = "匠人绘",
 
     ["ny_10th_jiudun"] = "酒遁",
-    [":ny_10th_jiudun"] = "①你使用的【酒】的效果不会因回合结束而消失；\
-    ②当你成为其他角色使用黑色牌的目标后，若你不处于【酒】的状态，则你可以摸一张牌并视为使用一张不计入次数限制的【酒】，否则你可以弃置一张手牌令此牌对你无效。",
+    [":ny_10th_jiudun"] = "你使用的【酒】的效果不会因回合结束而消失；\
+    当你成为其他角色使用黑色牌的目标后，若你处于【酒】的状态，则你可以弃置一张手牌令此牌对你无效，否则你可以摸一张牌并视为使用一张不计入次数限制的【酒】。",
     ["ny_10th_jiudun:draw"] = "你可以发动“酒遁”摸一张牌并视为使用一张不计入次数限制的【酒】",
     ["@ny_10th_jiudun"] = "你可以发动“酒遁”弃置一张手牌令【%src】对你无效",
     ["ny_10th_zhaowen"] = "昭文",
@@ -15672,13 +15430,13 @@ sgs.LoadTranslationTable{
     ["@ny_tenth_miyun-get"] = "请展示并获得一名其他角色的一张牌",
     ["@ny_tenth_miyun-give"] = "请将包含“安”的任意张手牌交给一名其他角色",
     ["ny_tenth_miyun_an"] = "安",
-    ["ny_10th_danyin"] = "胆迎",
-    [":ny_10th_danyin"] = "每回合限一次，当你需要使用或打出【杀】/【闪】时，你可以展示手牌中的“安”，视为使用或打出一张【杀】/【闪】。若如此做，当你本回合下一次成为一名角色使用牌的目标后，该角色弃置你的一张牌。",
+    ["ny_10th_danying"] = "胆迎",
+    [":ny_10th_danying"] = "每回合限一次，当你需要使用或打出【杀】/【闪】时，你可以展示手牌中的“安”，视为使用或打出一张【杀】/【闪】。若如此做，当你本回合下一次成为一名角色使用牌的目标后，该角色弃置你的一张牌。",
 
     ["$ny_tenth_miyun1"] = "不要大张旗鼓，要神不知鬼不觉。",
     ["$ny_tenth_miyun2"] = "小阿斗，跟本将军走一趟吧。",
-    ["$ny_10th_danyin1"] = "早就想会会你常山赵子龙了。",
-    ["$ny_10th_danyin2"] = "赵子龙是吧？兜鍪给你打掉。",
+    ["$ny_10th_danying1"] = "早就想会会你常山赵子龙了。",
+    ["$ny_10th_danying2"] = "赵子龙是吧？兜鍪给你打掉。",
     ["~ny_10th_zhoushan"] = "夫人救我！夫人救我！",
 
     --刘理
@@ -15813,12 +15571,12 @@ sgs.LoadTranslationTable{
 
 --杜预·第二版
 
-    ["ny_10th_duyu_second"] = "杜预[十周年二版]",
-    ["&ny_10th_duyu_second"] = "杜预",
-    ["#ny_10th_duyu_second"] = "文成武德",
-    ["designer:ny_10th_duyu_second"] = "官方",
-	["cv:ny_10th_duyu_second"] = "官方",
-	["illustrator:ny_10th_duyu_second"] = "官方",
+    ["ny10thecond_duyu"] = "杜预[十周年二版]",
+    ["&ny10thecond_duyu"] = "杜预",
+    ["#ny10thecond_duyu"] = "文成武德",
+    ["designer:ny10thecond_duyu"] = "官方",
+	["cv:ny10thecond_duyu"] = "官方",
+	["illustrator:ny10thecond_duyu"] = "官方",
 
     ["ny_10th_jianguo_second"] = "谏国",
     [":ny_10th_jianguo_second"] = "出牌阶段限一次，你可以选择一项：令一名角色摸一张牌然后弃置一半的手牌（向上取整）；令一名角色弃置一张牌然后摸与当前手牌数一半数量的牌（向上取整）。",
@@ -15827,7 +15585,7 @@ sgs.LoadTranslationTable{
 
     ["$ny_10th_jianguo_second1"] = "彭蠡雁惊，此诚平吴之时。",
 	["$ny_10th_jianguo_second2"] = "奏三陈之诏，谏一国之弊。",
-    ["~ny_10th_duyu_second"] = "六合即归一统，奈何寿数已尽。",
+    ["~ny10thecond_duyu"] = "六合即归一统，奈何寿数已尽。",
 
     --曹芳
 
@@ -15871,12 +15629,12 @@ sgs.LoadTranslationTable{
     ["ny_tenth_yixian:buff"] = "令 %src 摸牌并回复1点体力",
     ["ny_tenth_yixian:field"] = "获得场上的所有装备牌",
     ["ny_tenth_yixian:discardpile"] = "获得弃牌堆中的所有装备牌",
-    ["ny_tenth_jvewu"] = "绝武",
-    ["ny_tenth_jvewu_slash"] = "绝武",
-    ["#ny_tenth_jvewu_change"] = "绝武",
-    [":ny_tenth_jvewu"] = "你点数为2的牌可当任意伤害牌使用（每种牌名每回合限一次）。你从其他角色处获得的牌在你的手牌中均视为点数2。",
-    ["ny_tenth_jvewu:disable"] = "没有可以使用的伤害牌",
-    ["@ny_tenth_jvewu"] = "请将一张点数为2的牌当作 【%src】 使用",
+    ["ny_tenth_juewu"] = "绝武",
+    ["ny_tenth_juewu_slash"] = "绝武",
+    ["#ny_tenth_juewu_change"] = "绝武",
+    [":ny_tenth_juewu"] = "你点数为2的牌可当任意伤害牌使用（每种牌名每回合限一次）。你从其他角色处获得的牌在你的手牌中均视为点数2。",
+    ["ny_tenth_juewu:disable"] = "没有可以使用的伤害牌",
+    ["@ny_tenth_juewu"] = "请将一张点数为2的牌当作 【%src】 使用",
     ["_ny_tenth_shuiyanqijun"] = "水淹七军",
     [":_ny_tenth_shuiyanqijun"] = "锦囊牌<br /><b>时机</b>：出牌阶段<br /><b>目标</b>：至多两名角色<br /><b>效果</b>：第一名角色受到1点雷电伤害并弃置一张牌，第二名角色受到1点雷电伤害并摸一张牌",
     ["ny_10th_wuguanyu_card"] = "武关羽专属",
@@ -15885,8 +15643,8 @@ sgs.LoadTranslationTable{
     ["$ny_tenth_wuyou2"] = "尚义之人，天必予惠。",
     ["$ny_tenth_yixian1"] = "春秋一万八千字，其以义为先。",
     ["$ny_tenth_yixian2"] = "义驱千里长路，风起桃园芳菲。",
-    ["$ny_tenth_jvewu1"] = "可惜我这青龙偃月刀，竟要斩你这鼠辈。",
-    ["$ny_tenth_jvewu2"] = "我自山峰而下，犹未见来人。",
+    ["$ny_tenth_juewu1"] = "可惜我这青龙偃月刀，竟要斩你这鼠辈。",
+    ["$ny_tenth_juewu2"] = "我自山峰而下，犹未见来人。",
     ["~ny_10th_wuguanyu"] = "寻了兄长三弟一辈子，今日，便等兄弟来寻了。",
 
     --吴普

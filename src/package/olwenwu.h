@@ -203,6 +203,7 @@ class JinXianwanCard : public SkillCard
 
 public:
     Q_INVOKABLE JinXianwanCard();
+    bool targetFixed() const;
     bool targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const;
     bool targetsFeasible(const QList<const Player *> &targets, const Player *Self) const;
     const Card *validate(CardUseStruct &cardUse) const;

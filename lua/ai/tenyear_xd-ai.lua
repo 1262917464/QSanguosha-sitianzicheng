@@ -310,7 +310,7 @@ sgs.ai_skill_use["@@zhongyan!"] = function(self,prompt)
 		local ids = {c:toString()}
 		for _,h in sgs.list(hs)do
 			if self:getUseValue(c)>self:getUseValue(h) then
-				table.insert(ids,c:toString())
+				table.insert(ids,h:toString())
 				return "@ZhongyanCard="..table.concat(ids,"+")
 			end
 		end

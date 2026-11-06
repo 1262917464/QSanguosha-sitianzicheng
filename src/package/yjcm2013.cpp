@@ -655,9 +655,8 @@ public:
 
     bool isEnabledAtResponse(const Player *player, const QString &pattern) const
     {
-        return (pattern.contains("slash") || pattern.contains("Slash"))
-            && Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE
-            && canSlashLiufeng(player);
+		return Sanguosha->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE
+		&& canSlashLiufeng(player)&&cardPattern(player,pattern,"Slash");
     }
 
     bool viewFilter(const QList<const Card *> &selected, const Card *to_select) const
@@ -1436,16 +1435,13 @@ class NosRenxin : public ZeroCardViewAsSkill
 public:
     NosRenxin() : ZeroCardViewAsSkill("nosrenxin")
     {
-    }
-
-    bool isEnabledAtPlay(const Player *) const
-    {
-        return false;
+		response_pattern = "peach";
     }
 
     bool isEnabledAtResponse(const Player *player, const QString &pattern) const
     {
-        return pattern == "peach" && !player->isKongcheng();
+        if (player->isKongcheng()) return false;
+        return cardPattern(player,pattern,"Peach");
     }
 
     const Card *viewAs() const

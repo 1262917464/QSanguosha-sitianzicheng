@@ -27,7 +27,7 @@ ClientLogBox::ClientLogBox(QWidget *parent)
 }
 
 void ClientLogBox::appendLog(const QString &type, const QString &from_general, const QStringList &tos,
-    QString card_str, QString arg, QString arg2, QString arg3, QString arg4, QString arg5)
+    const QString &card_str, const QString &arg, const QString &arg2, const QString &arg3, const QString &arg4, const QString &arg5)
 {
     if (Self->hasFlag("marshalling")) return;
 
@@ -157,11 +157,11 @@ QString ClientLogBox::bold(const QString &str, QColor color) const
     return QString("<font color='%1'><b>%2</b></font>").arg(color.name()).arg(str);
 }
 
-void ClientLogBox::appendLog(const QStringList &log_str)
+void ClientLogBox::appendLog(QStringList log_str)
 {
-	if(log_str.length()>8&&(log_str.first().startsWith("$")||log_str.first().startsWith("#")))
+	if(log_str.length()>8)
 		appendLog(log_str[0], log_str[1], log_str[2].isEmpty()?QStringList():log_str[2].split("+"),
-		log_str[3], log_str[4], log_str[5], log_str[6], log_str[7], log_str[8]);
+			log_str[3], log_str[4], log_str[5], log_str[6], log_str[7], log_str[8]);
 	else{
 		QString err_string = tr("Log string is not well formatted: %1").arg(log_str.join(","));
         append(QString("<font color='%1'>%2</font>").arg(Config.TextEditColor.name()).arg(err_string));

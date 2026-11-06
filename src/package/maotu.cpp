@@ -1131,11 +1131,11 @@ public:
         return Slash::IsAvailable(player);
     }
 
-    bool isEnabledAtResponse(const Player *, const QString &pattern) const
+    bool isEnabledAtResponse(const Player *player, const QString &pattern) const
     {
-        if (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE)
+        if (Sanguosha->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE)
             return false;
-        return (pattern.contains("slash") || pattern.contains("Slash"));
+        return cardPattern(player,pattern,"Slash");
     }
 
     bool viewFilter(const Card *to_select) const
@@ -2257,45 +2257,15 @@ public:
 
     bool isEnabledAtResponse(const Player *player, const QString &pattern) const
     {
+        if (pattern.startsWith("@")) return false;
         QList<int> ye = player->getPile("yhjyye");
         if (ye.isEmpty()) return false;
-        if (pattern.startsWith(".") || pattern.startsWith("@")) return false;
-        if (pattern == "peach" && player->getMark("Global_PreventPeach") > 0) return false;
-
-        bool can_use = false;
-        QStringList patterns = pattern.split("+");
-
-        foreach (QString pat, patterns) {
-            QStringList names = pat.split(",");
-            foreach (QString name, names) {
-                name = name.toLower();
-                Card *card = Sanguosha->cloneCard(name);
-                if (!card) continue;
-                card->deleteLater();
-
-                foreach (int id, ye) {
-                    const Card *c = Sanguosha->getCard(id);
-                    if (c->sameNameWith(card)) {  //如果要求的是【火杀】，而c是【杀】，就不能这么判断。这里偷懒不管了
-                        can_use = true;
-                        break;
-                    }
-                }
-                if (can_use) break;
-            }
-            if (can_use) break;
-        }
-        return can_use;
-    }
-
-    bool isEnabledAtNullification(const ServerPlayer *player) const
-    {
-        QList<int> ye = player->getPile("yhjyye");
-        if (ye.isEmpty()) return false;
-        foreach (int id, ye) {
-            const Card *c = Sanguosha->getCard(id);
-            if (c->isKindOf("Nullification"))
-                return true;
-        }
+		foreach (const Card *c, cardsPattern(player,pattern)) {
+			foreach (int id, ye) {
+				if (c->sameNameWith(Sanguosha->getCard(id)))  //如果要求的是【火杀】，而c是【杀】，就不能这么判断。这里偷懒不管了
+					return true;
+			}
+		}
         return false;
     }
 
@@ -2312,8 +2282,7 @@ public:
         }
 
         int num = MTJiye::getQueshaoSuitsNum(Self);
-        num = qMax(num, 1);
-        if (selected.length() >= num) return false;
+        if (selected.length() >= qMax(num, 1)) return false;
         if (selected.isEmpty()) return true;
         return selected.first()->getSuit() == to_select->getSuit();
     }
@@ -2321,19 +2290,10 @@ public:
     const Card *viewAs(const QList<const Card *> &cards) const
     {
         int num = MTJiye::getQueshaoSuitsNum(Self);
-        num = qMax(num, 1);
-        if (cards.length() != num || cards.isEmpty()) return nullptr;
-
-        if (Sanguosha->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE
-            || Sanguosha->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE) {
-            MTZhiheCard *card = new MTZhiheCard;
-            card->setUserString(Sanguosha->getCurrentCardUsePattern());
-            card->addSubcards(cards);
-            return card;
-        }
+        if (cards.length() != qMax(num, 1)) return nullptr;
 
         const Card *c = Self->tag.value("mtzhihe").value<const Card *>();
-        if (c && c->isAvailable(Self)) {
+        if (c) {
             MTZhiheCard *card = new MTZhiheCard;
             card->setUserString(c->objectName());
             card->addSubcards(cards);

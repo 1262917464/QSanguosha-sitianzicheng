@@ -564,7 +564,7 @@ public:
 
     bool isEnabledAtResponse(const Player *player, const QString &pattern) const
     {
-        return player->getHandcardNum() >= 2 && (pattern.contains("slash") || pattern.contains("Slash"));
+        return player->getHandcardNum()>=2&&cardPattern(player,pattern,"Slash");
     }
 
     bool viewFilter(const QList<const Card *> &selected, const Card *to_select) const
@@ -840,10 +840,10 @@ public:
         return Slash::IsAvailable(player);
     }
 
-    bool isEnabledAtResponse(const Player *, const QString &pattern) const
+    bool isEnabledAtResponse(const Player *player, const QString &pattern) const
     {
-        return Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE
-            && (pattern.contains("slash") || pattern.contains("Slash"));
+        if (Sanguosha->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE) return false;
+        return cardPattern(player,pattern,"Slash");
     }
 
     const Card *viewAs(const Card *originalCard) const
@@ -1010,37 +1010,32 @@ public:
 
     bool isEnabledAtResponse(const Player *player, const QString &pattern) const
     {
-        return pattern == "@@chunlao"
-            || (pattern.contains("peach") && !player->getPile("wine").isEmpty());
+        if (pattern == "@@chunlao") return true;
+        return !player->getPile("wine").isEmpty()&&cardPattern(player,pattern,"Peach");
     }
 
     bool viewFilter(const QList<const Card *> &selected, const Card *to_select) const
     {
-        QString pattern = Sanguosha->currentRoomState()->getCurrentCardUsePattern();
+        QString pattern = Sanguosha->getCurrentCardUsePattern();
         if (pattern == "@@chunlao")
             return to_select->isKindOf("Slash");
-        else {
-            ExpPattern pattern(".|.|.|wine");
-            if (!pattern.match(Self, to_select)) return false;
-            return selected.length() == 0;
-        }
+        return selected.isEmpty()&&Self->getPileName(to_select->getId())=="wine";
     }
 
     const Card *viewAs(const QList<const Card *> &cards) const
     {
-        QString pattern = Sanguosha->currentRoomState()->getCurrentCardUsePattern();
+        QString pattern = Sanguosha->getCurrentCardUsePattern();
         if (pattern == "@@chunlao") {
             if (cards.length() == 0) return nullptr;
-
             Card *acard = new ChunlaoCard;
-            acard->addSubcards(cards);
             acard->setSkillName(objectName());
+            acard->addSubcards(cards);
             return acard;
         } else {
             if (cards.length() != 1) return nullptr;
             Card *wine = new ChunlaoWineCard;
-            wine->addSubcards(cards);
             wine->setSkillName(objectName());
+            wine->addSubcards(cards);
             return wine;
         }
     }
@@ -1212,9 +1207,9 @@ public:
         return Slash::IsAvailable(player);
     }
 
-    bool isEnabledAtResponse(const Player *, const QString &pattern) const
+    bool isEnabledAtResponse(const Player *player, const QString &pattern) const
     {
-        return (pattern.contains("slash") || pattern.contains("Slash"));
+        return cardPattern(player,pattern,"Slash");
     }
 
     bool viewFilter(const Card *to_select) const
@@ -1288,11 +1283,11 @@ public:
 
     bool isEnabledAtResponse(const Player *player, const QString &pattern) const
     {
-        if (!pattern.contains("peach")) return false;
-        foreach (const Player *p, player->getAliveSiblings()) {
-            if (p->hasFlag("CurrentPlayer"))
-                return true;
-        }
+		if(cardPattern(player,pattern,"Peach")){
+			foreach (const Player *p, player->getAliveSiblings()) {
+				if (p->hasFlag("CurrentPlayer")) return true;
+			}
+		}
         return false;
     }
 

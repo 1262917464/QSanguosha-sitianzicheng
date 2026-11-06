@@ -22,9 +22,7 @@ using namespace QSanProtocol;
 const int ServerPlayer::S_NUM_SEMAPHORES = 6;
 
 ServerPlayer::ServerPlayer(Room *room)
-	: Player(room), m_isClientResponseReady(false), m_isWaitingReply(false),
-	socket(nullptr), room(room), ai(nullptr), trust_ai(new TrustAI(this)),
-	recorder(nullptr), _m_phases_index(NotActive), next(nullptr)
+	: Player(room), room(room), trust_ai(new TrustAI(this))
 {
 	semas = new QSemaphore *[S_NUM_SEMAPHORES];
 	for (int i = 0; i < S_NUM_SEMAPHORES; i++)

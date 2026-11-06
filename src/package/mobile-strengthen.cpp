@@ -933,9 +933,9 @@ public:
         return Analeptic::IsAvailable(player);
     }
 
-    bool isEnabledAtResponse(const Player *, const QString &pattern) const
+    bool isEnabledAtResponse(const Player *player, const QString &pattern) const
     {
-        return  pattern.contains("analeptic");
+        return cardPattern(player,pattern,"Analeptic");
     }
 
     const Card *viewAs(const Card *originalCard) const
@@ -1967,7 +1967,7 @@ public:
 
     bool isEnabledAtResponse(const Player *player, const QString &pattern) const
     {
-        return pattern.contains("analeptic") && player->faceUp();
+        return player->faceUp()&&cardPattern(player,pattern,"Analeptic");
     }
 
     const Card *viewAs() const
@@ -3823,7 +3823,6 @@ bool MobileJianyingCard::targetFilter(const QList<const Player *> &targets, cons
     card->setCanRecast(false);
     QString suitstring = Self->property("MobileJianyingLastSuitString").toString();
     if (!suitstring.isEmpty()){
-        //card->setFlags("CardInformationHelper|" + suitstring + "|" + QString::number(card->getNumber()));
 		if(suitstring=="spade")
 			card->setSuit(Card::Spade);
 		else if(suitstring=="club")
@@ -3854,7 +3853,6 @@ bool MobileJianyingCard::targetsFeasible(const QList<const Player *> &targets, c
     card->setCanRecast(false);
     QString suitstring = Self->property("MobileJianyingLastSuitString").toString();
     if (!suitstring.isEmpty()){
-        //card->setFlags("CardInformationHelper|" + suitstring + "|" + QString::number(card->getNumber()));
 		if(suitstring=="spade")
 			card->setSuit(Card::Spade);
 		else if(suitstring=="club")
@@ -3879,7 +3877,6 @@ const Card *MobileJianyingCard::validate(CardUseStruct &card_use) const
 
     QString suitstring = card_use.from->property("MobileJianyingLastSuitString").toString();
     if (!suitstring.isEmpty()){
-        //room->setCardFlag(use_card, "CardInformationHelper|" + suitstring + "|" + QString::number(getNumber()));
 		if(suitstring=="spade")
 			use_card->setSuit(Card::Spade);
 		else if(suitstring=="club")
@@ -3909,18 +3906,18 @@ public:
 
     bool viewFilter(const Card *card) const
     {
-        const Card *_card = Self->tag.value("mobilejianying").value<const Card *>();
-        if (_card == nullptr) return false;
-        Card *c = Sanguosha->cloneCard(_card);
-        c->addSubcard(card);
-        c->setSkillName(objectName());
-        return c->isAvailable(Self) && !Self->isCardLimited(card, Card::MethodUse);
+        const Card *c = Self->tag.value("mobilejianying").value<const Card *>();
+        if (c == nullptr) return false;
+        Card *dc = Sanguosha->cloneCard(c);
+        dc->setSkillName(objectName());
+        dc->addSubcard(card);
+        return dc->isAvailable(Self);
     }
 
     const Card *viewAs(const Card *originalCard) const
     {
         const Card *c = Self->tag.value("mobilejianying").value<const Card *>();
-        if (c && c->isAvailable(Self)) {
+        if (c) {
             MobileJianyingCard *card = new MobileJianyingCard;
             card->setUserString(c->objectName());
             card->addSubcard(originalCard);

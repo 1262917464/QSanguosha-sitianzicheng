@@ -15,7 +15,7 @@
 
 static QHash<QString, GuhuoDialog *> GuhuoDialogs;
 
-GuhuoDialog *GuhuoDialog::getInstance(const QString &object, bool left, bool right, bool play_only, bool slash_combined, bool delayed_tricks, bool update)
+GuhuoDialog *GuhuoDialog::getInstance(const QString &object, bool left, bool right, bool slash_combined, bool delayed_tricks, bool update)
 {
     if(GuhuoDialogs[object]==nullptr||update){
 		if(GuhuoDialogs[object]){
@@ -23,17 +23,13 @@ GuhuoDialog *GuhuoDialog::getInstance(const QString &object, bool left, bool rig
 				delete c;
 			delete GuhuoDialogs[object];
 		}
-		GuhuoDialogs[object] = new GuhuoDialog(object,left,right,play_only,slash_combined,delayed_tricks);
+		GuhuoDialogs[object] = new GuhuoDialog(object,left,right,slash_combined,delayed_tricks);
 	}
-	/*static GuhuoDialog *instance;
-    if (instance==nullptr || instance->objectName() != object || update)
-		instance = new GuhuoDialog(object,left,right,play_only,slash_combined,delayed_tricks);
-	*/
     return GuhuoDialogs[object];
 }
 
-GuhuoDialog::GuhuoDialog(const QString &object, bool left, bool right, bool play_only, bool slash_combined, bool delayed_tricks)
-    : play_only(play_only), slash_combined(slash_combined), delayed_tricks(delayed_tricks)
+GuhuoDialog::GuhuoDialog(const QString &object, bool left, bool right, bool slash_combined, bool delayed_tricks)
+    : slash_combined(slash_combined), delayed_tricks(delayed_tricks)
 {
     setObjectName(object);
     setWindowTitle(Sanguosha->translate(object));
@@ -51,18 +47,20 @@ bool GuhuoDialog::isButtonEnabled(const QString &button_name) const
 {
     QString str = objectName()+"_guhuo_remove_"+button_name;
 	foreach (QString m, Self->getMarkNames()) {
-		if (Self->getMark(m)>0&&m.contains(str))
+		if(Self->getMark(m)>0&&m.contains(str))
 			return false;
 	}
-	if (play_only){
+	if (Sanguosha->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_PLAY){
 		if(!map[button_name]->isAvailable(Self))
 			return false;
-	}else if (Self->isLocked(map[button_name]))
-		return false;
-
+	}else{
+		str = Sanguosha->getCurrentCardUsePattern();
+		if(!Sanguosha->matchPattern(str,Self,map[button_name])) return false;
+		if(Self->isLocked(map[button_name])) return false;
+	}
     if (objectName() == "dunshi") {
         if (map[button_name]->isKindOf("Slash") && Self->getMark("dunshi_used_slash") > 0) return false;
-        return Self->getMark("dunshi_used_" + button_name)<1;
+        return Self->getMark("dunshi_used_"+button_name)<1;
     }else if (objectName() == "mtzhihe") {
         foreach (int id, Self->getPile("yhjyye")) {
             if (Sanguosha->getCard(id)->objectName() == button_name)
@@ -76,53 +74,29 @@ bool GuhuoDialog::isButtonEnabled(const QString &button_name) const
     }else if (objectName().endsWith("jingong")) {
         return Self->property((objectName()+"_tricks").toStdString().c_str()).toString().split("+").contains(button_name);
     }
-
     str = Self->property("allowed_guhuo_dialog_buttons").toString();
 	return str.isEmpty() || str.split("+").contains(button_name);
 }
 
 void GuhuoDialog::popup()
 {
-    Self->tag.remove(objectName());/*
-    if (objectName() == "zhanyi" && Self->getMark("ViewAsSkill_zhanyiEffect")<1) {
-        emit onButtonClick();
-        return;
-    }else if (objectName() == "secondzhanyi" && Self->getMark("ViewAsSkill_secondzhanyiEffect")<1) {
-        emit onButtonClick();
-        return;
-    }*/
-    if (play_only && Sanguosha->getCurrentCardUseReason() != CardUseStruct::CARD_USE_REASON_PLAY) {
-        emit onButtonClick();
-        return;
-    }
-
-    bool has_enabled_button = false;
+    Self->tag.remove(objectName());
+    int n = 0;
     foreach (QAbstractButton *button, group->buttons()) {
         bool enabled = isButtonEnabled(button->objectName());
-        if (enabled) has_enabled_button = true;
+        if (enabled){
+			Self->tag[objectName()] = QVariant::fromValue(map[button->objectName()]);
+			n++;
+		}
         button->setEnabled(enabled);
     }
-    if (has_enabled_button) {
-		exec();
-    }else
-        emit onButtonClick();
+    if (n>1) exec();
+    else emit onButtonClick();
 }
 
 void GuhuoDialog::selectCard(QAbstractButton *button)
 {
     Self->tag[objectName()] = QVariant::fromValue(map[button->objectName()]);
-    if (button->objectName().contains("slash")) {
-        if (objectName() == "guhuo")
-            Self->tag["GuhuoSlash"] = button->objectName();
-        else if (objectName() == "nosguhuo")
-            Self->tag["NosGuhuoSlash"] = button->objectName();
-        else if (objectName() == "olguhuo")
-            Self->tag["OLGuhuoSlash"] = button->objectName();
-        else if (objectName() == "zhanyi")
-            Self->tag["ZhanyiSlash"] = button->objectName();
-        else if (objectName() == "yizan")
-            Self->tag["YizanSlash"] = button->objectName();
-    }
     emit onButtonClick();
     accept();
 }
@@ -130,7 +104,6 @@ void GuhuoDialog::selectCard(QAbstractButton *button)
 QGroupBox *GuhuoDialog::createLeft()
 {
     QVBoxLayout *layout = new QVBoxLayout;
-
     if (objectName() == "fuping") {
         foreach (QString rec, Self->property("SkillDescriptionRecord_fuping").toString().split("+")) {
             Card *dc = Sanguosha->cloneCard(rec);
@@ -141,7 +114,7 @@ QGroupBox *GuhuoDialog::createLeft()
         }
     } else if (objectName() == "wuxinghelingshan") {
 		static QList<const NatureSlash *>cards = Sanguosha->findChildren<const NatureSlash *>();
-        foreach (const Card *c, cards) {
+        foreach (const NatureSlash *c, cards) {
             if (c->objectName().startsWith("_")||map.contains(c->objectName())||ServerInfo.BanPackages.contains(c->getPackage())) continue;
 			layout->addWidget(createButton(Sanguosha->cloneCard(c->objectName())));
         }
@@ -160,13 +133,13 @@ QGroupBox *GuhuoDialog::createLeft()
         }
     } else if (objectName() == "tenyeargue") {
 		static QList<const Slash *>cards = Sanguosha->findChildren<const Slash *>();
-        foreach (const Card *c, cards) {
+        foreach (const Slash *c, cards) {
             if (c->objectName().startsWith("_")||map.contains(c->objectName())||ServerInfo.BanPackages.contains(c->getPackage())) continue;
 			layout->addWidget(createButton(Sanguosha->cloneCard(c->objectName())));
         }
     } else {
 		static QList<const BasicCard *>cards = Sanguosha->findChildren<const BasicCard *>();
-        foreach (const Card *c, cards) {
+        foreach (const BasicCard *c, cards) {
             if (c->objectName().startsWith("_")||ServerInfo.BanPackages.contains(c->getPackage())
 			||map.contains(c->objectName())||(slash_combined&&c->isKindOf("Slash")&&c->objectName()!="slash")) continue;
 			Card *dc = Sanguosha->cloneCard(c->objectName());
@@ -177,7 +150,6 @@ QGroupBox *GuhuoDialog::createLeft()
             }
         }
     }
-
     QGroupBox *box = new QGroupBox;
     box->setTitle(Sanguosha->translate("basic"));
     if(layout->count()>0){
@@ -230,7 +202,7 @@ QGroupBox *GuhuoDialog::createRight()
         }
     } else {
 		static QList<const TrickCard *>cards = Sanguosha->findChildren<const TrickCard *>();
-        foreach (const Card *c, cards) {
+        foreach (const TrickCard *c, cards) {
             if (c->objectName().startsWith("_")||map.contains(c->objectName())||ServerInfo.BanPackages.contains(c->getPackage())) continue;
             if (delayed_tricks || c->isNDTrick()){
 				Card *dc = Sanguosha->cloneCard(c->objectName());
@@ -285,7 +257,6 @@ TaoluanDialog *TaoluanDialog::getInstance(const QString &object)
     static TaoluanDialog *instance;
     if (instance == nullptr || instance->objectName() != object)
         instance = new TaoluanDialog(object);
-
     return instance;
 }
 
@@ -296,14 +267,14 @@ TaoluanDialog::TaoluanDialog(const QString &object)
 
 bool TaoluanDialog::isButtonEnabled(const QString &button_name) const
 {
-    const Card *card = map[button_name];
-    return Self->getMark(objectName() + "_" + button_name) <= 0 && button_name != "normal_slash"
-            && !Self->isCardLimited(card, Card::MethodUse) && card->isAvailable(Self);
+    if(Self->getMark(objectName()+"_"+button_name)>0||button_name=="normal_slash") return false;
+	return GuhuoDialog::isButtonEnabled(button_name);
 }
 
 // ============================ HuomoDialog(原 yjcm2015.cpp)============================
 
-HuomoDialog::HuomoDialog() : GuhuoDialog("huomo", true, false)
+HuomoDialog::HuomoDialog()
+ : GuhuoDialog("huomo", true, false)
 {
 }
 
@@ -312,7 +283,6 @@ HuomoDialog *HuomoDialog::getInstance()
     static HuomoDialog *instance;
     if (instance == nullptr || instance->objectName() != "huomo")
         instance = new HuomoDialog;
-
     return instance;
 }
 
@@ -320,13 +290,8 @@ bool HuomoDialog::isButtonEnabled(const QString &button_name) const
 {
     const Card *c = map[button_name];
     QString classname = c->getClassName();
-    if (c->isKindOf("Slash"))
-        classname = "Slash";
-
-    if (Self->getMark("Huomo_" + classname)>0)
-        return false;
-
-    return GuhuoDialog::isButtonEnabled(button_name);
+    if (c->isKindOf("Slash")) classname = "Slash";
+    return Self->getMark("Huomo_"+classname)<1&&GuhuoDialog::isButtonEnabled(button_name);
 }
 
 // ====================== MobileJianyingDialog(原 mobile-strengthen.cpp)======================
@@ -336,7 +301,6 @@ MobileJianyingDialog *MobileJianyingDialog::getInstance(const QString &object)
     static MobileJianyingDialog *instance;
     if (instance == nullptr || instance->objectName() != object)
         instance = new MobileJianyingDialog(object);
-
     return instance;
 }
 
@@ -347,9 +311,7 @@ MobileJianyingDialog::MobileJianyingDialog(const QString &object)
 
 bool MobileJianyingDialog::isButtonEnabled(const QString &button_name) const
 {
-    const Card *c = map[button_name];
-    c->setFlags(objectName());
-    return button_name != "normal_slash" && !Self->isCardLimited(c, Card::MethodUse) && c->isAvailable(Self);
+    return button_name != "normal_slash" && map[button_name]->isAvailable(Self);
 }
 
 // ============================ YoulongDialog(原 ol.cpp)============================
@@ -359,7 +321,6 @@ YoulongDialog*YoulongDialog::getInstance(const QString &object)
 	static YoulongDialog*instance;
 	if (instance == nullptr || instance->objectName() != object)
 		instance = new YoulongDialog(object);
-
 	return instance;
 }
 
@@ -373,8 +334,8 @@ bool YoulongDialog::isButtonEnabled(const QString &button_name) const
 	const Card*card = map[button_name];
 	if (Self->getChangeSkillState("youlong") == 1 && !card->isNDTrick()) return false;
 	if (Self->getChangeSkillState("youlong") == 2 && !card->isKindOf("BasicCard")) return false;
-	return Self->getMark(objectName() + "_" + button_name) <= 0 && button_name != "normal_slash"
-			&& !Self->isCardLimited(card, Card::MethodUse) && card->isAvailable(Self);
+	return Self->getMark(objectName() + "_" + button_name) <= 0
+	&& button_name != "normal_slash" && GuhuoDialog::isButtonEnabled(button_name);
 }
 
 // ============================ ShefuDialog(原 ol.cpp)============================
@@ -388,7 +349,7 @@ ShefuDialog*ShefuDialog::getInstance(const QString &object)
 }
 
 ShefuDialog::ShefuDialog(const QString &object)
-	: GuhuoDialog(object, true, true, false, true, true)
+	: GuhuoDialog(object, true, true, true)
 {
 }
 
@@ -447,7 +408,7 @@ bool TiansuanDialog::MarkJudge(const QString &choice)
 {
 	QString mark = objectName() + "_tiansuan_remove_" + choice;
 	foreach (QString m, Self->getMarkNames()) {
-		if (m.startsWith(mark) && Self->getMark(m) > 0)
+		if (m.contains(mark) && Self->getMark(m) > 0)
 			return false;
 	}
 	return true;
@@ -462,11 +423,9 @@ void TiansuanDialog::popup()
 		delete button;
 	}
 	QStringList choices;
-
 	if (objectName() == "tenyearjiaozhao") {
 		int basic = Self->getMark("tenyearjiaozhao_basic-Clear") - 1;
 		int trick = Self->getMark("tenyearjiaozhao_trick-Clear") - 1;
-
 		if (Self->property("tenyearjiaozhao_level").toInt() < 2) {
 			if (!Self->hasUsed("TenyearJiaozhaoCard") && Sanguosha->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_PLAY)
 				choices << "show";
@@ -560,18 +519,23 @@ bool JuguanDialog::isButtonEnabled(const QString &button_name) const
 {
 	QString mark = objectName() + "_juguan_remove_" + button_name;
 	foreach(QString m, Self->getMarkNames()){
-		if (m.startsWith(mark) && Self->getMark(m) > 0)
+		if (m.contains(mark) && Self->getMark(m) > 0)
 			return false;
 	}
-	if(Self->isLocked(map[button_name])) return false;
-	return cards.startsWith("$")||Sanguosha->getCurrentCardUseReason()!=CardUseStruct::CARD_USE_REASON_PLAY||map[button_name]->isAvailable(Self);
+	if (Sanguosha->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_PLAY){
+		return map[button_name]->isAvailable(Self);
+	}else{
+		mark = Sanguosha->getCurrentCardUsePattern();
+		if(Sanguosha->matchPattern(mark,Self,map[button_name]))
+			return !Self->isLocked(map[button_name]);
+	}
+	return false;
 }
 
 void JuguanDialog::popup()
 {
 	Self->tag.remove(objectName());
-
-	if (cards.isEmpty()||(!cards.endsWith("!")&&Sanguosha->getCurrentCardUseReason()!=CardUseStruct::CARD_USE_REASON_PLAY)){
+	if (cards.isEmpty()){
 		emit onButtonClick();
 		return;
 	}
@@ -582,7 +546,6 @@ void JuguanDialog::popup()
 		group->removeButton(button);
 		delete button;
 	}
-
 	QString cards2 = cards;
 	if(cards=="?") cards2 = Self->property("juguan_names").toString();
 	cards2.remove("!");
@@ -598,14 +561,16 @@ void JuguanDialog::popup()
 		Card*card = Sanguosha->cloneCard(name);
 		if (card) button_layout->addWidget(createButton(card));
 	}
-
-	bool has_enabled_button = false;
+	int n = 0;
 	foreach(QAbstractButton*button, group->buttons()){
 		bool enabled = isButtonEnabled(button->objectName());
-		if (enabled) has_enabled_button = true;
+		if (enabled){
+			Self->tag[objectName()] = QVariant::fromValue(map[button->objectName()]);
+			n++;
+		}
 		button->setEnabled(enabled);
 	}
-	if (has_enabled_button)
+	if (n>1)
 		exec();
 	else
 		emit onButtonClick();
@@ -685,11 +650,10 @@ void WeidiDialog::popup()
     int count = 0;
     foreach (const ViewAsSkill *skill, getWeidiLordViewAsSkills(Self)) {
         QAbstractButton *button = createSkillButton(skill->objectName());
-        button->setEnabled(skill->isAvailable(Self, Sanguosha->currentRoomState()->getCurrentCardUseReason(),
-            Sanguosha->currentRoomState()->getCurrentCardUsePattern()));
+        button->setEnabled(skill->isAvailable(Self, Sanguosha->getCurrentCardUseReason(), Sanguosha->getCurrentCardUsePattern()));
         if (button->isEnabled()) {
-            count++;
 			Self->tag[objectName()] = skill->objectName();
+            count++;
         }
         button_layout->addWidget(button);
     }
@@ -766,7 +730,7 @@ void PingjianDialog::popup()
 			}
 		}
 	}
-	for(int i = 1; i <= 3; i++){
+	for(int i = 0; i < 3; i++){
 		if(ava_generals.isEmpty())break;
 		QString general = ava_generals.at(qrand()% ava_generals.length());
 		ava_generals.removeOne(general);
@@ -780,7 +744,7 @@ void PingjianDialog::popup()
 			const ViewAsSkill*vs = Sanguosha->getViewAsSkill(skill->objectName());
 			if(!vs || !vs->isEnabledAtPlay(Self))continue;
 			QString translation = skill->getDescription();
-			if(translation.contains("出牌阶段限一次，")|| translation.contains("阶段技，")){
+			if(translation.contains("出牌阶段限一次，")||translation.contains("阶段技，")){
 				if(!has_general_button){
 					has_general_button = true;
 					QAbstractButton*button = createSkillButton(general);
@@ -810,8 +774,8 @@ QAbstractButton*PingjianDialog::createSkillButton(const QString&skill_name)
 		if(!Sanguosha->getGeneral(skill_name))return nullptr;
 	}
 	QCommandLinkButton*button = new QCommandLinkButton(Sanguosha->translate(skill_name));
-	button->setObjectName(skill_name);
 	if(skill)button->setToolTip(skill->getDescription());
+	button->setObjectName(skill_name);
 	group->addButton(button);
 	return button;
 }

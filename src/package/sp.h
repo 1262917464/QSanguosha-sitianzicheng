@@ -126,6 +126,7 @@ class FanghunCard : public SkillCard
 
 public:
     Q_INVOKABLE FanghunCard();
+    bool targetFixed() const;
     bool targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const;
     bool targetsFeasible(const QList<const Player *> &targets, const Player *Self) const;
     const Card *validate(CardUseStruct &card_use) const;

@@ -31,18 +31,18 @@ function sgs.reverse(list)
 	if type(list)=="table" then
 		for i=#list,1,-1 do
 			table.insert(new,list[i])
-			table.remove(list,i)
 		end
-		for _,t in ipairs(new)do
+		for i,t in ipairs(new)do
+			table.remove(list,1)
 			table.insert(list,t)
 		end
 	else
-		for _,t in sgs.qlist(list)do
-			table.insert(new,t)
+		for i=list:length(),1,-1 do
+			table.insert(new,list:at(i-1))
 		end
-		for i=#new,1,-1 do
-			list:removeOne(new[i])
-			list:append(new[i])
+		list:clear()
+		for _,t in ipairs(new)do
+			list:append(t)
 		end
 	end
 	return list
@@ -155,6 +155,7 @@ sgs.CommandType = {
 	"S_COMMAND_RESPONSE_CARD",
 	"S_COMMAND_SHOW_CARD",
 	"S_COMMAND_SHOW_ALL_CARDS",
+	"S_COMMAND_SHOW_GUHUO",
 	"S_COMMAND_EXCHANGE_CARD",
 	"S_COMMAND_DISCARD_CARD",
 	"S_COMMAND_INVOKE_SKILL",
@@ -205,15 +206,15 @@ sgs.CommandType = {
 	"S_COMMAND_REVIVE_PLAYER",
 	"S_COMMAND_ATTACH_SKILL",
 	"S_COMMAND_NULLIFICATION_ASKED",
-	"S_COMMAND_EXCHANGE_KNOWN_CARDS",-- For Dimeng only
+	"S_COMMAND_EXCHANGE_KNOWN_CARDS", -- For Dimeng only
 	"S_COMMAND_SET_KNOWN_CARDS",
 	"S_COMMAND_UPDATE_PILE",
 	"S_COMMAND_RESET_PILE",
-	"S_COMMAND_SYCHRONIZE_DISCARD_PILE",
-	"S_COMMAND_UPDATE_STATE_ITEM",
+	"S_COMMAND_SYNCHRONIZE_DISCARD_PILE",
 	"S_COMMAND_UPDATE_BOSS_LEVEL",
+	"S_COMMAND_UPDATE_STATE_ITEM",
 	"S_COMMAND_SPEAK",
-	"S_COMMAND_ASK_GENERAL",-- the following 6 for 1v1 and 3v3
+	"S_COMMAND_ASK_GENERAL", -- the following 6 for 1v1 and 3v3
 	"S_COMMAND_ARRANGE_GENERAL",
 	"S_COMMAND_FILL_GENERAL",
 	"S_COMMAND_TAKE_GENERAL",
@@ -235,15 +236,16 @@ sgs.CommandType = {
 	"S_COMMAND_PAUSE",
 	"S_COMMAND_TOGGLE_READY",
 	"S_COMMAND_ADD_ROBOT",
-	"S_COMMAND_SIGN_UP",
+	"S_COMMAND_SIGNUP",
 	"S_COMMAND_UPDATE_SKILL",
 	"S_COMMAND_ADD_ROUND",
 	"S_COMMAND_CHANGE_TABLE_BG",
+	"S_COMMAND_SKILL_DESCRIPTION_SWAP",
 	"S_COMMAND_OPERATION_TIMEOUT",
 	"S_COMMAND_WEAPON_RANGE",
 	"S_COMMAND_PLAY_AUDIO",
 	"S_COMMAND_ADD_EQUIP_AREA",
-	"S_COMMAND_DEBUG_AI"
+	"S_COMMAND_DEBUG_AI"            -- 客户端→服务端:LuaAI 调试器控制(开关/步进/跑完回合)
 }
 
 for i,command in ipairs(sgs.CommandType)do

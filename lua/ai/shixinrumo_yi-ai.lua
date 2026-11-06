@@ -820,6 +820,288 @@ function sgs.ai_cardsview.chenbiyi(self,class_name,player)
 	return f and f(self,class_name,player)
 end
 
+------------------------------------------------------------------
+-- 蚀心入魔·贪（shixinrumo_tan）技能决策 AI
+-- 对应扩展：extensions/shixinrumo.lua 中 shixinrumo_tan 包
+------------------------------------------------------------------
+
+-- 从候选列表中挑选一名敌人（找不到返回 nil）
+local function shixinrumo_tan_enemy(self,destlist)
+	local t = sgs.QList2Table(destlist)
+	self:sort(t)
+	for _,p in sgs.list(t)do
+		if self:isEnemy(p) then return p end
+	end
+	return nil
+end
+
+------------------------------------------------------------------
+-- 贪吕布
+------------------------------------------------------------------
+
+-- 无厌：游戏开始选择至多五个限定技
+sgs.ai_skill_choice.tanwuyan = function(self,choices,data)
+	local items = choices:split("+")
+	if #items<4 then
+		return items[#items]
+	end
+end
+
+-- 乞宽：对手弃两张基本牌给我们；我们(持有者)可令其加体力上限
+sgs.ai_skill_invoke.tanqikuan = function(self,data)
+	return true
+end
+sgs.ai_skill_discard.tanqikuan = function(self,prompt)
+	local owner
+	if type(prompt)=="string" then
+		local nm = (prompt:split(":"))[2]
+		if nm then owner = self.room:findPlayerByObjectName(nm) end
+	elseif type(prompt)=="userdata" then
+		owner = prompt:toPlayer() and prompt:toPlayer()
+	end
+	if not owner or not self:isFriend(owner) then return {} end
+	local cards = sgs.QList2Table(self.player:getHandcards())
+	self:sortByKeepValue(cards)
+	local dis = {}
+	for _,c in sgs.list(cards)do
+		if c:isKindOf("BasicCard") then table.insert(dis,c:getEffectiveId()) end
+		if #dis>=2 then break end
+	end
+	return dis
+end
+
+-- 噬啮：把一名角色的等量体力上限当“暴怒”移除
+sgs.ai_skill_playerchosen.tanshinie = function(self,players)
+	return shixinrumo_tan_enemy(self,players)
+end
+
+------------------------------------------------------------------
+-- 贪梦吕布
+------------------------------------------------------------------
+
+-- 辘辘：拿他人一张牌当决斗；结算时他人可交牌给我们
+
+sgs.ai_skill_use["@@tanlulu"] = function(self,prompt)
+	local dc = dummyCard("duel","tanlulu")
+	dc:addSubcard(self.player:getMark("tanluluId"))
+    local d = self:aiUseCard(dc)
+   	if d.card then
+      	if dc:canRecast() and d.to:length()<1 then return end
+      	local tos = {}
+       	for _,p in sgs.list(d.to)do
+       		table.insert(tos,p:objectName())
+       	end
+       	return dc:toString().."->"..table.concat(tos,"+")
+    end
+end
+sgs.ai_skill_cardask["tanlulu1"] = function(self,data,pattern,owner)
+	if not owner or self:isFriend(owner) then return "." end
+	local cards = sgs.QList2Table(self.player:getHandcards())
+	self:sortByKeepValue(cards)
+	local dc = dummyCard("duel","tanlulu")
+	if #cards>0 and (self:getOverflow()>0 or self:isWeak())
+	and owner:canUse(dc,self.player)
+	then return cards[1]:getEffectiveId() end
+	return "."
+end
+
+-- 择主：手牌最多时把所有手牌当无距离/次数限制杀对半数角色使用
+sgs.ai_fill_skill.tanzezhu = function(self)
+	local dc = dummyCard("slash","tanzezhu")
+	dc:addSubcards(self.player:getHandcards())
+	if dc:isAvailable(self.player) then
+		local need = self.player:getAliveSiblings(true):length()/2
+		local d = self:aiUseCard(dc)
+		if d.card then
+			if d.to:length()<need then return end
+			self.tanzezhu_to = d.to
+			return sgs.Card_Parse("#tanzezhuCard:"..dc:subcardString()..":")
+		end
+	end
+end
+sgs.ai_skill_use_func["#tanzezhuCard"] = function(card,use,self)
+	use.to = self.tanzezhu_to
+	use.card = card
+end
+sgs.ai_use_value.tanzezhuCard = 3.4
+sgs.ai_use_priority.tanzezhuCard = 2.2
+
+-- 累勋：限定技，提升本回合出杀次数上限
+sgs.ai_skill_invoke.tanleixun = function(self,data)
+	return self.player:getMark("tanleixunNum-Clear")>3
+end
+
+------------------------------------------------------------------
+-- 贪陈宫
+------------------------------------------------------------------
+
+-- 狭策：令一名角色出牌阶段仅能用一张手牌且额外结算两次（削弱敌人）
+sgs.ai_skill_playerchosen.tanxiace = function(self,players)
+	return shixinrumo_tan_enemy(self,players)
+end
+
+------------------------------------------------------------------
+-- 贪李肃 / 贪吕布(整肃)
+------------------------------------------------------------------
+
+-- 挥断：把一张牌交给他人令其整肃（交给敌人则拒绝）
+sgs.ai_skill_cardask["tanhuiduan0"] = function(self,data,pattern,owner)
+	if not owner or not self:isFriend(owner) then return "." end
+	local cards = sgs.QList2Table(self.player:getHandcards())
+	self:sortByKeepValue(cards)
+	if #cards>0 then return cards[1]:getEffectiveId() end
+	return "."
+end
+
+-- 善诱：结束阶段执行一项整肃奖励
+sgs.ai_skill_invoke.tanshanyou = function(self,data)
+	return #self.enemies>0
+end
+sgs.ai_skill_choice.tanshanyou = function(self,choices,data)
+	local items = choices:split("+")
+	for _,c in sgs.list(items)do
+		if c=="damage_1" then return c end
+	end
+	for _,c in sgs.list(items)do
+		if c=="obtain_1" then return c end
+	end
+	return items[1]
+end
+sgs.ai_skill_playerchosen.zhengsu = function(self,players)
+	return shixinrumo_tan_enemy(self,players)
+end
+sgs.ai_skill_playerchosen.tanhuiduan = function(self,players)
+	return shixinrumo_tan_enemy(self,players)
+end
+
+------------------------------------------------------------------
+-- 贪丁原
+------------------------------------------------------------------
+
+-- 羁缚：获得一名其他角色所有手牌并占有其装备区（拿敌人牌）
+sgs.ai_skill_playerchosen.tanjifu = function(self,players)
+	return shixinrumo_tan_enemy(self,players)
+end
+
+------------------------------------------------------------------
+-- 贪貂蝉
+------------------------------------------------------------------
+
+-- 秘会：令一名男性执行额外回合——给友方男性（不给敌人）
+sgs.ai_skill_playerchosen.tanmihui = function(self,players)
+	local destlist = sgs.QList2Table(players)
+	self:sort(destlist,nil,true)
+	for _,p in sgs.list(destlist)do
+		if self:isFriend(p) then return p end
+	end
+end
+-- 秘会：为自己的额外回合挑选最有用的三个阶段（摸/出/弃）
+sgs.ai_skill_choice.tanmihui = function(self,choices,data)
+	local items = choices:split("+")
+	local pri = {"phase3","phase4","phase5","phase2","phase6","phase1"}
+	for _,p in ipairs(pri)do
+		for _,c in ipairs(items)do
+			if c==p then return c end
+		end
+	end
+	return items[1]
+end
+
+-- 死志：摸牌并拼点，赢牌为红才停止
+sgs.ai_skill_invoke.tansizhi = function(self,data)
+	return #self.enemies>0 and not self:isWeak()
+end
+sgs.ai_skill_playerchosen.tansizhi0 = function(self,players)
+	return shixinrumo_tan_enemy(self,players)
+end
+
+------------------------------------------------------------------
+-- 贪陈珪&陈登
+------------------------------------------------------------------
+
+-- 鬻主：选两名角色，本轮内其受伤后交我们牌——选敌人“收割”其牌
+sgs.ai_skill_playerschosen.tanyuzhu = function(self,players,x,n)
+	local destlist = sgs.QList2Table(players)
+	self:sort(destlist,nil,true)
+	local tps = {}
+	for _,p in sgs.list(destlist)do
+		if #tps<x and self:isEnemy(p) then table.insert(tps,p) end
+	end
+	return #tps>1 and tps
+end
+-- 鬻主：受伤后交出的牌尽量不值钱
+sgs.ai_skill_discard.tanyuzhu = function(self)
+	local cards = sgs.QList2Table(self.player:getHandcards())
+	self:sortByKeepValue(cards)
+	if #cards>0 then return {cards[1]:getEffectiveId()} end
+	return {}
+end
+
+-- 请丧：令一名其他角色视为对你选的目标使用决斗
+sgs.ai_skill_use["@@tanqingsang"] = function(self,prompt)
+	self:sort(self.enemies,"hp")
+	local target
+	for _,p in sgs.list(self.enemies)do
+		if p:getCardCount()>0 and target==nil then target = p end
+	end
+	if target==nil then return end
+	local source
+	for _,p in sgs.list(self.room:getAlivePlayers())do
+		if p~=self.player and p~=target and p:canUse(dummyCard("duel"),target) then
+			source = p
+			break
+		end
+	end
+	if source==nil then return end
+	return "#tanqingsangCard:.:->"..source:objectName().."+"..target:objectName()
+end
+
+------------------------------------------------------------------
+-- 贪严夫人
+------------------------------------------------------------------
+
+-- 保城：把命中邻座的杀改为兵临城下；亮牌时是否让目标获得♥牌
+sgs.ai_skill_invoke.tanbaocheng = function(self,data)
+	local srt = type(data)=="userdata" and data:toString() or tostring(data)
+	if srt:startsWith("0:") then
+		local q = self.room:findPlayerByObjectName(srt:split(":")[2])
+		return q and self:isFriend(q)
+	else
+		local use = data:toCardUse()
+		if use and use.to then
+			for _,p in sgs.qlist(use.to)do
+				if self:isEnemy(p) then return true end
+			end
+		end
+		return #self.enemies>0
+	end
+end
+
+------------------------------------------------------------------
+-- 贪吕灵绮
+------------------------------------------------------------------
+
+-- 嫁衣：准备阶段摸牌并使用女装
+sgs.ai_skill_invoke.tanjiayi = function(self,data)
+	return #self.enemies>0 or self:canDraw()
+end
+
+-- 饲骨：出牌阶段令一名男性占有你的装备并拿其若干牌
+sgs.ai_fill_skill.tansigu = function(self)
+	return sgs.Card_Parse("#tansiguCard:.:")
+end
+sgs.ai_skill_use_func["#tansiguCard"] = function(card,use,self)
+	self:sort(self.enemies)
+	for _,p in sgs.list(self.enemies)do
+		if p:isMale() then
+			use.to:append(p)
+			use.card = card
+			return
+		end
+	end
+end
+sgs.ai_use_value.tansiguCard = 3.4
+sgs.ai_use_priority.tansiguCard = 4.2
 
 
 

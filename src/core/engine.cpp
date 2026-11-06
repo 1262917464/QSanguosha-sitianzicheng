@@ -592,8 +592,7 @@ void Engine::addPackage(Package*package)
     foreach (const Skill*skill, sks) {
 		if(skill->getWakedSkills().isEmpty()) continue;
         foreach (QString sk_name, skill->getWakedSkills().split(",")) {
-            if (sk_name.startsWith("#"))
-				related_skills.insert(skill->objectName(), sk_name);
+            if (sk_name.startsWith("#")) related_skills.insert(skill->objectName(), sk_name);
         }
     }
 	addSkills(sks);
@@ -698,8 +697,7 @@ void Engine::setPackage(Package*package)
 		skills.insert(skill->objectName(), skill);
 		if(skill->getWakedSkills().isEmpty()) continue;
         foreach (QString sk_name, skill->getWakedSkills().split(",")) {
-            if (sk_name.startsWith("#"))
-				related_skills.insert(skill->objectName(), sk_name);
+            if (sk_name.startsWith("#")) related_skills.insert(skill->objectName(), sk_name);
         }
     }
 
@@ -730,8 +728,10 @@ void Engine::setZhinangCard(const QString &flag)
 {
     if (flag.startsWith("-")){
 		ZhinangCards.removeOne(flag.mid(1));
-	}else if (!ZhinangCards.contains(flag))
+	}else{
+		if (ZhinangCards.contains(flag)) return;
 		ZhinangCards << flag;
+	}
 }
 
 QString Engine::translate(const QString &to_translate, bool initial) const
@@ -770,8 +770,7 @@ const CardPattern*Engine::getPattern(const QString &name, bool extra) const
 bool Engine::matchPattern(const QString &pattern, const Player*player, const Card*card) const
 {
     const CardPattern*ptn = getPattern(pattern, true);
-    if (ptn) return ptn->match(player, card);
-	return false;
+	return ptn&&ptn->match(player, card);
 }
 
 bool Engine::matchExpPattern(const QString &pattern, const Player*player, const Card*card) const
@@ -799,13 +798,11 @@ Card::HandlingMethod Engine::getCardHandlingMethod(const QString &method_name) c
     else if (method_name == "pindian")
         return Card::MethodPindian;
     else if (method_name == "ignore")
-        return Card::MethodIgnore;
-    else if (method_name == "effect")
-        return Card::MethodEffect;
-    else {
-        Q_ASSERT(false);
-        return Card::MethodNone;
-    }
+		return Card::MethodIgnore;
+	else if (method_name == "effect")
+		return Card::MethodEffect;
+	//Q_ASSERT(false);
+	return Card::MethodNone;
 }
 
 QList<const Skill*> Engine::getRelatedSkills(const QString &skill_name) const
@@ -1125,9 +1122,15 @@ QStringList Engine::getExtensions() const
     return extensions;
 }
 
-QStringList Engine::getKingdoms() const
+QStringList Engine::getKingdoms(bool excluded) const
 {
     static QStringList kingdoms = GetConfigFromLuaState(lua, "kingdoms").toStringList();
+	if(excluded){
+		QStringList kingdoms2 = kingdoms;
+		kingdoms2.removeOne("demon");
+		kingdoms2.removeOne("god");
+		return kingdoms2;
+	}
     return kingdoms;
 }
 
@@ -1531,7 +1534,7 @@ QStringList Engine::getRandomGenerals(int count, const QSet<QString> &ban_set, c
     QStringList general_list, all_generals = getLimitedGeneralNames(kingdom);
     if (all_generals.count() < count) {
         qWarning("getRandomGenerals: requested %d but only %lld available (kingdom='%s'), clamping",
-                 count, (long long)all_generals.count(), qPrintable(kingdom));
+				count, (long long)all_generals.count(), qPrintable(kingdom));
     }
 
     godLottery(all_generals);

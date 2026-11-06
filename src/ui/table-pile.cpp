@@ -65,7 +65,6 @@ void TablePile::timerEvent(QTimerEvent *)
 		const int age = m_currentTime - toRemove->m_uiHelper.tablePileClearTimeStamp;
 		if (age > totalBuckets) {
 			oldCards.append(toRemove);
-			m_visibleCards.removeOne(toRemove);
 		} else if (age > greyAfter)
 			toRemove->setEnabled(false); // @todo: this is a dirty trick. Use another property in the future
 	}
@@ -90,10 +89,8 @@ void TablePile::clear(bool delayRequest)
 	if (delayRequest) {
 		foreach(CardItem *toRemove, m_visibleCards)
 			_markClearance(toRemove);
-	} else {
+	} else
 		_fadeOutCardsLocked(m_visibleCards);
-		m_visibleCards.clear();
-	}
 
 	_m_mutex_pileCards.unlock();
 }
@@ -107,7 +104,7 @@ void TablePile::_fadeOutCardsLocked(const QList<CardItem *> &cards)
 		toRemove->setHomeOpacity(0.0);
 		toRemove->setHomePos(QPointF(toRemove->homePos().x(), toRemove->homePos().y()));
 		group->addAnimation(toRemove->getGoBackAnimation(true, false, 1000));
-		//RoomSceneInstance->removeItem(toRemove);
+		m_visibleCards.removeOne(toRemove);
 		toRemove->deleteLater();
 	}
 	group->start(QAbstractAnimation::DeleteWhenStopped);
@@ -128,8 +125,10 @@ void TablePile::showJudgeResult(int cardId, bool takeEffect)
 		judgeCard = _createCard(cardId);
 		judgeCard->setVisualScale(kTablePileVisualScale);
 	}
-	_fadeOutCardsLocked(m_visibleCards);
-	m_visibleCards.clear();
+	QList<CardItem *> oldCards;
+	for (int i=0;i<m_visibleCards.length()-5;i++)
+		oldCards.append(m_visibleCards.at(i));
+	_fadeOutCardsLocked(oldCards);
 	m_visibleCards.append(judgeCard);
 	_m_mutex_pileCards.unlock();
 	PixmapAnimation::GetPixmapAnimation(judgeCard, takeEffect ? "judgegood" : "judgebad");
@@ -156,6 +155,14 @@ bool TablePile::_addCardItems(QList<CardItem *> &card_items, const CardsMoveStru
 	}
 
 	_m_mutex_pileCards.lock();
+	foreach (CardItem *toRemove, card_items){
+		foreach (CardItem *card_item, m_visibleCards){
+			if(toRemove->getId() == card_item->getId()){
+				m_visibleCards.removeOne(card_item);
+				card_item->deleteLater();
+			}
+		}
+	}
 	m_visibleCards.append(card_items);
 
 	for (int i = 0; i < m_visibleCards.size() - qMax(m_numCardsVisible, card_items.length() + 1); i++)

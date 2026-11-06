@@ -656,46 +656,45 @@ end
 
 sgs.ai_cardneed.nosleiji = sgs.ai_cardneed.leiji
 
-sgs.ai_skill_choice.nosguhuo = function(self,choices)
-	local yuji = self.room:findPlayerBySkillName("nosguhuo")
+sgs.ai_skill_choice.nosguhuo = function(self,choices,data)
+	local yuji = self.room:findPlayerByObjectName(data:toString():split(":")[1])
 	local nosguhuoname = self.room:getTag("NosGuhuoType"):toString()
-	if nosguhuoname=="peach+analeptic" then nosguhuoname = "peach" end
 	local nosguhuocard = dummyCard(nosguhuoname)
-	if self:getRestCardsNum(nosguhuocard:getClassName(),yuji)<1 and self.player:getHp()>0 then return "question" end
-	if nosguhuocard:getClassName()=="AmazingGrace" then return "noquestion" end
-	if nosguhuocard:getClassName():match("Slash")~=nil then
-		if yuji:getState()~="robot" and math.random(1,4)==1 and not sgs.questioner and self:isEnemy(yuji) then return "question" end
+	if self.player:getHp()>0 and self:getRestCardsNum(nosguhuocard:getClassName(),yuji)<1 then return "question" end
+	if nosguhuocard:isKindOf("AmazingGrace") then return "noquestion" end
+	if nosguhuoname:match("slash") then
+		if yuji:getState()~="robot" and math.random(4)==1 and not sgs.questioner and self:isEnemy(yuji) then return "question" end
 		if not self:hasCrossbowEffect(yuji) then return "noquestion" end
 	end
-	if yuji:hasFlag("NosGuhuoFailed") and math.random(1,6)==1 and self:isEnemy(yuji) and self.player:getHp()>=3
+	if yuji:hasFlag("NosGuhuoFailed") and math.random(6)==1 and self:isEnemy(yuji) and self.player:getHp()>=3
 	and self.player:getHp()>self.player:getLostHp() then return "question" end
-	local x = math.random(1,5)
+	local x = math.random(5)
 	self:sort(self.friends,"hp")
 	if self.player:getHp()<2 and self:getCardsNum("Peach")<1 and self.room:alivePlayerCount()>2 then return "noquestion" end
+	local questioner = self.friends[#self.friends]
 	if self:isFriend(yuji) or sgs.questioner then return "noquestion"
-	elseif self.player:getHp()<self.friends[#self.friends]:getHp()
-	then return "noquestion"end
-	if self:needToLoseHp(self.player) and not self.player:hasSkills(sgs.masochism_skill) and x>1 and self:isEnemy(yuji) then return "question" end
-	local questioner
+	elseif self.player:getHp()<questioner:getHp() then return "noquestion"end
+	if x>1 and self:needToLoseHp(self.player) and self:isEnemy(yuji)
+	and not self.player:hasSkills(sgs.masochism_skill) then return "question" end
 	for _,friend in ipairs(self.friends)do
-		if friend:getHp()==self.friends[#self.friends]:getHp() then
+		if friend:getHp()==questioner:getHp() then
 			if friend:hasSkills("nosrende|rende|kuanggu|kofkuanggu|zaiqi|buqu|nosbuqu|yinghun|longhun|xueji|baobian") then
 				questioner = friend
 				break
 			end
 		end
 	end
-	if not questioner then questioner = self.friends[#self.friends] end
-	return self.player:objectName()==questioner:objectName() and x>1 and "question" or "noquestion"
+	return self.player==questioner and x>1 and "question" or "noquestion"
 end
 
 sgs.ai_choicemade_filter.skillChoice.nosguhuo = function(self,player,promptlist)
+	sgs.questioner = nil
 	if promptlist[#promptlist]=="question" then
 		sgs.questioner = player
 		local yuji = self.room:findPlayerBySkillName("nosguhuo")
 		if not yuji then return end
 		local nosguhuoname = self.room:getTag("NosGuhuoType"):toString()
-		if nosguhuoname=="peach+analeptic" or nosguhuoname=="peach" then
+		if nosguhuoname=="analeptic" or nosguhuoname=="peach" then
 			sgs.updateIntention(player,yuji,80)
 			return
 		end
@@ -703,11 +702,8 @@ sgs.ai_choicemade_filter.skillChoice.nosguhuo = function(self,player,promptlist)
 		if nosguhuocard then
 			if self:getRestCardsNum(nosguhuocard:getClassName(),yuji)>0 then
 				sgs.updateIntention(player,yuji,80)
-				return
 			end
 		end
-	else
-		sgs.questioner = nil
 	end
 end
 
@@ -725,9 +721,9 @@ nosguhuo_skill.getTurnUseCard = function(self)
 	end
 	local ps = patterns()
 	for i=1,9 do
-        local name = ps[math.random(1,#ps)]
+        local name = ps[math.random(#ps)]
 		local c = dummyCard(name)
-		if c and can and math.random(1,5)<3
+		if c and can and math.random(5)<3
 		and c:isAvailable(self.player)
 		and (c:isKindOf("BasicCard") or c:isNDTrick())
 		and self.player:getMark(name.."-PlayClear")<1
@@ -770,9 +766,9 @@ nosguhuo_skill.getTurnUseCard = function(self)
 			end
 		end
 	end
-	if self:isWeak() then
+	if self:isWeak() and math.random(0,#cards)>2 then
 		local peach_str = sgs.ai_guhuo_card.nosguhuo(self,"peach","Peach")
-		if peach_str and math.random(0,#cards)>2 then
+		if peach_str then
 	    	local dummy = dummyCard("peach")
 			if dummy:isAvailable(self.player) then
 				dummy = self:aiUseCard(dummy)
@@ -784,8 +780,7 @@ nosguhuo_skill.getTurnUseCard = function(self)
 		end
 	end
 	local slash_str = sgs.ai_guhuo_card.nosguhuo(self,"slash","Slash")
-	if slash_str and self:slashIsAvailable()
-	and math.random(0,#cards)>1 then
+	if slash_str and self:slashIsAvailable() and math.random(0,#cards)>1 then
 	   	local dummy = self:aiUseCard(dummyCard())
 	   	if dummy.card then
 	       	self.guhuo_to = dummy.to

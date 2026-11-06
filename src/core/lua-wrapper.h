@@ -129,7 +129,7 @@ class LuaViewAsSkill : public ViewAsSkill
 
 public:
     LuaViewAsSkill(const QString &name, const QString &response_pattern, bool response_or_use, const QString &expand_pile,
-                   Frequency frequency, const QString &limit_mark);
+					Frequency frequency, const QString &limit_mark);
 
     bool viewFilter(const QList<const Card *> &selected, const Card *to_select) const;
     const Card *viewAs(const QList<const Card *> &cards) const;
@@ -165,6 +165,9 @@ public:
     bool isEnabledAtPlay(const Player *player) const;
     bool isEnabledAtResponse(const Player *player, const QString &pattern) const;
     bool isEnabledAtNullification(const ServerPlayer *player) const;
+
+    bool cardPattern(const Player *player, const QString &pattern, const QString &class_name = "..") const;
+    QList<const Card *> cardsPattern(const Player *player, const QString &pattern) const;
 };
 
 class LuaFilterSkill : public FilterSkill

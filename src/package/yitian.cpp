@@ -224,8 +224,7 @@ public:
 		if (choice == "modify") {
 			ServerPlayer * to_modify = room->askForPlayerChosen(weiwudi, room->getOtherPlayers(weiwudi), objectName());
 			room->setTag("Guixin2Modify", QVariant::fromValue(to_modify));
-			QStringList kingdomList = Sanguosha->getKingdoms();
-			kingdomList.removeOne("god");
+			QStringList kingdomList = Sanguosha->getKingdoms(true);
 			kingdomList.removeOne(to_modify->getKingdom());
 			room->broadcastSkillInvoke(objectName(), index++);
 			QString kingdom = room->askForChoice(weiwudi, objectName(), kingdomList.join("+"));
@@ -472,20 +471,7 @@ bool LianliSlashCard::targetFixed() const
 const Card *LianliSlashCard::validate(CardUseStruct &cardUse) const
 {
 	cardUse.m_isOwnerUse = false;
-	ServerPlayer *zhangfei = cardUse.from;
-	Room *room = zhangfei->getRoom();
-
-	foreach (ServerPlayer *xiahoujuan, room->getOtherPlayers(zhangfei)) {
-		if(xiahoujuan->getMark("lianliTo"+zhangfei->objectName())>0){
-			const Card *slash = room->askForCard(xiahoujuan, "slash", "@lianli-slash", QVariant::fromValue(zhangfei), Card::MethodResponse, nullptr, false, "", true);
-			if (slash){
-				room->setCardFlag(slash,"YUANBEN");
-				return slash;
-			}
-		}
-	}
-	room->setPlayerFlag(zhangfei, "Global_LianliFailed");
-	return nullptr;
+	return validateInResponse(cardUse.from);
 }
 
 const Card*LianliSlashCard::validateInResponse(ServerPlayer*zhangfei) const
@@ -520,9 +506,8 @@ public:
 
 	bool isEnabledAtResponse(const Player *player, const QString &pattern) const
 	{
-		return player->getMark("@tied") > 0
-		&& (pattern.contains("slash") || pattern.contains("Slash"))
-		&& !player->hasFlag("Global_LianliFailed");
+		return cardPattern(player,pattern,"Slash")
+		&&player->getMark("@tied") > 0 && !player->hasFlag("Global_LianliFailed");
 	}
 
 	const Card *viewAs() const
@@ -1218,88 +1203,58 @@ class Lexue : public ViewAsSkill
 public:
 	Lexue() : ViewAsSkill("lexue")
 	{
-
 	}
 
 	int getEffectIndex(const ServerPlayer *, const Card *card) const
 	{
 		if (card->getTypeId() == Card::TypeBasic)
 			return 2;
-		else
-			return 3;
+		return 3;
 	}
 
 	bool isEnabledAtPlay(const Player *player) const
 	{
-		if (player->hasUsed("LexueCard") && player->hasFlag("lexue")) {
-			int card_id = player->getMark("lexue");
-			const Card *card = Sanguosha->getCard(card_id);
+		if (player->hasFlag("lexue")) {
+			const Card *card = Sanguosha->getCard(player->getMark("lexue"));
 			return card->isAvailable(player);
-		} else
-			return true;
+		}
+		return true;
 	}
 
 	bool isEnabledAtResponse(const Player *player, const QString &pattern) const
 	{
-		if (!player->hasFlag("lexue"))
-			return false;
-
-		if (player->hasUsed("LexueCard") && player->hasFlag("lexue")) {
-			int card_id = player->getMark("lexue");
-			const Card *card = Sanguosha->getCard(card_id);
-			QString name = card->objectName();
-			if (name.contains("slash"))
-				name = "slash";
-			return pattern.contains(name);
-		} else
-			return false;
-	}
-
-	bool isEnabledAtNullification(const ServerPlayer *player) const
-	{
 		if (player->hasFlag("lexue")) {
 			int card_id = player->getMark("lexue");
 			const Card *card = Sanguosha->getCard(card_id);
-			if (card->objectName() == "nullification") {
-				foreach (const Card *c, player->getHandcards() + player->getEquips()) {
-					if (c->objectName() == "nullification" || c->getSuit() == card->getSuit())
-						return true;
-				}
-			}
+			return Sanguosha->matchPattern(pattern,player,card);
 		}
 		return false;
 	}
 
 	bool viewFilter(const QList<const Card *> &selected, const Card *to_select) const
 	{
-		if (Self->hasUsed("LexueCard") && selected.isEmpty() && Self->hasFlag("lexue")) {
-			int card_id = Self->getMark("lexue");
-			const Card *card = Sanguosha->getCard(card_id);
+		if (selected.isEmpty() && Self->hasFlag("lexue")) {
+			const Card *card = Sanguosha->getCard(Self->getMark("lexue"));
 			return to_select->getSuit() == card->getSuit();
-		} else
-			return false;
+		}
+		return false;
 	}
 
 	const Card *viewAs(const QList<const Card *> &cards) const
 	{
-		if (Self->hasUsed("LexueCard")) {
-			if (!Self->hasFlag("lexue"))
-				return 0;
-
+		if (Self->hasFlag("lexue")) {
 			if (cards.length() != 1)
 				return nullptr;
 
 			int card_id = Self->getMark("lexue");
 			const Card *card = Sanguosha->getCard(card_id);
-			const Card *first = cards.first();
 
-			Card *new_card = Sanguosha->cloneCard(card->objectName(), first->getSuit(), first->getNumber());
-			new_card->addSubcards(cards);
+			Card *new_card = Sanguosha->cloneCard(card->objectName());
 			new_card->setSkillName(objectName());
+			new_card->addSubcards(cards);
 			return new_card;
-		} else {
-			return new LexueCard;
 		}
+		return new LexueCard;
 	}
 };
 

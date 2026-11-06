@@ -21,7 +21,7 @@ class GuhuoDialog : public QDialog
 
 public:
     static GuhuoDialog *getInstance(const QString &object, bool left = true, bool right = true,
-        bool play_only = true, bool slash_combined = false, bool delayed_tricks = false, bool update = false);
+        bool slash_combined = false, bool delayed_tricks = false, bool update = false);
 
 public slots:
     void popup();
@@ -29,7 +29,7 @@ public slots:
 
 protected:
     explicit GuhuoDialog(const QString &object, bool left = true, bool right = true,
-        bool play_only = true, bool slash_combined = false, bool delayed_tricks = false);
+        bool slash_combined = false, bool delayed_tricks = false);
     virtual bool isButtonEnabled(const QString &button_name) const;
     QAbstractButton *createButton(Card *card);
 

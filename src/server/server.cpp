@@ -253,3 +253,4 @@ void Server::listServerReply()
 	networkReply->deleteLater();
 	networkReply = nullptr;
 }
+

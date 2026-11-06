@@ -21,9 +21,9 @@ void MyPixmapItem::mousePressEvent(QGraphicsSceneMouseEvent *event)
     QString msg = "";
     int result = mouseCanClick(event->pos().x(), event->pos().y());
     if (result == -1) return;
-    if (this->itemName == "faceboard")
+    if (itemName == "faceboard")
         msg = "<#" + QString::number(result + 1) + "#>";
-    else if (this->itemName == "easytextboard")
+    else if (itemName == "easytextboard")
         msg = easytext.at(result);
     emit my_pixmap_item_msg(msg);
 }
@@ -38,45 +38,37 @@ void MyPixmapItem::hoverMoveEvent(QGraphicsSceneHoverEvent *event)
 
 void MyPixmapItem::setSize(int x, int y)
 {
-    this->sizex = x;
-    this->sizey = y;
+    sizex = x;
+    sizey = y;
 }
 
 int MyPixmapItem::mouseCanClick(int x, int y)
 {
-    int result = -1;
-    if (this->itemName == "faceboard")
-        result = mouseOnIcon(x, y);
-    else if (this->itemName == "easytextboard")
-        result = mouseOnText(x, y);
-    return result;
+    if (itemName == "faceboard")
+        return mouseOnIcon(x, y);
+    else if (itemName == "easytextboard")
+        return mouseOnText(x, y);
+    return -1;
 }
 
 int MyPixmapItem::mouseOnIcon(int x, int y)
 {
-    int result = -1;
     for (int i = 0; i < faceboardPos.size(); i++) {
         QRect rect = faceboardPos.at(i);
-        if (rect.contains(x, y)) {
-            result = i;
-            break;
-        }
+        if (rect.contains(x, y))
+            return i;
     }
-
-    return result;
+    return -1;
 }
 
 int MyPixmapItem::mouseOnText(int x, int y)
 {
-    int result = -1;
     for (int i = 0; i < easytextPos.size(); i++) {
         QRect rect = easytextPos.at(i);
-        if (rect.contains(x, y)) {
-            result = i;
-            break;
-        }
+        if (rect.contains(x, y))
+            return i;
     }
-    return result;
+    return -1;
 }
 
 QRectF MyPixmapItem::boundingRect() const
@@ -92,9 +84,9 @@ void MyPixmapItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QW
 void MyPixmapItem::initFaceBoardPos()
 {
     const int start_x = 5, start_y = 5;
-    int x, y;
     int icon_w = 16, icon_h = 16;
     int x_offset = 6, y_offset = 6;
+    int x, y;
 
     // total 7 x 8 icons in QList <QRect> faceboardPos;
     for (int j = 0; j < 8; j++) {
@@ -109,9 +101,9 @@ void MyPixmapItem::initFaceBoardPos()
 void MyPixmapItem::initEasyTextPos()
 {
     const int start_x = 5, start_y = 5;
-    int y;
     int icon_w = 210, icon_h = 12;
     int y_offset = 10;
+    int y;
 
     // only 10 text QList <QRect> easytextPos;
     for (int j = 0; j < 10; j++) {

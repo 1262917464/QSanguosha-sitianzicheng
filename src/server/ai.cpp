@@ -47,10 +47,8 @@ AI::Relation AI::GetRelationHegemony(const ServerPlayer *a, const ServerPlayer *
     const bool aShown = a->getRoom()->getTag(a->objectName()).toStringList().isEmpty();
     const bool bShown = b->getRoom()->getTag(b->objectName()).toStringList().isEmpty();
 
-    const QString aName = aShown ? a->getGeneralName() :
-        a->getRoom()->getTag(a->objectName()).toStringList().first();
-    const QString bName = bShown ? b->getGeneralName() :
-        b->getRoom()->getTag(b->objectName()).toStringList().first();
+    const QString aName = aShown?a->getGeneralName():a->getRoom()->getTag(a->objectName()).toStringList().first();
+    const QString bName = bShown?b->getGeneralName():b->getRoom()->getTag(b->objectName()).toStringList().first();
 
     const QString aKingdom = Sanguosha->getGeneral(aName)->getKingdom();
     const QString bKingdom = Sanguosha->getGeneral(bName)->getKingdom();
@@ -118,18 +116,13 @@ AI::Relation AI::GetRelation(const ServerPlayer *a, const ServerPlayer *b)
 
 AI::Relation AI::relationTo(const ServerPlayer *other) const
 {
-    if (self == other)
-        return Friend;
-
+    if (self==other) return Friend;
     const Scenario *scenario = room->getScenario();
-    if (scenario)
-        return scenario->relationTo(self, other);
-
+    if (scenario) return scenario->relationTo(self, other);
     if (room->getMode() == "06_3v3" || room->getMode() == "06_XMode" || room->getMode() == "08_defense" || room->getMode() == "04_2v2")
         return GetRelation3v3(self, other);
     else if (Config.EnableHegemony)
         return GetRelationHegemony(self, other);
-
     return GetRelation(self, other);
 }
 
@@ -148,7 +141,6 @@ QList<ServerPlayer *> AI::getEnemies() const
     QList<ServerPlayer *> enemies;
     foreach(ServerPlayer *p, room->getOtherPlayers(self))
         if (isEnemy(p)) enemies << p;
-
     return enemies;
 }
 
@@ -157,7 +149,6 @@ QList<ServerPlayer *> AI::getFriends() const
     QList<ServerPlayer *> friends;
     foreach(ServerPlayer *p, room->getOtherPlayers(self))
         if (isFriend(p)) friends << p;
-
     return friends;
 }
 

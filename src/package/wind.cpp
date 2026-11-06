@@ -694,22 +694,14 @@ bool GuhuoCard::guhuo(ServerPlayer *yuji) const
     room->showGuhuoBox("clear", yuji, QString(), -1);
 
     bool success = false;
-    if (!questioned) {
-        success = true;
-        CardMoveReason reason(CardMoveReason::S_REASON_USE, yuji->objectName(), "", "guhuo");
-        CardsMoveStruct move(subcards, yuji, nullptr, Player::PlaceUnknown, Player::PlaceTable, reason);
-        room->moveCardsAtomic(move, true);
-    } else {
+    if (questioned) {
         const Card *card = Sanguosha->getCard(subcards.first());
-        if (user_string == "peach+analeptic")
-            success = card->objectName() == yuji->tag["GuhuoSaveSelf"].toString();
-        else if (user_string == "slash")
-            success = card->objectName().contains("slash");
+        if (user_string == "slash")
+            success = card->isKindOf("Slash");
         else if (user_string == "normal_slash")
             success = card->objectName() == "slash";
         else
             success = card->match(user_string);
-
         if (success) {
             CardMoveReason reason(CardMoveReason::S_REASON_USE, yuji->objectName(), "", "guhuo");
             CardsMoveStruct move(subcards, yuji, nullptr, Player::PlaceUnknown, Player::PlaceTable, reason);
@@ -719,9 +711,12 @@ bool GuhuoCard::guhuo(ServerPlayer *yuji) const
             room->moveCardTo(this, yuji, nullptr, Player::DiscardPile,
                 CardMoveReason(CardMoveReason::S_REASON_PUT, yuji->objectName(), "", "guhuo"), true);
         }
+    } else {
+        success = true;
+        CardMoveReason reason(CardMoveReason::S_REASON_USE, yuji->objectName(), "", "guhuo");
+        CardsMoveStruct move(subcards, yuji, nullptr, Player::PlaceUnknown, Player::PlaceTable, reason);
+        room->moveCardsAtomic(move, true);
     }
-    yuji->tag.remove("GuhuoSaveSelf");
-    yuji->tag.remove("GuhuoSlash");
     return success;
 }
 
@@ -796,49 +791,33 @@ bool GuhuoCard::targetsFeasible(const QList<const Player *> &targets, const Play
 
 const Card *GuhuoCard::validate(CardUseStruct &card_use) const
 {
-    ServerPlayer *yuji = card_use.from;
-    Room *room = yuji->getRoom();
+    Room *room = card_use.from->getRoom();
 
-    QString to_guhuo = user_string;
-    if ((user_string.contains("slash") || (user_string.contains("Slash")))
-        && Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE) {
-        QStringList guhuo_list;
-		static QList<const Slash *>cards = Sanguosha->findChildren<const Slash *>();
-        foreach (const Slash *slash, cards) {
-            QString name = slash->objectName();
-            if (guhuo_list.contains(name) || ServerInfo.BanPackages.contains(slash->getPackage())) continue;
-            guhuo_list << name;
-        }
-
-        if (guhuo_list.isEmpty()) guhuo_list << "slash";
-        to_guhuo = room->askForChoice(yuji, "guhuo_slash", guhuo_list.join("+"));
-        yuji->tag["GuhuoSlash"] = QVariant(to_guhuo);
-    }
     room->broadcastSkillInvoke("guhuo");
 
     LogMessage log;
     log.type = card_use.to.isEmpty() ? "#GuhuoNoTarget" : "#Guhuo";
-    log.from = yuji;
+    log.from = card_use.from;
     log.to = card_use.to;
-    log.arg = to_guhuo;
+    log.arg = user_string;
     log.arg2 = "guhuo";
-
     room->sendLog(log);
+    QString to_nosguhuo = user_string;
 
+	Card *use_card = nullptr;
     if (guhuo(card_use.from)) {
         Card *card = Sanguosha->getCard(subcards.first());
-		Card *use_card;
-		if (to_guhuo == "slash") {
+		if (to_nosguhuo == "slash") {
 			if (card->isKindOf("Slash"))
-				to_guhuo = card->objectName();
-		} else if (to_guhuo == "normal_slash")
-			to_guhuo = "slash";
-		if (to_guhuo.startsWith(card->objectName()))
+				to_nosguhuo = card->objectName();
+		} else if (to_nosguhuo == "normal_slash")
+			to_nosguhuo = "slash";
+		if (to_nosguhuo.startsWith(card->objectName()))
 			use_card = card;
 		else{
-			use_card = Sanguosha->cloneCard(to_guhuo, card->getSuit(), card->getNumber());
-			use_card->setSkillName("guhuo");
+			use_card = Sanguosha->cloneCard(to_nosguhuo);
 			use_card->addSubcard(subcards.first());
+			use_card->setSkillName("guhuo");
 			use_card->deleteLater();
 		}
         foreach (ServerPlayer *to, card_use.to) {
@@ -863,24 +842,23 @@ const Card *GuhuoCard::validate(CardUseStruct &card_use) const
 
                             room->broadcastSkillInvoke(skill->objectName());
                             room->notifySkillInvoked(to, skill->objectName());
-                        } else if (yuji->hasSkill(skill)) {
+                        } else if (card_use.from->hasSkill(skill)) {
                             log.type = "#SkillAvoidFrom";
-                            log.from = yuji;
+                            log.from = card_use.from;
                             log.to.clear();
                             log.to << to;
                             room->sendLog(log);
 
                             room->broadcastSkillInvoke(skill->objectName());
-                            room->notifySkillInvoked(yuji, skill->objectName());
+                            room->notifySkillInvoked(card_use.from, skill->objectName());
                         }
                     }
                 }
                 card_use.to.removeOne(to);
             }
         }
-        return use_card;
     }
-	return nullptr;
+	return use_card;
 }
 
 const Card *GuhuoCard::validateInResponse(ServerPlayer *yuji) const
@@ -888,69 +866,27 @@ const Card *GuhuoCard::validateInResponse(ServerPlayer *yuji) const
     Room *room = yuji->getRoom();
     room->broadcastSkillInvoke("guhuo");
 
-    QString to_guhuo;
-    if (user_string == "peach+analeptic") {
-        QStringList guhuo_list;
-		static QList<const Peach *>Peachs = Sanguosha->findChildren<const Peach *>();
-        foreach (const Peach *peach, Peachs) {
-            QString name = peach->objectName();
-            if (guhuo_list.contains(name) || ServerInfo.BanPackages.contains(peach->getPackage())) continue;
-            guhuo_list << name;
-            break;
-        }
-		static QList<const Analeptic *> anas = Sanguosha->findChildren<const Analeptic *>();
-        foreach (const Analeptic *ana, anas) {
-            QString name = ana->objectName();
-            if (guhuo_list.contains(name) || ServerInfo.BanPackages.contains(ana->getPackage())) continue;
-            guhuo_list << name;
-            break;
-        }
-
-        if (guhuo_list.isEmpty())
-            guhuo_list << "peach";
-        to_guhuo = room->askForChoice(yuji, "guhuo_saveself", guhuo_list.join("+"));
-        yuji->tag["GuhuoSaveSelf"] = QVariant(to_guhuo);
-    } else if (user_string.contains("slash") || user_string.contains("Slash")) {
-        QStringList guhuo_list;
-		static QList<const Slash *> slashs = Sanguosha->findChildren<const Slash *>();
-        foreach (const Slash *slash, slashs) {
-            QString name = slash->objectName();
-            if (guhuo_list.contains(name) || ServerInfo.BanPackages.contains(slash->getPackage())) continue;
-            guhuo_list << name;
-        }
-
-        if (guhuo_list.isEmpty())
-            guhuo_list << "slash";
-        to_guhuo = room->askForChoice(yuji, "guhuo_slash", guhuo_list.join("+"));
-        yuji->tag["GuhuoSlash"] = QVariant(to_guhuo);
-    } else
-        to_guhuo = user_string;
-
     LogMessage log;
     log.type = "#GuhuoNoTarget";
     log.from = yuji;
-    log.arg = to_guhuo;
+    log.arg = user_string;
     log.arg2 = "guhuo";
     room->sendLog(log);
+    QString to_nosguhuo = user_string;
 
     if (guhuo(yuji)) {
         Card *card = Sanguosha->getCard(subcards.first());
-		if (to_guhuo == "slash") {
+		if (to_nosguhuo == "slash") {
 			if (card->isKindOf("Slash"))
-				to_guhuo = card->objectName();
-		} else if (to_guhuo == "normal_slash")
-			to_guhuo = "slash";
-		if (to_guhuo.startsWith(card->objectName()))
+				to_nosguhuo = card->objectName();
+		} else if (to_nosguhuo == "normal_slash")
+			to_nosguhuo = "slash";
+		if (to_nosguhuo.startsWith(card->objectName()))
 			return card;
 		else{
-			if (to_guhuo == "slash") {
-				if (card->isKindOf("Slash"))
-					to_guhuo = card->objectName();
-			} else if (to_guhuo == "normal_slash")
-				to_guhuo = "slash";
-			Card *use_card = Sanguosha->cloneCard(to_guhuo, card->getSuit(), card->getNumber());
-			use_card->setSkillName("guhuo");
+			Card *use_card = Sanguosha->cloneCard(user_string);
 			use_card->addSubcard(subcards.first());
+			use_card->setSkillName("guhuo");
 			use_card->deleteLater();
 			return use_card;
 		}
@@ -970,17 +906,10 @@ public:
 
     bool isEnabledAtResponse(const Player *player, const QString &pattern) const
     {
-        if (player->isKongcheng() || player->getMark("guhuoUsed-Clear")>0
-            || pattern.startsWith(".") || pattern.startsWith("@"))
-            return false;
-        foreach (QString cn, pattern.split("+")) {
-            Card *c = Sanguosha->cloneCard(cn);
-			if (c) {
-                c->deleteLater();
-				if(c->isKindOf("BasicCard")||c->isNDTrick())
-					return player->hasTurn();
-            }
-        }
+        if (player->isKongcheng() || player->getMark("guhuoUsed-Clear")>0) return false;
+		foreach (const Card *c, cardsPattern(player,pattern)) {
+			if(c->isKindOf("BasicCard")||c->isNDTrick()) return player->hasTurn();
+		}
         return false;
     }
 
@@ -991,21 +920,10 @@ public:
 
     const Card *viewAs(const Card *originalCard) const
     {
-        if (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE
-            || Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE) {
-            GuhuoCard *card = new GuhuoCard;
-            card->setUserString(Sanguosha->currentRoomState()->getCurrentCardUsePattern());
-            card->addSubcard(originalCard);
-            return card;
-        }
-
-        const Card *c = Self->tag.value("guhuo").value<const Card *>();
+        const Card*c = Self->tag[objectName()].value<const Card*>();
         if (c) {
             GuhuoCard *card = new GuhuoCard;
-            if (!c->objectName().contains("slash"))
-                card->setUserString(c->objectName());
-            else
-                card->setUserString(Self->tag["GuhuoSlash"].toString());
+            card->setUserString(c->objectName());
             card->addSubcard(originalCard);
             return card;
         }
@@ -1017,11 +935,6 @@ public:
         if (card->isKindOf("GuhuoCard"))
             return -1;
 		return -2;
-    }
-
-    bool isEnabledAtNullification(const ServerPlayer *player) const
-    {
-        return player->hasTurn()&&(!player->isKongcheng() || !player->getHandPile().isEmpty()) && player->getMark("guhuoUsed-Clear")<1;
     }
 };
 
@@ -1323,15 +1236,15 @@ bool NosGuhuoCard::nosguhuo(ServerPlayer *yuji) const
     room->setTag("NosGuhuoType", user_string);
     room->showGuhuoBox("declare", yuji, user_string, -1);
 
+	LogMessage log;
     foreach (ServerPlayer *player, room->getOtherPlayers(yuji)) {
         QString choice = "question+noquestion";
+		log.from = player;
         if (player->getHp() <= 0) {
-            LogMessage log;
+			choice = "noquestion";
             log.type = "#GuhuoCannotQuestion";
-            log.from = player;
             log.arg = QString::number(player->getHp());
             room->sendLog(log);
-			choice = "noquestion";
         }
 
         choice = room->askForChoice(player, "nosguhuo", choice, yuji->objectName()+":"+user_string);
@@ -1341,14 +1254,11 @@ bool NosGuhuoCard::nosguhuo(ServerPlayer *yuji) const
         } else
             room->setEmotion(player, "no-question");
 
-        LogMessage log;
         log.type = "#GuhuoQuery";
-        log.from = player;
         log.arg = choice;
         room->sendLog(log);
     }
 
-    LogMessage log;
     log.type = "$GuhuoResult";
     log.from = yuji;
     log.card_str = QString::number(subcards.first());
@@ -1362,12 +1272,10 @@ bool NosGuhuoCard::nosguhuo(ServerPlayer *yuji) const
 
     bool success = questioned.isEmpty();
     if (!success) {
-        const Card *card = Sanguosha->getCard(subcards.first());
+        Card *card = Sanguosha->getCard(subcards.first());
         bool real = card->match(user_string);
-        if (user_string == "peach+analeptic")
-            real = card->objectName() == yuji->tag["NosGuhuoSaveSelf"].toString();
-        else if (user_string == "slash")
-            real = card->objectName().contains("slash");
+        if (user_string == "slash")
+            real = card->isKindOf("Slash");
         else if (user_string == "normal_slash")
             real = card->objectName() == "slash";
 
@@ -1386,111 +1294,57 @@ bool NosGuhuoCard::nosguhuo(ServerPlayer *yuji) const
         CardsMoveStruct move(getSubcards(), yuji, nullptr, Player::PlaceUnknown, Player::PlaceTable, reason);
         room->moveCardsAtomic(move, true);
     }
-    yuji->tag.remove("NosGuhuoSaveSelf");
-    yuji->tag.remove("NosGuhuoSlash");
     return success;
 }
 
 bool NosGuhuoCard::targetFilter(const QList<const Player *> &targets, const Player *to_select, const Player *Self) const
 {
-    if (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE) {
-        Card *card = Sanguosha->cloneCard(user_string.split("+").first());
-        if (card){
-			card->setCanRecast(false);
-			card->deleteLater();
-		}
-        return card && card->targetFilter(targets, to_select, Self);
-    } else if (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE) {
-        return false;
-    }
-
-    const Card *_card = Self->tag.value("nosguhuo").value<const Card *>();
-    if (_card == nullptr)
-        return false;
-
-    Card *card = Sanguosha->cloneCard(_card);
-    card->setCanRecast(false);
-    card->deleteLater();
-    return card->targetFilter(targets, to_select, Self);
+	Card *card = Sanguosha->cloneCard(user_string);
+	if (card){
+		card->setCanRecast(false);
+		card->deleteLater();
+	}
+	return card && card->targetFilter(targets, to_select, Self);
 }
 
 bool NosGuhuoCard::targetFixed() const
 {
-    if (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE) {
-        Card *card = Sanguosha->cloneCard(user_string.split("+").first());
-        if (card){
-			card->setCanRecast(false);
-			card->deleteLater();
-		}
-        return card && card->targetFixed();
-    } else if (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE) {
+    if (Sanguosha->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE) {
         return true;
     }
 
-    const Card *_card = Self->tag.value("nosguhuo").value<const Card *>();
-    if (_card == nullptr)
-        return false;
-
-    Card *card = Sanguosha->cloneCard(_card);
-    card->setCanRecast(false);
-    card->deleteLater();
-    return card->targetFixed();
+	Card *card = Sanguosha->cloneCard(user_string);
+	if (card){
+		card->setCanRecast(false);
+		card->deleteLater();
+	}
+	return card && card->targetFixed();
 }
 
 bool NosGuhuoCard::targetsFeasible(const QList<const Player *> &targets, const Player *Self) const
 {
-    if (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE) {
-        Card *card = Sanguosha->cloneCard(user_string.split("+").first());
-        if (card){
-			card->setCanRecast(false);
-			card->deleteLater();
-		}
-        return card && card->targetsFeasible(targets, Self);
-    } else if (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE) {
-        return true;
-    }
-
-    const Card *_card = Self->tag.value("nosguhuo").value<const Card *>();
-    if (_card == nullptr)
-        return false;
-
-    Card *card = Sanguosha->cloneCard(_card);
-    card->setCanRecast(false);
-    card->deleteLater();
-    return card->targetsFeasible(targets, Self);
+	Card *card = Sanguosha->cloneCard(user_string);
+	if (card){
+		card->setCanRecast(false);
+		card->deleteLater();
+	}
+	return card && card->targetsFeasible(targets, Self);
 }
 
 const Card *NosGuhuoCard::validate(CardUseStruct &card_use) const
 {
     ServerPlayer *yuji = card_use.from;
     Room *room = yuji->getRoom();
-
-    QString to_nosguhuo = user_string;
-    if ((user_string.contains("slash") || (user_string.contains("Slash")))
-        && Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE) {
-        QStringList nosguhuo_list;
-		static QList<const Slash *> slashs = Sanguosha->findChildren<const Slash *>();
-        foreach (const Slash *slash, slashs) {
-            QString name = slash->objectName();
-            if (nosguhuo_list.contains(name) || ServerInfo.BanPackages.contains(slash->getPackage())) continue;
-            nosguhuo_list << name;
-        }
-
-        if (nosguhuo_list.isEmpty())
-            nosguhuo_list << "slash";
-        to_nosguhuo = room->askForChoice(yuji, "nosguhuo_slash", nosguhuo_list.join("+"));
-        yuji->tag["NosGuhuoSlash"] = QVariant(to_nosguhuo);
-    }
     room->broadcastSkillInvoke("nosguhuo");
 
     LogMessage log;
     log.type = card_use.to.isEmpty() ? "#GuhuoNoTarget" : "#Guhuo";
     log.from = yuji;
     log.to = card_use.to;
-    log.arg = to_nosguhuo;
+    log.arg = user_string;
     log.arg2 = "nosguhuo";
-
     room->sendLog(log);
+    QString to_nosguhuo = user_string;
 
     if (nosguhuo(card_use.from)) {
         Card *card = Sanguosha->getCard(subcards.first());
@@ -1502,9 +1356,9 @@ const Card *NosGuhuoCard::validate(CardUseStruct &card_use) const
 		if (to_nosguhuo.startsWith(card->objectName()))
 			return card;
 		else{
-			Card *use_card = Sanguosha->cloneCard(to_nosguhuo, card->getSuit(), card->getNumber());
-			use_card->setSkillName("guhuo");
+			Card *use_card = Sanguosha->cloneCard(to_nosguhuo);
 			use_card->addSubcard(subcards.first());
+			use_card->setSkillName("guhuo");
 			use_card->deleteLater();
 			return use_card;
 		}
@@ -1517,53 +1371,16 @@ const Card *NosGuhuoCard::validateInResponse(ServerPlayer *yuji) const
     Room *room = yuji->getRoom();
     room->broadcastSkillInvoke("nosguhuo");
 
-    QString to_nosguhuo;
-    if (user_string == "peach+analeptic") {
-        QStringList nosguhuo_list;
-        static QList<const Peach *> peachs = Sanguosha->findChildren<const Peach *>();
-        foreach (const Peach *peach, peachs) {
-            QString name = peach->objectName();
-            if (nosguhuo_list.contains(name) || ServerInfo.BanPackages.contains(peach->getPackage())) continue;
-            nosguhuo_list << name;
-            break;
-        }
-        static QList<const Analeptic *> anas = Sanguosha->findChildren<const Analeptic *>();
-        foreach (const Analeptic *ana, anas) {
-            QString name = ana->objectName();
-            if (nosguhuo_list.contains(name) || ServerInfo.BanPackages.contains(ana->getPackage())) continue;
-            nosguhuo_list << name;
-            break;
-        }
-
-        if (nosguhuo_list.isEmpty())
-            nosguhuo_list << "peach";
-        to_nosguhuo = room->askForChoice(yuji, "nosguhuo_saveself", nosguhuo_list.join("+"));
-        yuji->tag["NosGuhuoSaveSelf"] = QVariant(to_nosguhuo);
-    } else if (user_string.contains("slash") || user_string.contains("Slash")) {
-        QStringList nosguhuo_list;
-        static QList<const Slash *> slashs = Sanguosha->findChildren<const Slash *>();
-        foreach (const Slash *slash, slashs) {
-            QString name = slash->objectName();
-            if (nosguhuo_list.contains(name) || ServerInfo.BanPackages.contains(slash->getPackage())) continue;
-            nosguhuo_list << name;
-        }
-
-        if (nosguhuo_list.isEmpty())
-            nosguhuo_list << "slash";
-        to_nosguhuo = room->askForChoice(yuji, "nosguhuo_slash", nosguhuo_list.join("+"));
-        yuji->tag["NosGuhuoSlash"] = QVariant(to_nosguhuo);
-    } else
-        to_nosguhuo = user_string;
-
     LogMessage log;
     log.type = "#GuhuoNoTarget";
     log.from = yuji;
-    log.arg = to_nosguhuo;
+    log.arg = user_string;
     log.arg2 = "nosguhuo";
     room->sendLog(log);
 
     if (nosguhuo(yuji)) {
         Card *card = Sanguosha->getCard(subcards.first());
+		QString to_nosguhuo = user_string;
 		if (to_nosguhuo == "slash") {
 			if (card->isKindOf("Slash"))
 				to_nosguhuo = card->objectName();
@@ -1572,9 +1389,9 @@ const Card *NosGuhuoCard::validateInResponse(ServerPlayer *yuji) const
 		if (to_nosguhuo.startsWith(card->objectName()))
 			return card;
 		else{
-			Card *use_card = Sanguosha->cloneCard(to_nosguhuo, card->getSuit(), card->getNumber());
-			use_card->setSkillName("guhuo");
+			Card *use_card = Sanguosha->cloneCard(to_nosguhuo);
 			use_card->addSubcard(subcards.first());
+			use_card->setSkillName("guhuo");
 			use_card->deleteLater();
 			return use_card;
 		}
@@ -1594,15 +1411,10 @@ public:
 
     bool isEnabledAtResponse(const Player *player, const QString &pattern) const
     {
-        if (player->isKongcheng() || pattern.startsWith(".") || pattern.startsWith("@")) return false;
-        foreach (QString cn, pattern.split("+")) {
-            Card *c = Sanguosha->cloneCard(cn);
-			if (c) {
-                c->deleteLater();
-				if(c->isKindOf("BasicCard")||c->isNDTrick())
-					return true;
-            }
-        }
+        if (player->isKongcheng()) return false;
+		foreach (const Card *c, cardsPattern(player,pattern)) {
+			if(c->isKindOf("BasicCard")||c->isNDTrick()) return player->hasTurn();
+		}
         return false;
     }
 
@@ -1613,20 +1425,10 @@ public:
 
     const Card *viewAs(const Card *originalCard) const
     {
-        if (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE
-            || Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE) {
-            NosGuhuoCard *card = new NosGuhuoCard;
-            card->setUserString(Sanguosha->currentRoomState()->getCurrentCardUsePattern());
-            card->addSubcard(originalCard);
-            return card;
-        }
-
-        const Card *c = Self->tag.value("nosguhuo").value<const Card *>();
+        const Card *c = Self->tag[objectName()].value<const Card*>();
         if (c) {
             NosGuhuoCard *card = new NosGuhuoCard;
 			card->setUserString(c->objectName());
-            if (c->objectName().contains("slash"))
-                card->setUserString(Self->tag["NosGuhuoSlash"].toString());
             card->addSubcard(originalCard);
             return card;
         }
@@ -1638,11 +1440,6 @@ public:
         if (card->isKindOf("NosGuhuoCard"))
             return -1;
         return -2;
-    }
-
-    bool isEnabledAtNullification(const ServerPlayer *player) const
-    {
-        return !player->isKongcheng() && !player->getHandPile().isEmpty();
     }
 };
 

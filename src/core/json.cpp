@@ -213,10 +213,8 @@ QByteArray clearComment(const QByteArray &src)
             if (result.at(i + 1) == '*') { // multi-line comment
                 int offset = i;
                 i++;
-                while (i < max && (result.at(i) != '*' || result.at(i + 1) != '/')) {
+                while (i < max && (result.at(i) != '*' || result.at(i + 1) != '/'))
                     i++;
-                }
-
                 int length = i + 2 - offset;
                 result.remove(offset, length);
                 i = offset - 1;
@@ -224,10 +222,8 @@ QByteArray clearComment(const QByteArray &src)
             } else if (result.at(i + 1) == '/') { // single-line comment
                 int offset = i;
                 i++;
-                while (i < max + 1 && result.at(i) != '\n') {
+                while (i < max + 1 && result.at(i) != '\n')
                     i++;
-                }
-
                 int length = i + 1 - offset;
                 result.remove(offset, length);
                 i = offset - 1;
@@ -238,9 +234,8 @@ QByteArray clearComment(const QByteArray &src)
             while (i < max + 1 && result.at(i) != '"') {
                 if (result.at(i) == '\\') {
                     i += 2;
-                } else {
+                } else
                     i++;
-                }
             }
             break;
         default:;

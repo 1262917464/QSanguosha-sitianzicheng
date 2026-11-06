@@ -87,7 +87,8 @@ public:
 	}
 };
 
-OLJijiangCard::OLJijiangCard() : JijiangCard("oljijiang")
+OLJijiangCard::OLJijiangCard()
+ : JijiangCard("oljijiang")
 {
 	mute = true;
 }
@@ -114,10 +115,10 @@ public:
 
 	bool isEnabledAtResponse(const Player *player, const QString &pattern) const
 	{
-		return hasShuGenerals(player)
-			&& (pattern.contains("slash") || pattern.contains("Slash") || pattern == "@jijiang")
-			&& Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE
-			&& !player->hasFlag("Global_JijiangFailed");
+        if (pattern == "@jijiang") return true;
+        if (Sanguosha->getCurrentCardUseReason()!=CardUseStruct::CARD_USE_REASON_RESPONSE_USE
+		||player->hasFlag("Global_JijiangFailed")) return false;
+		return cardPattern(player,pattern,"Slash")&&hasShuGenerals(player);
 	}
 
 	const Card *viewAs() const
@@ -145,7 +146,7 @@ public:
 		QList<ServerPlayer *> liubeis;
 		Room *room = liubei->getRoom();
 		foreach (ServerPlayer *p, room->getOtherPlayers(liubei)) {
-			if (p->isDead() || !p->hasLordSkill(this) || p->getMark("oljijiang-Clear") > 0) continue;
+			if (!p->hasLordSkill(this) || p->getMark("oljijiang-Clear") > 0) continue;
 			liubeis << p;
 		}
 		return liubeis;
@@ -183,7 +184,7 @@ public:
 				}
 			}
 		} else {
-			if (liubei->hasFlag("CurrentPlayer") || liubei->getKingdom() != "shu") return false;
+			if (liubei->hasFlag("CurrentPlayer")) return false;
 			const Card *card = nullptr;
 			if (event == CardUsed)
 				card = data.value<CardUseStruct>().card;
@@ -200,13 +201,13 @@ public:
 				log.type = "#InvokeOthersSkill";
 				log.from = liubei;
 				log.to << drawer;
-				log.arg = drawer->isWeidi() ? "weidi" : objectName();
+				log.arg = objectName();
 				room->sendLog(log);
 				if (drawer->isWeidi())
 					room->broadcastSkillInvoke("weidi");
 				else {
 					int r = 1 + qrand() % 2;
-					if (!drawer->hasInnateSkill("jijiang") && drawer->getMark("ruoyu") > 0)
+					if (drawer->getMark("ruoyu") > 0)
 						r += 2;
 					else if (drawer->isJieGeneral())
 						r += 4;
@@ -317,6 +318,7 @@ public:
 	OLLongdan() : OneCardViewAsSkill("ollongdan")
 	{
 		response_or_use = true;
+		setDialogInfo("juguan","slash,jink,peach,analeptic");
 	}
 
 	bool isEnabledAtPlay(const Player *player) const
@@ -326,47 +328,21 @@ public:
 
 	bool isEnabledAtResponse(const Player *player, const QString &pattern) const
 	{
-		return (pattern.contains("slash") || pattern.contains("Slash"))
-				|| pattern == "jink"
-				|| (pattern.contains("peach") && player->getMark("Global_PreventPeach") == 0)
-				|| pattern == "analeptic";
+        return cardPattern(player,pattern,"Slash,Jink,Peach,Analeptic");
 	}
 
-	bool viewFilter(const Card *to_select) const
+	bool viewFilter(const Card *card) const
 	{
-		const Card *card = to_select;
-
-		if (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_PLAY) {
-			if (Slash::IsAvailable(Self) && Analeptic::IsAvailable(Self) && Self->isWounded())
-				return card->isKindOf("Jink") || card->isKindOf("Peach") || card->isKindOf("Analeptic");
-			if (Slash::IsAvailable(Self) && Analeptic::IsAvailable(Self))
-				return card->isKindOf("Jink") || card->isKindOf("Peach");
-			if (Slash::IsAvailable(Self) && Self->isWounded())
-				return card->isKindOf("Jink") || card->isKindOf("Analeptic");
-			if (Analeptic::IsAvailable(Self) && Self->isWounded())
-				return card->isKindOf("Peach") || card->isKindOf("Analeptic");
-			if (Analeptic::IsAvailable(Self))
-				return card->isKindOf("Peach");
-			if (Slash::IsAvailable(Self))
-				return card->isKindOf("Jink");
-			if (Self->isWounded())
-				return card->isKindOf("Analeptic");
-		} else {
-			QString pattern = Sanguosha->currentRoomState()->getCurrentCardUsePattern();
-			if (pattern.contains("slash") || pattern.contains("Slash"))
-				return card->isKindOf("Jink");
-			else if (pattern == "peach+analeptic") {
-				if (Self->getMark("Global_PreventPeach") > 0)
-					return card->isKindOf("Peach");
-				return card->isKindOf("Peach") || card->isKindOf("Analeptic");
-			} else if (pattern == "peach") {
-				if (Self->getMark("Global_PreventPeach") == 0)
-					return card->isKindOf("Analeptic");
-			} else if(pattern == "analeptic")
-				return card->isKindOf("Peach");
-			else if (pattern == "jink")
-				return card->isKindOf("Slash");
-		}
+        const Card*c = Self->tag[objectName()].value<const Card*>();
+		if(c==nullptr) return false;
+		if(c->isKindOf("Slash"))
+			return card->isKindOf("Jink");
+		if(c->isKindOf("Jink"))
+			return card->isKindOf("Slash");
+		if(c->isKindOf("Peach"))
+			return card->isKindOf("Analeptic");
+		if(c->isKindOf("Analeptic"))
+			return card->isKindOf("Peach");
 		return false;
 	}
 
@@ -392,8 +368,8 @@ public:
 			peach->addSubcard(originalCard);
 			peach->setSkillName(objectName());
 			return peach;
-		} else
-			return nullptr;
+		}
+		return nullptr;
 	}
 };
 
@@ -725,7 +701,6 @@ bool OLGuhuoCard::olguhuo(ServerPlayer *yuji) const
 		}
 	}
 	yuji->tag.remove("OLGuhuoSaveSelf");
-	yuji->tag.remove("OLGuhuoSlash");
 	room->addPlayerMark(yuji, "olguhuo-Clear");
 	return success;
 }
@@ -808,7 +783,6 @@ const Card *OLGuhuoCard::validate(CardUseStruct &card_use) const
 		if (guhuo_list.isEmpty())
 			guhuo_list << "slash";
 		to_guhuo = room->askForChoice(yuji, "olguhuo_slash", guhuo_list.join("+"));
-		yuji->tag["OLGuhuoSlash"] = QVariant(to_guhuo);
 	}
 	room->broadcastSkillInvoke("olguhuo");
 
@@ -920,7 +894,6 @@ const Card *OLGuhuoCard::validateInResponse(ServerPlayer *yuji) const
 		if (guhuo_list.isEmpty())
 			guhuo_list << "slash";
 		to_guhuo = room->askForChoice(yuji, "olguhuo_slash", guhuo_list.join("+"));
-		yuji->tag["OLGuhuoSlash"] = QVariant(to_guhuo);
 	} else
 		to_guhuo = user_string;
 
@@ -937,7 +910,6 @@ const Card *OLGuhuoCard::validateInResponse(ServerPlayer *yuji) const
 			to_guhuo = card->objectName();
 		else if (to_guhuo == "normal_slash")
 			to_guhuo = "slash";
-		
 		if (to_guhuo.startsWith(card->objectName())||card->objectName().startsWith(to_guhuo))
 			return card;
 		else{
@@ -963,69 +935,28 @@ public:
 
 	bool isEnabledAtResponse(const Player *player, const QString &pattern) const
 	{
-		bool current = false;
-		QList<const Player *> players = player->getAliveSiblings();
-		players.append(player);
-		foreach (const Player *p, players) {
-			if (p->getPhase() != Player::NotActive) {
-				current = true;
-				break;
-			}
+		if (!isEnabledAtPlay(player)) return false;
+		foreach (const Card *c, cardsPattern(player,pattern)) {
+			if(c->isKindOf("BasicCard")||c->isNDTrick()) return player->hasTurn();
 		}
-		if (!current) return false;
-
-		if (player->isKongcheng() || player->getMark("olguhuo-Clear") > 0
-			|| pattern.startsWith(".") || pattern.startsWith("@"))
-			return false;
-		if (pattern == "peach" && player->getMark("Global_PreventPeach") > 0) return false;
-		for (int i = 0; i < pattern.length(); i++) {
-			QChar ch = pattern[i];
-			if (ch.isUpper() || ch.isDigit()) return false; // This is an extremely dirty hack!! For we need to prevent patterns like 'BasicCard'
-		}
-		return true;
+        return false;
 	}
 
 	bool isEnabledAtPlay(const Player *player) const
 	{
-		bool current = false;
-		foreach (const Player *p, player->getAliveSiblings(true)) {
-			if (p->getPhase() != Player::NotActive) {
-				current = true;
-				break;
-			}
-		}
-		if (!current) return false;
-		return !player->isKongcheng() && player->getMark("olguhuo-Clear") <= 0;
+		return player->hasTurn()&&!player->isKongcheng()&&player->getMark("olguhuo-Clear")<1;
 	}
 
 	const Card *viewAs(const Card *originalCard) const
 	{
-		if (Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE
-			|| Sanguosha->currentRoomState()->getCurrentCardUseReason() == CardUseStruct::CARD_USE_REASON_RESPONSE_USE) {
-			OLGuhuoCard *card = new OLGuhuoCard;
-			card->setUserString(Sanguosha->currentRoomState()->getCurrentCardUsePattern());
-			card->addSubcard(originalCard);
-			return card;
-		}
-
-		const Card *c = Self->tag.value("olguhuo").value<const Card *>();
+		const Card *c = Self->tag[objectName()].value<const Card *>();
 		if (c) {
 			OLGuhuoCard *card = new OLGuhuoCard;
-			if (!c->objectName().contains("slash"))
-				card->setUserString(c->objectName());
-			else
-				card->setUserString(Self->tag["OLGuhuoSlash"].toString());
+			card->setUserString(c->objectName());
 			card->addSubcard(originalCard);
 			return card;
 		}
 		return nullptr;
-	}
-
-	bool isEnabledAtNullification(const ServerPlayer *player) const
-	{
-		ServerPlayer *current = player->getRoom()->getCurrent();
-		if (!current || current->isDead() || current->getPhase() == Player::NotActive) return false;
-		return (!player->isKongcheng() || !player->getHandPile().isEmpty()) && player->getMark("olguhuo-Clear") <= 0;
 	}
 };
 
@@ -2611,9 +2542,9 @@ public:
 		return Analeptic::IsAvailable(player);
 	}
 
-	bool isEnabledAtResponse(const Player *, const QString &pattern) const
+	bool isEnabledAtResponse(const Player *player, const QString &pattern) const
 	{
-		return  pattern.contains("analeptic");
+		return cardPattern(player,pattern,"Analeptic");
 	}
 
 	const Card *viewAs(const Card *originalCard) const
@@ -3961,7 +3892,7 @@ public:
 	bool isEnabledAtResponse(const Player *player, const QString &pattern) const
 	{
 		if(pattern.contains("olchunlao")) return true;
-		return pattern.contains("peach") && !player->getPile("wine").isEmpty();
+		return cardPattern(player,pattern,"Analeptic") && !player->getPile("wine").isEmpty();
 	}
 
 	bool viewFilter(const QList<const Card *> &selected, const Card *to_select) const
@@ -4440,7 +4371,7 @@ public:
 
 	bool isEnabledAtResponse(const Player *player, const QString &pattern) const
 	{
-		return pattern.contains("analeptic") && player->faceUp();
+		return player->faceUp()&&cardPattern(player,pattern,"Analeptic");
 	}
 
 	const Card *viewAs() const
@@ -4670,25 +4601,16 @@ public:
 
 	bool isEnabledAtResponse(const Player *player, const QString &pattern) const
 	{
-		if (!pattern.contains("nullification")) return false;
-		if (player->isKongcheng()) {
-			foreach (const Card *c, player->getEquips()) {
-				if (c->isBlack()) return true;
+		if(cardPattern(player,pattern,"Nullification")){
+			if (player->isKongcheng()) {
+				foreach (const Card *e, player->getEquips()) {
+					if (e->isBlack()) return true;
+				}
+				return !player->getHandPile().isEmpty();
 			}
-			return !player->getHandPile().isEmpty();
+			return true;
 		}
-		return true;
-	}
-
-	bool isEnabledAtNullification(const ServerPlayer *player) const
-	{
-		if (player->isKongcheng()) {
-			foreach (const Card *c, player->getEquips()) {
-				if (c->isBlack()) return true;
-			}
-			return !player->getHandPile().isEmpty();
-		}
-		return true;
+		return false;
 	}
 };
 
@@ -5753,11 +5675,11 @@ public:
 
 	bool isEnabledAtResponse(const Player *player, const QString &pattern) const
 	{
-		foreach (const Card *h, player->getHandcards()) {
-			if(h->hasTip("oljiaozhao")){
-				foreach (QString p, pattern.split("+")) {
-					if(player->property("oljiaozhaoCn").toString().contains(p))
-						return true;
+		QString cn = player->property("oljiaozhaoCn").toString();
+		foreach (const Card *c, cardsPattern(player,pattern)) {
+			if(cn.contains(c->objectName())){
+				foreach (const Card *h, player->getHandcards()) {
+					if(h->hasTip("oljiaozhao")) return true;
 				}
 			}
 		}
@@ -5953,7 +5875,7 @@ public:
 
 	bool isEnabledAtResponse(const Player *player, const QString &pattern) const
 	{
-		return pattern.contains("slash")&&player->getHandcardNum()==1;
+		return player->getHandcardNum()==1&&cardPattern(player,pattern,"Slash");
 	}
 
 	bool isEnabledAtNullification(const ServerPlayer *player) const

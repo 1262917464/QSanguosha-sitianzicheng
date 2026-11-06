@@ -1,5 +1,4 @@
-﻿import QtQuick
-import QtQml
+﻿import QtQuick 2.0
 
 Image {
 	id: gamestartImg

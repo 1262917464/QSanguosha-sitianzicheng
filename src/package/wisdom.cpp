@@ -404,33 +404,12 @@ public:
 WeidaiCard::WeidaiCard()
 {
 	target_fixed = true;
-	mute = true;
 }
 
 const Card *WeidaiCard::validate(CardUseStruct &card_use) const
 {
 	card_use.m_isOwnerUse = false;
-	ServerPlayer *sunce = card_use.from;
-	Room *room = sunce->getRoom();
-	if (!sunce->isLord() && sunce->hasSkill("weidi"))
-		room->broadcastSkillInvoke("weidi");
-	else
-		room->broadcastSkillInvoke("weidai", 1);
-	room->notifySkillInvoked(sunce, "weidai");
-
-	foreach (ServerPlayer *liege, room->getLieges("wu", sunce)) {
-		QString prompt = "@weidai-analeptic:"+sunce->objectName();
-		const Card *card = room->askForCard(liege,".|spade|2~9|hand",prompt,QVariant::fromValue(sunce),Card::MethodResponse,sunce,false,"",true);
-		if (card) {
-			Analeptic *ana = new Analeptic(card->getSuit(), card->getNumber());
-			ana->setSkillName("weidai");
-			ana->addSubcard(card);
-			ana->deleteLater();
-			return ana;
-		}
-	}
-	room->setPlayerFlag(sunce, "Global_WeidaiFailed");
-	return nullptr;
+	return validateInResponse(card_use.from);
 }
 
 const Card *WeidaiCard::validateInResponse(ServerPlayer *user) const
@@ -442,8 +421,8 @@ const Card *WeidaiCard::validateInResponse(ServerPlayer *user) const
 		room->broadcastSkillInvoke("weidai", 2);
 	room->notifySkillInvoked(user, "weidai");
 
+	QString prompt = "@weidai-analeptic:"+user->objectName();
 	foreach (ServerPlayer *liege, room->getLieges("wu", user)) {
-		QString prompt = "@weidai-analeptic:"+user->objectName();
 		const Card *card = room->askForCard(liege,".|spade|2~9|hand",prompt,QVariant::fromValue(user),Card::MethodResponse,user,false,"",true);
 		if (card) {
 			Analeptic *ana = new Analeptic(card->getSuit(), card->getNumber());
@@ -462,17 +441,21 @@ class Weidai :public ZeroCardViewAsSkill
 public:
 	Weidai() :ZeroCardViewAsSkill("weidai$")
 	{
+        response_or_use = true;
 	}
 
 	bool isEnabledAtPlay(const Player *player) const
 	{
-		return hasWuGenerals(player) && player->hasLordSkill("weidai")
-			&& !player->hasFlag("Global_WeidaiFailed") && Analeptic::IsAvailable(player);
+		return hasWuGenerals(player)
+		&& !player->hasFlag("Global_WeidaiFailed")
+		&& Analeptic::IsAvailable(player);
 	}
 
 	bool isEnabledAtResponse(const Player *player, const QString &pattern) const
 	{
-		return hasWuGenerals(player) && pattern == "peach+analeptic" && !player->hasFlag("Global_WeidaiFailed");
+		return hasWuGenerals(player)
+		&&cardPattern(player,pattern,"Analeptic")
+		&&!player->hasFlag("Global_WeidaiFailed");
 	}
 
 	const Card *viewAs() const
@@ -485,7 +468,7 @@ private:
 	{
 		foreach(const Player *p, player->getSiblings())
 			if (p->isAlive() && p->getKingdom() == "wu")
-				return true;
+				return player->hasLordSkill("weidai");
 		return false;
 	}
 };

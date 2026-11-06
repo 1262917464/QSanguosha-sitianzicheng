@@ -1223,7 +1223,7 @@ public:
 	QString getVersion() const;
 	QString getVersionName() const;
 	QStringList getExtensions() const;
-	QStringList getKingdoms() const;
+    QStringList getKingdoms(bool excluded = false) const;
 	QColor getKingdomColor(const char*kingdom) const;
 	QString getSetupString() const;
 
