@@ -2304,9 +2304,9 @@ OLStYJ2015Package::OLStYJ2015Package()
     oljie_caoxiu->addSkill(new OLJieQianjuBf);
     oljie_caoxiu->addSkill(new OLJieQingXi);
 
-    General *oljie_qiancong = new General(this, "oljie_qiancong", "wu", 3);
-    oljie_qiancong->addSkill(new OLYaoming);
-    oljie_qiancong->addSkill(new OLZhenshan);
+    General *oljie_quancong = new General(this, "oljie_quancong", "wu", 3);
+    oljie_quancong->addSkill(new OLYaoming);
+    oljie_quancong->addSkill(new OLZhenshan);
     addMetaObject<OLZhenshanCard>();
 
 

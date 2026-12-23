@@ -5415,7 +5415,7 @@ public:
 	{
 		events << CardsMoveOneTime << EventAcquireSkill << EventLoseSkill;
 		frequency = Compulsory;
-		waked_skills = "timobileanxiang,liuli";
+		waked_skills = "tianxiang,liuli";
 	}
 
 	bool triggerable(const ServerPlayer *target) const
@@ -5428,9 +5428,9 @@ public:
 		if (triggerEvent == EventLoseSkill && data.toString() == objectName()) {
 			player->setMark(luoyan + "_help", 0);
 			room->sendCompulsoryTriggerLog(player, objectName(), true, true);
-			QString skills = "-timobileanxiang|-liuli";
+			QString skills = "-tianxiang|-liuli";
 			if (luoyan == "olluoyan")
-				skills = "-oltimobileanxiang|-liuli";
+				skills = "-oltianxiang|-liuli";
 
 			room->handleAcquireDetachSkills(player, skills, true);
 		} else if (triggerEvent == EventAcquireSkill && data.toString() == objectName()) {
@@ -5438,9 +5438,9 @@ public:
 				player->setMark(luoyan + "_help", 1);
 				room->sendCompulsoryTriggerLog(player, objectName(), true, true);
 
-				QString skills = "timobileanxiang|liuli";
+				QString skills = "tianxiang|liuli";
 				if (luoyan == "olluoyan")
-					skills = "oltimobileanxiang|liuli";
+					skills = "oltianxiang|liuli";
 
 				room->handleAcquireDetachSkills(player, skills);
 			}
@@ -5451,9 +5451,9 @@ public:
 					player->setMark(luoyan + "_help", 1);
 					room->sendCompulsoryTriggerLog(player, objectName(), true, true);
 
-					QString skills = "timobileanxiang|liuli";
+					QString skills = "tianxiang|liuli";
 					if (luoyan == "olluoyan")
-						skills = "oltimobileanxiang|liuli";
+						skills = "oltianxiang|liuli";
 
 					room->handleAcquireDetachSkills(player, skills);
 				}
@@ -5463,9 +5463,9 @@ public:
 					player->setMark(luoyan + "_help", 0);
 					room->sendCompulsoryTriggerLog(player, objectName(), true, true);
 
-					QString skills = "-timobileanxiang|-liuli";
+					QString skills = "-tianxiang|-liuli";
 					if (luoyan == "olluoyan")
-						skills = "-oltimobileanxiang|-liuli";
+						skills = "-oltianxiang|-liuli";
 
 					room->handleAcquireDetachSkills(player, skills, true);
 				}
