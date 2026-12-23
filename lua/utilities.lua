@@ -245,7 +245,7 @@ sgs.CommandType = {
 	"S_COMMAND_WEAPON_RANGE",
 	"S_COMMAND_PLAY_AUDIO",
 	"S_COMMAND_ADD_EQUIP_AREA",
-	"S_COMMAND_DEBUG_AI"            -- ¿Í»§¶Ë¡ú·þÎñ¶Ë:LuaAI µ÷ÊÔÆ÷¿ØÖÆ(¿ª¹Ø/²½½ø/ÅÜÍê»ØºÏ)
+	"S_COMMAND_DEBUG_AI"            -- å®¢æˆ·ç«¯â†’æœåŠ¡ç«¯:LuaAI è°ƒè¯•å™¨æŽ§åˆ¶(å¼€å…³/æ­¥è¿›/è·‘å®Œå›žåˆ)
 }
 
 for i,command in ipairs(sgs.CommandType)do

@@ -6694,7 +6694,7 @@ zufuyaovs = sgs.CreateViewAsSkill{
 		return not to_select:isEquipped()
 	end,
 	view_as = function(self,cards)
-		if sgs.Sanguosha:getCurrentCardUsePattern()=="@@zufuyao" then
+		if sgs.Sanguosha:getCurrentCardUsePattern()=="@@zufuyao!" then
 			local dc = sgs.Sanguosha:cloneCard(sgs.Self:property("zufuyaoCn"):toString())
 			dc:setSkillName("_zufuyao")
 			return dc
@@ -6754,7 +6754,7 @@ zufenshi = sgs.CreateTriggerSkill{
 					table.insert(ks,p:getKingdom())
 				end
 				for i,p in sgs.qlist(room:getAlivePlayers())do
-					if isSameClan(player,p) and p:getHandcardNum()==#ks then
+					if p:getHandcardNum()==#ks and isSameClan(player,p) then
 						local x = math.random(1,2)
 						if player:askForSkillInvoke(self:objectName().."$"..x,data) then
 							player:addMark("zufenshiUse-Clear")
@@ -6770,6 +6770,22 @@ zufenshi = sgs.CreateTriggerSkill{
 }
 zu_zhugeguo:addSkill(zufenshi)
 
+sgs.LoadTranslationTable{
+	["zu_zhugeguo"] = "族诸葛果",
+	--["#zu_zhugeguo"] = "岳峙渊渟",
+	--["designer:zu_zhugeguo"] = "玄蝶既白",
+	--["illustrator:zu_zhugeguo"] = "官方",
+	["information:zu_zhugeguo"] = "宗族：[琅琊·诸葛氏]",
+
+	["zufuyao"] = "扶摇",
+	[":zufuyao"] = "转换技，出牌阶段，你可以将手牌中展示过和未展示过的牌①展示至两者相同②弃置至两者相同。然后视为使用一张你本阶段未以此法使用过的单目标普通锦囊牌。",
+	[":zufuyao1"] = "转换技，出牌阶段，你可以将手牌中展示过和未展示过的牌①展示至两者相同<font color='#01A5AF'><s>②弃置至两者相同</s></font>。然后视为使用一张你本阶段未以此法使用过的单目标普通锦囊牌。",
+	[":zufuyao2"] = "转换技，出牌阶段，你可以将手牌中展示过和未展示过的牌<font color='#01A5AF'><s>①展示至两者相同</s></font>②弃置至两者相同。然后视为使用一张你本阶段未以此法使用过的单目标普通锦囊牌。",
+	["zufenshi"] = "纷势",
+	[":zufenshi"] = "宗族技，每回合限一次，若有同族角色手牌等于势力数，你的锦囊牌可额外结算一次。",
+	["zufuyao0"] = "扶摇：请视为使用【%src】",
+
+}
 
 
 

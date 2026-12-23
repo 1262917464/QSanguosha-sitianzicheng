@@ -778,9 +778,9 @@ function SmartAI:adjustUsePriority(card,v)
 		if suits_value then continue end
 		call = sgs.ai_suit_priority[s:objectName()]
 		if type(call)=="function" then
-			suits_value = true
-			suits = call(self,card):split("|")
-		elseif type(call)=="string" then
+			call = call(self,card)
+		end
+		if type(call)=="string" then
 			suits = call:split("|")
 			suits_value = true
 		end

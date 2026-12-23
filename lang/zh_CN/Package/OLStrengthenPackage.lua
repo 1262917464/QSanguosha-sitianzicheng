@@ -661,7 +661,7 @@ return {
 	["~oljie_zhangsong"] = "在下真是庄松啊...！",
 
 	["oljie_xinxianying"] = "界辛宪英[OL]",
-	["#oljie_xinxianying"] = "",
+	--["#oljie_xinxianying"] = "",
 	["illustrator:oljie_xinxianying"] = "",
 	["oljiecaishi"] = "才识",
 	[":oljiecaishi"] = "当你每轮首次使用一种类型的牌后，你本轮手牌上限+1。然后若你的手牌上限为全场最大，你可令一名角色回复1点体力，然后此技能本回合失效。",
@@ -672,7 +672,7 @@ return {
 	["oljiezhongjian:1"] = "忠鉴：你可以弃置%src一张牌，否则你摸一张牌",
 
 	["oljie_caojie"] = "界曹节[OL]",
-	["#oljie_caojie"] = "",
+	--["#oljie_caojie"] = "",
 	["illustrator:oljie_caojie"] = "",
 	["oljieshouxi"] = "守玺",
 	[":oljieshouxi"] = "每回合限一次，当你成为伤害牌的目标后，你可弃置包含伤害牌的任意张牌，对使用者造成1点伤害。然后若此牌未对你造成伤害，你摸牌至手牌上限。",
@@ -687,7 +687,7 @@ return {
 	["~oljie_caojie"] = "父子溘然，此为天罚...",
 
 	["oljie_caoxiu"] = "界曹休[OL]",
-	["#oljie_caoxiu"] = "",
+	--["#oljie_caoxiu"] = "",
 	["illustrator:oljie_caoxiu"] = "",
 	["oljieqianju"] = "千驹",
 	[":oljieqianju"] = "锁定技，你每损失1点体力，你计算与其他角色的距离便-1。出牌阶段开始时，若全场角色均在你的攻击范围内，你本回合使用【杀】的次数+1，并获得一张攻击范围X的武器牌（X为你已损失体力值且每个范围限一次）。",
@@ -696,9 +696,9 @@ return {
 	["olqingxi:1"] = "令所有目标弃置你攻击范围张牌",
 	["olqingxi:2"] = "此【杀】伤害+1",
 
-	["oljie_qiancong"] = "界全琮[OL]",
-	["#oljie_qiancong"] = "",
-	["illustrator:oljie_qiancong"] = "",
+	["oljie_quancong"] = "界全琮[OL]",
+	--["#oljie_quancong"] = "",
+	["illustrator:oljie_quancong"] = "",
 	["olzhenshan"] = "赈赡",
 	[":olzhenshan"] = "每回合限一次，当你需要使用或打出基本牌时，你可以与手牌数小于你的一名角色交换手牌，视为使用或打出之，然后可以发动一次“邀名”。",
 	["olyaoming"] = "邀名",

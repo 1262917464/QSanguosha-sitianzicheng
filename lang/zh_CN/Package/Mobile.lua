@@ -680,6 +680,7 @@ return {
 	["mou_beifa"] = "北伐",
 	[":&mou_beifa"] = "只能对谋姜维或自己使用牌",
 	["mobilemoutiaoxin0"] = "挑衅：请对%src使用一张【杀】，否则交给其一张牌",
+	["mobilemoutiaoxin1"] = "挑衅：请选择一张牌交给%src",
 	["mobilemouzhiji0"] = "志继：请选择令任意名角色获得“北伐”标记",
 	["$mobilemoutiaoxin1"] = "汝等小儿，还不快跨马来战！",
 	["$mobilemoutiaoxin2"] = "哼！既匹夫不战，不如归耕陇亩！",
