@@ -1,0 +1,1152 @@
+-- 司天紫成·注略篇 牌堆扩展
+-- 依据：司天紫成mod_docs/牌堆文档.docx 与 牌堆整理.xlsx（注略篇）
+
+local sitianzicheng = sgs.Package("sitianzicheng", sgs.Package_CardPack)
+
+----------------------------------------------------------------------
+-- 本地工具
+----------------------------------------------------------------------
+
+local function to_data(v)
+    if type(v) == "boolean" then
+        return sgs.QVariant(v)
+    end
+    local data = sgs.QVariant()
+    if type(v) == "table" then
+        data:setStringList(v)
+    else
+        data:setValue(v or "")
+    end
+    return data
+end
+
+local function make_dummy()
+    local dc = sgs.Sanguosha:cloneCard("slash", sgs.Card_SuitToBeDecided, 0)
+    if dc then
+        dc:deleteLater()
+    end
+    return dc
+end
+
+local function add_skill(skill)
+    if not sgs.Sanguosha:getSkill(skill:objectName()) then
+        local skills = sgs.SkillList()
+        skills:append(skill)
+        sgs.Sanguosha:addSkills(skills)
+    end
+end
+
+local function add_card(proto, suit, number, is_gift)
+    local c = proto:clone(suit, number)
+    if not c then return nil end
+    if is_gift then
+        c:setGift(true)
+        c:addCharTag("present_card")
+    end
+    c:setParent(sitianzicheng)
+    return c
+end
+
+local function add_engine_clone(engine_name, suit, number, object_name)
+    local c = sgs.Sanguosha:cloneCard(engine_name, suit, number)
+    if not c then return nil end
+    if object_name then
+        c:setObjectName(object_name)
+    end
+    c:setParent(sitianzicheng)
+    return c
+end
+
+local function has_any_equip_area(player)
+    for i = 0, 4 do
+        if player:hasEquipArea(i) then return true end
+    end
+    return false
+end
+
+local function reset_general(room, player)
+    if player:isChained() then
+        room:setPlayerChained(player, false)
+    end
+    if not player:faceUp() then
+        player:turnOver()
+    end
+end
+
+local equip_keys = {
+    "stzc_equip_area_0",
+    "stzc_equip_area_1",
+    "stzc_equip_area_2",
+    "stzc_equip_area_3",
+    "stzc_equip_area_4",
+}
+
+local function key_to_area(key)
+    for idx, k in ipairs(equip_keys) do
+        if k == key then return idx - 1 end
+    end
+    return -1
+end
+
+----------------------------------------------------------------------
+-- 赠予（新概念）
+----------------------------------------------------------------------
+
+local zhengyu_card = sgs.CreateSkillCard({
+    name = "stzc_zhengyuCard",
+    will_throw = false,
+    handling_method = sgs.Card_MethodNone,
+    filter = function(self, targets, to_select, source)
+        if #targets > 0 or to_select == source then return false end
+        for _, id in sgs.qlist(self:getSubcards()) do
+            local c = sgs.Sanguosha:getCard(id)
+            if c and c:isKindOf("EquipCard") then
+                local loc = c:getRealCard():toEquipCard():location()
+                if not to_select:hasEquipArea(loc) then return false end
+            end
+        end
+        return true
+    end,
+    on_use = function(self, room, source, targets)
+        local to = targets[1]
+        if not to then return end
+        local id = self:getSubcards():first()
+        local c = sgs.Sanguosha:getCard(id)
+        if not c then return end
+        local reason = sgs.CardMoveReason(sgs.CardMoveReason_S_REASON_RECYCLE,
+            source:objectName(), to:objectName(), "stzc_zhengyu", "")
+        local moves = sgs.CardsMoveList()
+        if c:isKindOf("EquipCard") then
+            local loc = c:getRealCard():toEquipCard():location()
+            local old = to:getEquip(loc)
+            if old then
+                moves:append(sgs.CardsMoveStruct(old:getId(), nil, sgs.Player_DiscardPile, reason))
+            end
+            moves:append(sgs.CardsMoveStruct(id, to, sgs.Player_PlaceEquip, reason))
+        else
+            moves:append(sgs.CardsMoveStruct(id, to, sgs.Player_PlaceHand, reason))
+        end
+        room:moveCardsAtomic(moves, true)
+        if c:objectName() == "stzc_li" and source:isAlive() then
+            if room:askForChoice(source, "stzc_li_gift", "stzc_li_gift_draw+cancel") == "stzc_li_gift_draw" then
+                source:drawCards(1, "stzc_li_gift")
+            end
+        end
+    end,
+})
+
+local zhengyu_skill = sgs.CreateOneCardViewAsSkill({
+    name = "stzc_zhengyu",
+    filter_pattern = ".|.|.|hand",
+    view_filter = function(self, to_select)
+        return to_select:isGift() and not to_select:isEquipped()
+    end,
+    view_as = function(self, card)
+        if not card:isGift() then return nil end
+        local sc = zhengyu_card:clone()
+        sc:addSubcard(card)
+        return sc
+    end,
+})
+
+local zhengyu_trigger = sgs.CreateTriggerSkill({
+    name = "stzc_zhengyu_trigger",
+    frequency = sgs.Skill_Compulsory,
+    events = {sgs.EventPhaseProceeding, sgs.CardsMoveOneTime, sgs.EventPhaseEnd},
+    global = true,
+    can_trigger = function(self, target)
+        return target and target:isAlive()
+    end,
+    on_trigger = function(self, event, player, data, room)
+        if event == sgs.EventPhaseProceeding then
+            if player:getPhase() ~= sgs.Player_Play then return false end
+            for _, c in sgs.qlist(player:getHandcards()) do
+                if c:isGift() and not player:hasSkill("stzc_zhengyu", true) then
+                    room:attachSkillToPlayer(player, "stzc_zhengyu")
+                    break
+                end
+            end
+        elseif event == sgs.CardsMoveOneTime then
+            if player:getPhase() ~= sgs.Player_Play then return false end
+            local move = data:toMoveOneTime()
+            if move.to_place == sgs.Player_PlaceHand and move.to
+                and move.to:objectName() == player:objectName()
+                and not player:hasSkill("stzc_zhengyu", true) then
+                for _, id in sgs.qlist(move.card_ids) do
+                    if player:handCards():contains(id) then
+                        local c = sgs.Sanguosha:getCard(id)
+                        if c and c:isGift() then
+                            room:attachSkillToPlayer(player, "stzc_zhengyu")
+                            break
+                        end
+                    end
+                end
+            end
+        elseif event == sgs.EventPhaseEnd then
+            if player:getPhase() == sgs.Player_Play and player:hasSkill("stzc_zhengyu", true) then
+                room:detachSkillFromPlayer(player, "stzc_zhengyu", true, true)
+            end
+        end
+        return false
+    end,
+})
+
+----------------------------------------------------------------------
+-- 卡牌效果触发的全局技能
+----------------------------------------------------------------------
+
+-- 幻【杀】
+local huan_trigger = sgs.CreateTriggerSkill({
+    name = "stzc_huan_slash_skill",
+    frequency = sgs.Skill_NotFrequent,
+    events = {sgs.DamageInflicted},
+    global = true,
+    can_trigger = function(self, target)
+        return target and target:isAlive()
+    end,
+    on_trigger = function(self, event, player, data, room)
+        local damage = data:toDamage()
+        if not damage.card or damage.card:objectName() ~= "stzc_huan_slash" then return false end
+        if not damage.from or not damage.from:isAlive() then return false end
+        if player:objectName() ~= damage.from:objectName() then return false end
+        if not damage.to or damage.to:getCardCount(true, true) < 1 then return false end
+        if not room:askForSkillInvoke(player, self:objectName(), data) then return false end
+        local dc = make_dummy()
+        local n = math.min(2, damage.to:getCardCount(true, true))
+        for i = 1, n do
+            local id = room:askForCardChosen(damage.from, damage.to, "hej", self:objectName(),
+                false, sgs.Card_MethodDiscard, dc:getSubcards())
+            if id < 0 then break end
+            dc:addSubcard(id)
+        end
+        if dc:subcardsLength() > 0 then
+            room:throwCard(dc, self:objectName(), damage.to, damage.from)
+        end
+        return true
+    end,
+})
+
+-- 影【杀】
+local ying_trigger = sgs.CreateTriggerSkill({
+    name = "stzc_ying_slash_skill",
+    frequency = sgs.Skill_Compulsory,
+    events = {sgs.Predamage},
+    global = true,
+    can_trigger = function(self, target)
+        return target and target:isAlive()
+    end,
+    on_trigger = function(self, event, player, data, room)
+        local damage = data:toDamage()
+        if not damage.card or damage.card:objectName() ~= "stzc_ying_slash" then return false end
+        if not damage.to or not damage.to:isAlive() then return false end
+        local actor = damage.from or damage.to
+        if not actor or player:objectName() ~= actor:objectName() then return false end
+        room:loseHp(damage.to, damage.damage, true, damage.from, self:objectName())
+        return true
+    end,
+})
+
+-- 草【闪】
+local cao_trigger = sgs.CreateTriggerSkill({
+    name = "stzc_cao_jink_skill",
+    frequency = sgs.Skill_NotFrequent,
+    events = {sgs.CardOffset},
+    global = true,
+    can_trigger = function(self, target)
+        return target and target:isAlive()
+    end,
+    on_trigger = function(self, event, player, data, room)
+        local effect = data:toCardEffect()
+        if not effect.offset_card or effect.offset_card:objectName() ~= "stzc_cao_jink" then return false end
+        local c = effect.card
+        if not c or not effect.to or effect.to:isDead() then return false end
+        local ok = (c:isKindOf("Slash") and not c:isKindOf("NatureSlash")) or c:isNDTrick()
+        if not ok then return false end
+        if player:objectName() ~= effect.to:objectName() then return false end
+        if c:getEffectiveId() < 0 then return false end
+        if room:getCardOwner(c:getEffectiveId()) ~= nil then return false end
+        if not room:askForSkillInvoke(effect.to, self:objectName(), data) then return false end
+        effect.to:obtainCard(c)
+        return false
+    end,
+})
+
+-- 反客为主
+local fanke_trigger = sgs.CreateTriggerSkill({
+    name = "stzc_fanke_skill",
+    frequency = sgs.Skill_Compulsory,
+    events = {sgs.TargetSpecified},
+    global = true,
+    can_trigger = function(self, target)
+        return target and target:isAlive()
+    end,
+    on_trigger = function(self, event, player, data, room)
+        local use = data:toCardUse()
+        local c = use.card
+        if not c or c:hasFlag("stzc_fanke_done") then return false end
+        if not use.from or use.to:length() ~= 1 then return false end
+        if player:objectName() ~= use.from:objectName() then return false end
+        local is_normal_slash = c:isKindOf("Slash") and not c:isKindOf("NatureSlash")
+        if not (is_normal_slash or c:isNDTrick()) then return false end
+        local target = use.to:first()
+        if target == use.from then return false end
+        for _, p in sgs.qlist(room:getAlivePlayers()) do
+            local fc
+            for _, h in sgs.qlist(p:getHandcards()) do
+                if h:objectName() == "stzc_fanke" then
+                    fc = h
+                    break
+                end
+            end
+            if fc then
+                if room:askForChoice(p, "stzc_fanke", "stzc_fanke_use+cancel", to_data(use.from)) == "stzc_fanke_use" then
+                    room:throwCard(fc, "stzc_fanke", p)
+                    local old_from = use.from
+                    use.from = target
+                    local tos = sgs.SPlayerList()
+                    tos:append(old_from)
+                    use.to = tos
+                    room:setCardFlag(c, "stzc_fanke_done")
+                    data:setValue(use)
+                    break
+                end
+            end
+        end
+        return false
+    end,
+})
+
+----------------------------------------------------------------------
+-- 装备技能
+----------------------------------------------------------------------
+
+-- 倚天剑
+local yitian_skill = sgs.CreateTriggerSkill({
+    name = "stzc_yitianjian",
+    frequency = sgs.Skill_NotFrequent,
+    events = {sgs.Damage},
+    global = true,
+    can_trigger = function(self, target)
+        return target and target:isAlive() and target:hasWeapon("stzc_yitianjian")
+    end,
+    on_trigger = function(self, event, player, data, room)
+        local damage = data:toDamage()
+        if not damage.card or not damage.card:isKindOf("Slash") then return false end
+        if not damage.from or damage.from:objectName() ~= player:objectName() then return false end
+        if not damage.to or not damage.to:isAlive() then return false end
+        if player:isKongcheng() then return false end
+        local card = room:askForCard(player, ".|.|.|hand", "stzc_yitian_discard", data, sgs.Card_MethodDiscard)
+        if not card then return false end
+        room:throwCard(card, self:objectName(), player)
+        local choices = {}
+        if player:isWounded() then table.insert(choices, "stzc_yitian_heal") end
+        local tos = sgs.SPlayerList()
+        if damage.to:isAlive() then
+            for _, p in sgs.qlist(room:getAlivePlayers()) do
+                if p:objectName() ~= damage.to:objectName() and damage.to:distanceTo(p) <= 1 then
+                    tos:append(p)
+                end
+            end
+        end
+        if not tos:isEmpty() then table.insert(choices, "stzc_yitian_damage") end
+        if #choices == 0 then return false end
+        local choice = choices[1]
+        if #choices > 1 then
+            choice = room:askForChoice(player, self:objectName(), table.concat(choices, "+"))
+        end
+        if choice == "stzc_yitian_heal" then
+            room:recover(player, sgs.RecoverStruct(player, player:getWeapon(), 1))
+        elseif choice == "stzc_yitian_damage" then
+            local target = room:askForPlayerChosen(player, tos, self:objectName(), "stzc_yitian_choose", false, true)
+            if target then
+                room:damage(sgs.DamageStruct(self:objectName(), player, target, 1, sgs.DamageStruct_Normal))
+            end
+        end
+        return false
+    end,
+})
+
+-- 银月枪
+local yinyue_skill = sgs.CreateTriggerSkill({
+    name = "stzc_yinyueqiang",
+    frequency = sgs.Skill_NotFrequent,
+    events = {sgs.CardsMoveOneTime},
+    global = true,
+    can_trigger = function(self, target)
+        return target and target:isAlive()
+    end,
+    on_trigger = function(self, event, player, data, room)
+        local move = data:toMoveOneTime()
+        if not move.from or move.from:objectName() ~= player:objectName() then return false end
+        if player:getPhase() ~= sgs.Player_NotActive then return false end
+        local lost = move.from_places:contains(sgs.Player_PlaceHand)
+            or move.from_places:contains(sgs.Player_PlaceEquip)
+            or move.from_places:contains(sgs.Player_PlaceJudge)
+        if not lost then return false end
+        if not player:hasWeapon("stzc_yinyueqiang") then
+            local had_weapon = false
+            for _, id in sgs.qlist(move.card_ids) do
+                local ec = sgs.Sanguosha:getEngineCard(id)
+                if ec and ec:objectName() == "stzc_yinyueqiang" then
+                    had_weapon = true
+                    break
+                end
+            end
+            if not had_weapon then return false end
+        end
+        if player:getMark("stzc_yinyue-Clear") > 0 then return false end
+        if not room:askForSkillInvoke(player, self:objectName(), data) then return false end
+        room:addPlayerMark(player, "stzc_yinyue-Clear", 1)
+        local slash = room:askForCard(player, "slash", "stzc_yinyue_use", data, sgs.Card_MethodNone)
+        if not slash then return false end
+        local tos = sgs.SPlayerList()
+        for _, p in sgs.qlist(room:getOtherPlayers(player)) do
+            tos:append(p)
+        end
+        if tos:isEmpty() then return false end
+        local to = room:askForPlayerChosen(player, tos, self:objectName(), "stzc_yinyue_target", true, true)
+        if to and player:canSlash(to, slash, false) then
+            room:useCard(sgs.CardUseStruct(slash, player, to))
+        end
+        return false
+    end,
+})
+
+-- 太平要术
+local taiping_skill = sgs.CreateTriggerSkill({
+    name = "stzc_taiping",
+    frequency = sgs.Skill_Compulsory,
+    events = {sgs.DamageInflicted},
+    global = true,
+    can_trigger = function(self, target)
+        return target and target:isAlive() and target:hasArmorEffect("stzc_taiping")
+    end,
+    on_trigger = function(self, event, player, data, room)
+        local damage = data:toDamage()
+        if damage.to and damage.to:objectName() == player:objectName()
+            and damage.nature ~= sgs.DamageStruct_Normal then
+            room:sendCompulsoryTriggerLog(player, self:objectName())
+            return true
+        end
+        return false
+    end,
+})
+
+local taiping_max = sgs.CreateMaxCardsSkill({
+    name = "stzc_taiping_max",
+    extra_func = function(self, target)
+        if target and target:hasArmorEffect("stzc_taiping") then return 1 end
+        return 0
+    end,
+})
+add_skill(taiping_max)
+
+-- 护心镜
+local huxin_skill = sgs.CreateTriggerSkill({
+    name = "stzc_huxinjing",
+    frequency = sgs.Skill_NotFrequent,
+    events = {sgs.DamageInflicted},
+    global = true,
+    can_trigger = function(self, target)
+        return target and target:isAlive() and target:hasArmorEffect("stzc_huxinjing")
+    end,
+    on_trigger = function(self, event, player, data, room)
+        local damage = data:toDamage()
+        if not damage.to or damage.to:objectName() ~= player:objectName() then return false end
+        if damage.damage < player:getHp() + player:getHujia() then return false end
+        local armor = player:getArmor()
+        if not armor then return false end
+        if room:askForSkillInvoke(player, self:objectName(), data) then
+            room:throwCard(armor, self:objectName(), player)
+            return true
+        end
+        return false
+    end,
+})
+
+-- 女装
+local nvzhuang_skill = sgs.CreateTriggerSkill({
+    name = "stzc_nvzhuang",
+    frequency = sgs.Skill_Compulsory,
+    events = {sgs.TargetConfirmed, sgs.DamageForseen},
+    global = true,
+    can_trigger = function(self, target)
+        return target and target:isAlive() and target:hasArmorEffect("stzc_nvzhuang")
+    end,
+    on_trigger = function(self, event, player, data, room)
+        if event == sgs.TargetConfirmed then
+            local use = data:toCardUse()
+            if use.card:isKindOf("Slash") and use.to:contains(player) and player:isMale() then
+                room:sendCompulsoryTriggerLog(player, self:objectName())
+                local judge = sgs.JudgeStruct()
+                judge.pattern = ".|black"
+                judge.good = false
+                judge.negative = true
+                judge.reason = self:objectName()
+                judge.who = player
+                room:judge(judge)
+                if judge:isBad() then
+                    room:setCardFlag(use.card, "stzc_nvzhuang_debuff")
+                end
+            end
+        elseif event == sgs.DamageForseen then
+            local damage = data:toDamage()
+            if damage.card and damage.card:hasFlag("stzc_nvzhuang_debuff") then
+                player:damageRevises(data, 1)
+            end
+        end
+        return false
+    end,
+})
+
+-- 玉玺
+local yuxi_skill = sgs.CreateTriggerSkill({
+    name = "stzc_yuxi",
+    frequency = sgs.Skill_Compulsory,
+    events = {sgs.EventPhaseStart},
+    global = true,
+    can_trigger = function(self, target)
+        return target and target:isAlive() and target:hasTreasure("stzc_yuxi")
+    end,
+    on_trigger = function(self, event, player, data, room)
+        if player:getPhase() == sgs.Player_Start then
+            room:sendCompulsoryTriggerLog(player, self:objectName())
+            player:drawCards(1, self:objectName())
+        end
+        return false
+    end,
+})
+
+local function get_lord_skills(player)
+    local names = {}
+    local gens = {player:getGeneral(), player:getGeneral2()}
+    for _, gen in ipairs(gens) do
+        if gen then
+            for _, skill in sgs.list(gen:getVisibleSkillList()) do
+                if skill:isLordSkill() and not table.contains(names, skill:objectName()) then
+                    table.insert(names, skill:objectName())
+                end
+            end
+        end
+    end
+    return names
+end
+
+local function grant_yuxi_lord_skills(room, player)
+    local granted = {}
+    for _, name in ipairs(get_lord_skills(player)) do
+        if not player:hasLordSkill(name, true) then
+            room:detachSkillFromPlayer(player, name, false, false, false)
+            room:acquireSkill(player, name)
+            table.insert(granted, name)
+        end
+    end
+    player:setTag("stzc_yuxi_lord", to_data(table.concat(granted, "|")))
+end
+
+local function revoke_yuxi_lord_skills(room, player)
+    local tag = player:getTag("stzc_yuxi_lord")
+    if tag then
+        local s = tag:toString()
+        if s and s ~= "" then
+            for _, name in ipairs(s:split("|")) do
+                if name ~= "" then
+                    room:detachSkillFromPlayer(player, name, false, false, false)
+                end
+            end
+        end
+    end
+    player:setTag("stzc_yuxi_lord", to_data(""))
+end
+
+-- 驽马（距离技）
+local numa_skill = sgs.CreateDistanceSkill({
+    name = "stzc_numa_skill",
+    fixed_func = function(self, from, to)
+        if from ~= to and to:hasOffensiveHorse("stzc_numa") then
+            return 1
+        end
+        return -1
+    end,
+})
+
+----------------------------------------------------------------------
+-- 基本牌
+----------------------------------------------------------------------
+
+-- 【梨】
+local li = sgs.CreateBasicCard({
+    name = "stzc_li",
+    class_name = "Peach",
+    subtype = "BasicCard",
+    target_fixed = true,
+    can_recast = false,
+    available = function(self, player)
+        local dying = player:getRoom():getCurrentDyingPlayer()
+        return dying ~= nil and dying:isAlive() and dying ~= player
+    end,
+    on_effect = function(self, effect)
+        local room = effect.to:getRoom()
+        room:recover(effect.to, sgs.RecoverStruct(effect.from, self, 1))
+    end,
+})
+
+-- 幻【杀】
+add_engine_clone("slash", sgs.Card_Heart, 10, "stzc_huan_slash")
+add_engine_clone("slash", sgs.Card_Diamond, 7, "stzc_huan_slash")
+add_engine_clone("slash", sgs.Card_Diamond, 8, "stzc_huan_slash")
+add_engine_clone("slash", sgs.Card_Diamond, 9, "stzc_huan_slash")
+add_engine_clone("slash", sgs.Card_Diamond, 10, "stzc_huan_slash")
+
+-- 影【杀】
+add_engine_clone("slash", sgs.Card_Club, 6, "stzc_ying_slash")
+add_engine_clone("slash", sgs.Card_Spade, 7, "stzc_ying_slash")
+add_engine_clone("slash", sgs.Card_Club, 8, "stzc_ying_slash")
+add_engine_clone("slash", sgs.Card_Spade, 8, "stzc_ying_slash")
+add_engine_clone("slash", sgs.Card_Club, 9, "stzc_ying_slash")
+add_engine_clone("slash", sgs.Card_Spade, 9, "stzc_ying_slash")
+add_engine_clone("slash", sgs.Card_Club, 10, "stzc_ying_slash")
+add_engine_clone("slash", sgs.Card_Spade, 10, "stzc_ying_slash")
+add_engine_clone("slash", sgs.Card_Club, 11, "stzc_ying_slash")
+
+-- 草【闪】
+add_engine_clone("jink", sgs.Card_Diamond, 2, "stzc_cao_jink")
+add_engine_clone("jink", sgs.Card_Diamond, 3, "stzc_cao_jink")
+add_engine_clone("jink", sgs.Card_Diamond, 4, "stzc_cao_jink")
+add_engine_clone("jink", sgs.Card_Diamond, 6, "stzc_cao_jink")
+add_engine_clone("jink", sgs.Card_Heart, 11, "stzc_cao_jink")
+add_engine_clone("jink", sgs.Card_Diamond, 11, "stzc_cao_jink")
+add_engine_clone("jink", sgs.Card_Heart, 13, "stzc_cao_jink")
+
+-- 梨
+add_card(li, sgs.Card_Spade, 2, true)
+add_card(li, sgs.Card_Spade, 5, true)
+add_card(li, sgs.Card_Spade, 6, true)
+
+----------------------------------------------------------------------
+-- 锦囊牌
+----------------------------------------------------------------------
+
+-- 【舌战】
+local shezhan = sgs.CreateTrickCard({
+    name = "stzc_shezhan",
+    class_name = "StzcShezhan",
+    subclass = sgs.LuaTrickCard_TypeSingleTargetTrick,
+    target_fixed = false,
+    can_recast = false,
+    is_cancelable = true,
+    available = function(self, player)
+        if player:getHandcardNum() < 1 then return false end
+        for _, to in sgs.list(player:getAliveSiblings()) do
+            if to ~= player and to:getHandcardNum() > 0 and not player:isProhibited(to, self) then
+                return self:cardIsAvailable(player)
+            end
+        end
+        return false
+    end,
+    filter = function(self, targets, to_select, source)
+        return #targets < 1 and to_select ~= source and source:getHandcardNum() > 0
+            and to_select:getHandcardNum() > 0
+            and not source:isProhibited(to_select, self)
+    end,
+    on_effect = function(self, effect)
+        local room = effect.to:getRoom()
+        local from = effect.from
+        local to = effect.to
+        if from and from:isAlive() and to:isAlive() and from:canPindian(to) then
+            if from:pindian(to, self:objectName()) then
+                room:loseHp(to, 1, true, from, self:objectName())
+            end
+        end
+    end,
+})
+add_card(shezhan, sgs.Card_Heart, 1, false)
+add_card(shezhan, sgs.Card_Diamond, 1, false)
+
+-- 【刮骨疗毒】
+local guagu = sgs.CreateTrickCard({
+    name = "stzc_guagu",
+    class_name = "StzcGuagu",
+    subclass = sgs.LuaTrickCard_TypeSingleTargetTrick,
+    target_fixed = false,
+    can_recast = false,
+    is_cancelable = true,
+    available = function(self, player)
+        for _, to in sgs.list(player:getAliveSiblings(true)) do
+            if not player:isProhibited(to, self) then
+                return self:cardIsAvailable(player)
+            end
+        end
+        return false
+    end,
+    filter = function(self, targets, to_select, source)
+        return #targets < 1 and not source:isProhibited(to_select, self)
+    end,
+    on_effect = function(self, effect)
+        local room = effect.to:getRoom()
+        local from = effect.from
+        local to = effect.to
+        local beishui = false
+        if from and from:isAlive() then
+            local red = room:askForCard(from, ".|red", "stzc_guagu_beishui", to_data(effect), sgs.Card_MethodDiscard)
+            if red then
+                room:throwCard(red, self:objectName(), from)
+                beishui = true
+            end
+        end
+        if beishui then
+            if to:isAlive() then
+                room:recover(to, sgs.RecoverStruct(from, self, 1))
+            end
+            if to:isAlive() then
+                reset_general(room, to)
+                room:askForDiscard(to, self:objectName(), 99, 0, true, true, "stzc_guagu_discard")
+            end
+        else
+            local choice = room:askForChoice(to, self:objectName(), "stzc_guagu_heal+stzc_guagu_reset")
+            if choice == "stzc_guagu_heal" then
+                if to:isAlive() then
+                    room:recover(to, sgs.RecoverStruct(from, self, 1))
+                end
+            else
+                if to:isAlive() then
+                    reset_general(room, to)
+                    room:askForDiscard(to, self:objectName(), 99, 0, true, true, "stzc_guagu_discard")
+                end
+            end
+        end
+    end,
+})
+add_card(guagu, sgs.Card_Heart, 6, false)
+add_card(guagu, sgs.Card_Heart, 7, false)
+add_card(guagu, sgs.Card_Heart, 8, false)
+
+-- 【固若金汤】
+local guruo = sgs.CreateTrickCard({
+    name = "stzc_guruo",
+    class_name = "StzcGuruo",
+    subclass = sgs.LuaTrickCard_TypeSingleTargetTrick,
+    target_fixed = false,
+    can_recast = false,
+    is_cancelable = true,
+    available = function(self, player)
+        for _, to in sgs.list(player:getAliveSiblings(true)) do
+            if not player:isProhibited(to, self) then
+                return self:cardIsAvailable(player)
+            end
+        end
+        return false
+    end,
+    filter = function(self, targets, to_select, source)
+        return #targets < 1 and not source:isProhibited(to_select, self)
+    end,
+    on_effect = function(self, effect)
+        local room = effect.to:getRoom()
+        local to = effect.to
+        local disabled = {}
+        for i = 0, 4 do
+            if not to:hasEquipArea(i) then table.insert(disabled, i) end
+        end
+        if #disabled == 0 then
+            to:gainHujia(1)
+        else
+            local area = disabled[1]
+            if #disabled > 1 then
+                local choices = {}
+                for _, i in ipairs(disabled) do
+                    table.insert(choices, equip_keys[i + 1])
+                end
+                local choice = room:askForChoice(to, self:objectName(), table.concat(choices, "+"))
+                area = key_to_area(choice)
+                if area < 0 then area = disabled[1] end
+            end
+            to:obtainEquipArea(area)
+        end
+    end,
+})
+add_card(guruo, sgs.Card_Heart, 2, false)
+add_card(guruo, sgs.Card_Heart, 4, false)
+add_card(guruo, sgs.Card_Heart, 12, false)
+add_card(guruo, sgs.Card_Diamond, 13, false)
+
+-- 【斩草除根】
+local zhancao = sgs.CreateTrickCard({
+    name = "stzc_zhancao",
+    class_name = "StzcZhancao",
+    subclass = sgs.LuaTrickCard_TypeSingleTargetTrick,
+    target_fixed = false,
+    can_recast = false,
+    is_cancelable = true,
+    available = function(self, player)
+        for _, to in sgs.list(player:getAliveSiblings()) do
+            if to ~= player and player:distanceTo(to) == 1
+                and has_any_equip_area(to)
+                and not player:isProhibited(to, self) then
+                return self:cardIsAvailable(player)
+            end
+        end
+        return false
+    end,
+    filter = function(self, targets, to_select, source)
+        return #targets < 1 and to_select ~= source
+            and source:distanceTo(to_select) == 1
+            and has_any_equip_area(to_select)
+            and not source:isProhibited(to_select, self)
+    end,
+    on_effect = function(self, effect)
+        local room = effect.to:getRoom()
+        local from = effect.from
+        local to = effect.to
+        local active = {}
+        for i = 0, 4 do
+            if to:hasEquipArea(i) then table.insert(active, i) end
+        end
+        if #active == 0 then return end
+        local area = active[1]
+        if #active > 1 then
+            local choices = {}
+            for _, i in ipairs(active) do
+                table.insert(choices, equip_keys[i + 1])
+            end
+            local choice = room:askForChoice(from, self:objectName(), table.concat(choices, "+"))
+            area = key_to_area(choice)
+            if area < 0 then area = active[1] end
+        end
+        if to:isAlive() then
+            to:throwEquipArea(area)
+        end
+    end,
+})
+add_card(zhancao, sgs.Card_Club, 3, false)
+add_card(zhancao, sgs.Card_Club, 4, false)
+add_card(zhancao, sgs.Card_Club, 12, false)
+
+-- 【挟天子以令诸侯】
+local xietianzi = sgs.CreateTrickCard({
+    name = "stzc_xietianzi",
+    class_name = "StzcXietianzi",
+    subclass = sgs.LuaTrickCard_TypeSingleTargetTrick,
+    target_fixed = false,
+    can_recast = false,
+    is_cancelable = true,
+    available = function(self, player)
+        for _, to in sgs.list(player:getAliveSiblings(true)) do
+            if not player:isProhibited(to, self) then
+                return self:cardIsAvailable(player)
+            end
+        end
+        return false
+    end,
+    filter = function(self, targets, to_select, source)
+        return #targets < 1 and not source:isProhibited(to_select, self)
+    end,
+    on_effect = function(self, effect)
+        local room = effect.to:getRoom()
+        local from = effect.from
+        local to = effect.to
+        local done = false
+        for _, p in sgs.qlist(room:getAlivePlayers()) do
+            if p:isLord() or p:hasTreasure("stzc_yuxi") then
+                if p:isAlive() and not p:isNude() then
+                    if room:askForDiscard(p, self:objectName(), 1, 1, true, true,
+                        "stzc_xietianzi_discard", ".", self:objectName()) then
+                        if to:isAlive() then
+                            to:turnOver()
+                        end
+                        done = true
+                        break
+                    end
+                end
+            end
+        end
+        if done then return end
+        if not from or not from:isAlive() or not to:isAlive() then return end
+        local lord = room:getLord()
+        if not lord or not lord:isAlive() or lord:objectName() == from:objectName() then return end
+        if not from:canPindian(lord) then return end
+        if room:askForChoice(from, self:objectName(), "stzc_xietianzi_pindian+cancel") == "stzc_xietianzi_pindian" then
+            if from:pindian(lord, self:objectName()) then
+                if to:isAlive() then
+                    to:turnOver()
+                end
+            end
+        end
+    end,
+})
+add_card(xietianzi, sgs.Card_Spade, 3, false)
+add_card(xietianzi, sgs.Card_Spade, 4, false)
+add_card(xietianzi, sgs.Card_Spade, 12, false)
+
+-- 【水淹七军】
+local shuiyan = sgs.CreateTrickCard({
+    name = "stzc_shuiyan",
+    class_name = "StzcShuiyan",
+    subclass = sgs.LuaTrickCard_TypeAOE,
+    target_fixed = true,
+    can_recast = false,
+    is_cancelable = true,
+    on_effect = function(self, effect)
+        local room = effect.to:getRoom()
+        local from = effect.from
+        local to = effect.to
+        local equips = to:getEquips()
+        if equips:length() > 0 then
+            local choice = room:askForChoice(to, self:objectName(), "stzc_shuiyan_discard+stzc_shuiyan_losehp")
+            if choice == "stzc_shuiyan_discard" then
+                local dc = make_dummy()
+                for _, c in sgs.qlist(equips) do
+                    dc:addSubcard(c:getId())
+                end
+                if dc:subcardsLength() > 0 then
+                    room:throwCard(dc, self:objectName(), to, from)
+                end
+                return
+            end
+        end
+        room:loseHp(to, 1, true, from, self:objectName())
+    end,
+})
+add_card(shuiyan, sgs.Card_Club, 7, false)
+
+-- 【反客为主】
+local fanke = sgs.CreateTrickCard({
+    name = "stzc_fanke",
+    class_name = "StzcFanke",
+    subclass = sgs.LuaTrickCard_TypeNormal,
+    target_fixed = true,
+    can_recast = false,
+    is_cancelable = false,
+    available = function(self, player)
+        return false
+    end,
+})
+add_card(fanke, sgs.Card_Spade, 11, false)
+add_card(fanke, sgs.Card_Spade, 13, false)
+
+----------------------------------------------------------------------
+-- 装备牌
+----------------------------------------------------------------------
+
+-- 【倚天剑】
+local yitianjian = sgs.CreateWeapon({
+    name = "stzc_yitianjian",
+    class_name = "StzcYitianjian",
+    range = 2,
+    equip_skill = yitian_skill,
+    on_install = function(self, player)
+        player:getRoom():acquireSkill(player, yitian_skill, true, true, false)
+    end,
+    on_uninstall = function(self, player)
+        player:getRoom():detachSkillFromPlayer(player, "stzc_yitianjian", true, true)
+    end,
+})
+add_card(yitianjian, sgs.Card_Club, 5, false)
+
+-- 【银月枪】
+local yinyueqiang = sgs.CreateWeapon({
+    name = "stzc_yinyueqiang",
+    class_name = "StzcYinyueqiang",
+    range = 3,
+    equip_skill = yinyue_skill,
+    on_install = function(self, player)
+        player:getRoom():acquireSkill(player, yinyue_skill, true, true, false)
+    end,
+    on_uninstall = function(self, player)
+        player:getRoom():detachSkillFromPlayer(player, "stzc_yinyueqiang", true, true)
+    end,
+})
+add_card(yinyueqiang, sgs.Card_Diamond, 12, false)
+
+-- 【折戟】
+local zheji = sgs.CreateWeapon({
+    name = "stzc_zheji",
+    class_name = "StzcZheji",
+    range = 0,
+    is_gift = true,
+})
+add_card(zheji, sgs.Card_Club, 1, true)
+
+-- 【太平要术】
+local taiping = sgs.CreateArmor({
+    name = "stzc_taiping",
+    class_name = "StzcTaiping",
+    equip_skill = taiping_skill,
+    on_install = function(self, player)
+        local room = player:getRoom()
+        room:acquireSkill(player, taiping_skill, true, true, false)
+        room:acquireSkill(player, taiping_max, true, true, false)
+    end,
+    on_uninstall = function(self, player)
+        local room = player:getRoom()
+        room:detachSkillFromPlayer(player, "stzc_taiping", true, true)
+        room:detachSkillFromPlayer(player, "stzc_taiping_max", true, true)
+    end,
+})
+add_card(taiping, sgs.Card_Heart, 3, false)
+
+-- 【护心镜】
+local huxinjing = sgs.CreateArmor({
+    name = "stzc_huxinjing",
+    class_name = "StzcHuxinjing",
+    is_gift = true,
+    equip_skill = huxin_skill,
+    on_install = function(self, player)
+        player:getRoom():acquireSkill(player, huxin_skill, true, true, false)
+    end,
+    on_uninstall = function(self, player)
+        player:getRoom():detachSkillFromPlayer(player, "stzc_huxinjing", true, true)
+    end,
+})
+add_card(huxinjing, sgs.Card_Club, 2, true)
+
+-- 【女装】
+local nvzhuang = sgs.CreateArmor({
+    name = "stzc_nvzhuang",
+    class_name = "StzcNvzhuang",
+    is_gift = true,
+    equip_skill = nvzhuang_skill,
+    on_install = function(self, player)
+        player:getRoom():acquireSkill(player, nvzhuang_skill, true, true, false)
+    end,
+    on_uninstall = function(self, player)
+        player:getRoom():detachSkillFromPlayer(player, "stzc_nvzhuang", true, true)
+    end,
+})
+add_card(nvzhuang, sgs.Card_Heart, 9, true)
+
+-- 【驽马】
+local numa = sgs.CreateOffensiveHorse({
+    name = "stzc_numa",
+    class_name = "StzcNuma",
+    equip_skill = numa_skill,
+    is_gift = true,
+})
+add_card(numa, sgs.Card_Club, 13, true)
+
+-- 【照夜玉狮子】
+local zhaoye = sgs.CreateDefensiveHorse({
+    name = "stzc_zhaoye",
+    class_name = "StzcZhaoye",
+    correct = 1,
+})
+add_card(zhaoye, sgs.Card_Heart, 5, false)
+
+-- 【木牛流马】复用标准包的牌面行为
+add_engine_clone("wooden_ox", sgs.Card_Diamond, 5)
+
+-- 【玉玺】
+local yuxi = sgs.CreateTreasure({
+    name = "stzc_yuxi",
+    class_name = "StzcYuxi",
+    equip_skill = yuxi_skill,
+    on_install = function(self, player)
+        local room = player:getRoom()
+        room:acquireSkill(player, yuxi_skill, true, true, false)
+        grant_yuxi_lord_skills(room, player)
+    end,
+    on_uninstall = function(self, player)
+        local room = player:getRoom()
+        room:detachSkillFromPlayer(player, "stzc_yuxi", true, true)
+        revoke_yuxi_lord_skills(room, player)
+    end,
+})
+add_card(yuxi, sgs.Card_Spade, 1, false)
+
+----------------------------------------------------------------------
+-- 注册技能
+----------------------------------------------------------------------
+
+sitianzicheng:addSkills(zhengyu_skill)
+sitianzicheng:addSkills(zhengyu_trigger)
+sitianzicheng:addSkills(huan_trigger)
+sitianzicheng:addSkills(ying_trigger)
+sitianzicheng:addSkills(cao_trigger)
+sitianzicheng:addSkills(fanke_trigger)
+
+----------------------------------------------------------------------
+-- 翻译
+----------------------------------------------------------------------
+
+sgs.LoadTranslationTable({
+    ["sitianzicheng"] = "司天紫成·注略篇",
+
+    -- 基本牌
+    ["stzc_huan_slash"] = "幻杀",
+    [":stzc_huan_slash"] = "基本牌·【杀】<br/><b>效果</b>：使用幻【杀】对目标角色造成伤害时，若目标角色有牌，使用者可以防止此伤害，改为弃置目标角色的两张牌。<br/>※不属于属性杀，对装备【藤甲】的角色无效。",
+    ["stzc_huan_slash_skill"] = "幻杀",
+    ["stzc_ying_slash"] = "影杀",
+    [":stzc_ying_slash"] = "基本牌·【杀】<br/><b>效果</b>：使用影【杀】造成的伤害视为体力流失。<br/>※不属于属性杀，对装备【藤甲】的角色无效。",
+    ["stzc_cao_jink"] = "草闪",
+    [":stzc_cao_jink"] = "基本牌·【闪】<br/><b>效果</b>：若一名角色因响应一张非属性【杀】或非延时类锦囊牌的效果而使用或打出草【闪】，其可以获得被响应的牌。",
+    ["stzc_cao_jink_skill"] = "草闪",
+    ["stzc_li"] = "梨",
+    [":stzc_li"] = "基本牌<br/><b>可赠予</b><br/><b>效果</b>：你赠予【梨】后，可以摸一张牌。当一名其他角色处于濒死状态时，对该角色使用，目标角色回复1点体力。",
+    ["stzc_li_gift"] = "梨",
+    ["stzc_li_gift_draw"] = "摸一张牌",
+
+    -- 锦囊牌
+    ["stzc_shezhan"] = "舌战",
+    [":stzc_shezhan"] = "锦囊牌<br/><b>时机</b>：出牌阶段，对一名有手牌的其他角色使用<br/><b>效果</b>：你与目标角色拼点，若你赢，目标角色失去1点体力。",
+    ["stzc_guagu"] = "刮骨疗毒",
+    [":stzc_guagu"] = "锦囊牌<br/><b>时机</b>：出牌阶段，对一名角色使用<br/><b>效果</b>：目标角色选择一项：1.回复1点体力；2.重置其武将牌并弃置其场上任意张牌。<br/><b>背水</b>：你使用此牌时弃置一张红色牌，然后目标角色依次执行上述两项。",
+    ["stzc_guagu_heal"] = "回复1点体力",
+    ["stzc_guagu_reset"] = "重置武将牌并弃置任意张牌",
+    ["stzc_guagu_beishui"] = "刮骨疗毒：你可以弃置一张红色牌发动“背水”",
+    ["stzc_guagu_discard"] = "刮骨疗毒：请弃置任意张牌",
+    ["stzc_guruo"] = "固若金汤",
+    [":stzc_guruo"] = "锦囊牌<br/><b>时机</b>：出牌阶段，对一名角色使用<br/><b>效果</b>：若目标角色有已废除的装备栏，则恢复其一个装备栏；否则，其改为获得1点护甲。",
+    ["stzc_zhancao"] = "斩草除根",
+    [":stzc_zhancao"] = "锦囊牌<br/><b>时机</b>：出牌阶段，对距离1的一名其他角色使用<br/><b>效果</b>：你废除目标角色的一个装备栏。",
+    ["stzc_xietianzi"] = "挟天子以令诸侯",
+    [":stzc_xietianzi"] = "锦囊牌<br/><b>时机</b>：出牌阶段，对一名角色使用<br/><b>效果</b>：主公或装备区里有【玉玺】的角色可以弃置一张牌，令目标角色翻面。若这些角色均不如此做，你可以与主公拼点，若你赢，令目标角色翻面。",
+    ["stzc_xietianzi_discard"] = "挟天子以令诸侯：你可以弃置一张牌，令目标角色翻面",
+    ["stzc_xietianzi_pindian"] = "与主公拼点",
+    ["stzc_shuiyan"] = "水淹七军",
+    [":stzc_shuiyan"] = "锦囊牌<br/><b>时机</b>：出牌阶段，对所有其他角色使用<br/><b>效果</b>：目标角色选择一项：1.弃置X张装备牌（X为其装备区里的牌数且至少为1）；2.失去1点体力。",
+    ["stzc_shuiyan_discard"] = "弃置所有装备牌",
+    ["stzc_shuiyan_losehp"] = "失去1点体力",
+    ["stzc_fanke"] = "反客为主",
+    [":stzc_fanke"] = "锦囊牌<br/><b>时机</b>：当一名角色使用普通【杀】或普通锦囊牌指定另一名角色为唯一目标时，对此牌使用<br/><b>效果</b>：交换此牌的使用者与目标角色。",
+    ["stzc_fanke_use"] = "使用【反客为主】（交换使用者与目标角色）",
+
+    -- 装备牌
+    ["stzc_yitianjian"] = "倚天剑",
+    [":stzc_yitianjian"] = "装备牌/武器<br/><b>攻击范围</b>：2<br/><b>武器技能</b>：当你使用【杀】对目标角色造成伤害后，你可以弃置一张手牌，选择一项：1.回复1点体力；2.对其距离1以内的另一名角色造成1点伤害。",
+    ["stzc_yitian_discard"] = "倚天剑：你可以弃置一张手牌",
+    ["stzc_yitian_heal"] = "回复1点体力",
+    ["stzc_yitian_damage"] = "对其距离1以内的另一名角色造成1点伤害",
+    ["stzc_yitian_choose"] = "倚天剑：请选择受到伤害的角色",
+    ["stzc_yinyueqiang"] = "银月枪",
+    [":stzc_yinyueqiang"] = "装备牌/武器<br/><b>攻击范围</b>：3<br/><b>武器技能</b>：当你于其他角色的回合内首次失去牌后，你可以使用一张【杀】（无距离限制）。",
+    ["stzc_yinyue_use"] = "银月枪：你可以使用一张无距离限制的【杀】",
+    ["stzc_yinyue_target"] = "银月枪：请选择【杀】的目标",
+    ["stzc_zheji"] = "折戟",
+    [":stzc_zheji"] = "装备牌/武器<br/><b>可赠予</b><br/><b>攻击范围</b>：0<br/>这是一把坏掉的武器……",
+    ["stzc_taiping"] = "太平要术",
+    [":stzc_taiping"] = "装备牌/防具<br/><b>防具技能</b>：锁定技，防止你受到的属性伤害；你的手牌上限+1。",
+    ["stzc_huxinjing"] = "护心镜",
+    [":stzc_huxinjing"] = "装备牌/防具<br/><b>可赠予</b><br/><b>防具技能</b>：当你受到致命伤害时，你可以将装备区里的此牌置入弃牌堆，然后防止此伤害。",
+    ["stzc_nvzhuang"] = "女装",
+    [":stzc_nvzhuang"] = "装备牌/防具<br/><b>可赠予</b><br/><b>防具技能</b>：锁定技，若你是男性角色，当你成为【杀】的目标后，你进行判定：若结果为黑色，此【杀】伤害+1。",
+    ["stzc_numa"] = "驽马",
+    [":stzc_numa"] = "装备牌/进攻坐骑（-1）<br/><b>可赠予</b><br/><b>坐骑技能</b>：锁定技，其他角色计算与你的距离视为1。",
+    ["stzc_zhaoye"] = "照夜玉狮子",
+    [":stzc_zhaoye"] = "装备牌/防御坐骑（+1）",
+    ["wooden_ox"] = "木牛流马",
+    ["stzc_yuxi"] = "玉玺",
+    [":stzc_yuxi"] = "装备牌/宝物<br/><b>宝物技能</b>：锁定技，准备阶段，你摸一张牌；你能发动你武将牌上的主公技。",
+
+    -- 新概念
+    ["present_card"] = "赠予",
+    [":present_card"] = "此牌可赠予",
+    ["stzc_zhengyu"] = "赠予",
+    [":stzc_zhengyu"] = "出牌阶段，你可以将一张带有“赠”标识的手牌以正面向上的方式交给一名其他角色；若此牌为装备牌，则置入其装备区并替换已有装备。",
+    ["stzc_zhengyuCard"] = "赠予",
+    ["stzc_equip_area_0"] = "武器栏",
+    ["stzc_equip_area_1"] = "防具栏",
+    ["stzc_equip_area_2"] = "+1坐骑栏",
+    ["stzc_equip_area_3"] = "-1坐骑栏",
+    ["stzc_equip_area_4"] = "宝物栏",
+})
+
+return {sitianzicheng}
