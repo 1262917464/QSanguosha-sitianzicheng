@@ -150,6 +150,13 @@ local zhengyu_card = sgs.CreateSkillCard({
 local zhengyu_skill = sgs.CreateOneCardViewAsSkill({
     name = "stzc_zhengyu",
     filter_pattern = ".|.|.|hand",
+    -- 技能常驻：按钮始终存在，仅当手牌中有带“赠”标识的牌时才可点击
+    enabled_at_play = function(self, player)
+        for _, c in sgs.qlist(player:getHandcards()) do
+            if c:isGift() then return true end
+        end
+        return false
+    end,
     view_filter = function(self, to_select)
         return to_select:isGift() and not to_select:isEquipped()
     end,
@@ -161,42 +168,24 @@ local zhengyu_skill = sgs.CreateOneCardViewAsSkill({
     end,
 })
 
+-- 开局给所有角色授予常驻的“赠予”技能；被断肠等效果移除技能后立即补回
 local zhengyu_trigger = sgs.CreateTriggerSkill({
     name = "stzc_zhengyu_trigger",
     frequency = sgs.Skill_Compulsory,
-    events = {sgs.EventPhaseProceeding, sgs.CardsMoveOneTime, sgs.EventPhaseEnd},
+    events = {sgs.GameStart, sgs.EventLoseSkill},
     global = true,
     can_trigger = function(self, target)
         return target and target:isAlive()
     end,
     on_trigger = function(self, event, player, data, room)
-        if event == sgs.EventPhaseProceeding then
-            if player:getPhase() ~= sgs.Player_Play then return false end
-            for _, c in sgs.qlist(player:getHandcards()) do
-                if c:isGift() and not player:hasSkill("stzc_zhengyu", true) then
-                    room:attachSkillToPlayer(player, "stzc_zhengyu")
-                    break
-                end
+        if event == sgs.GameStart then
+            if not player:hasSkill("stzc_zhengyu", true) then
+                room:acquireSkill(player, "stzc_zhengyu", true, true, false)
             end
-        elseif event == sgs.CardsMoveOneTime then
-            if player:getPhase() ~= sgs.Player_Play then return false end
-            local move = data:toMoveOneTime()
-            if move.to_place == sgs.Player_PlaceHand and move.to
-                and move.to:objectName() == player:objectName()
+        elseif event == sgs.EventLoseSkill then
+            if data:toString() == "stzc_zhengyu"
                 and not player:hasSkill("stzc_zhengyu", true) then
-                for _, id in sgs.qlist(move.card_ids) do
-                    if player:handCards():contains(id) then
-                        local c = sgs.Sanguosha:getCard(id)
-                        if c and c:isGift() then
-                            room:attachSkillToPlayer(player, "stzc_zhengyu")
-                            break
-                        end
-                    end
-                end
-            end
-        elseif event == sgs.EventPhaseEnd then
-            if player:getPhase() == sgs.Player_Play and player:hasSkill("stzc_zhengyu", true) then
-                room:detachSkillFromPlayer(player, "stzc_zhengyu", true, true)
+                room:acquireSkill(player, "stzc_zhengyu", true, true, false)
             end
         end
         return false
