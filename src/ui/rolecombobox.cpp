@@ -55,6 +55,12 @@ namespace {
             out = { QStringLiteral("反贼"), QColor(228, 242, 220), QColor(203, 228, 193), QColor(24, 126, 4) };
         else if (role == "renegade")
             out = { QStringLiteral("内奸"), purTop, purBottom, purInk };
+        else if (role == "heir")
+            out = { QStringLiteral("储君"), QColor(244, 232, 204), QColor(226, 207, 164), QColor(138, 90, 0) };
+        else if (role == "tyrant")
+            out = { QStringLiteral("枭雄"), QColor(227, 242, 218), QColor(199, 227, 188), QColor(20, 107, 3) };
+        else if (role == "commoner")
+            out = { QStringLiteral("平民"), QColor(232, 237, 241), QColor(208, 220, 227), QColor(54, 81, 94) };
         else
             return false;
         return true;

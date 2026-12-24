@@ -101,13 +101,22 @@ AI::Relation AI::GetRelation(const ServerPlayer *a, const ServerPlayer *b)
     foreach (ServerPlayer *p, a->getRoom()->getAlivePlayers()) {
         switch (p->getRoleEnum()) {
         case Player::Lord:
-        case Player::Loyalist: good++; break;
-        case Player::Renegade: break;
-        case Player::Rebel: good--; break;
+        case Player::Loyalist:
+        case Player::Heir: good++; break;
+        case Player::Renegade:
+        case Player::Commoner: break;
+        case Player::Rebel:
+        case Player::Tyrant: good--; break;
         }
     }
-    QString roleA = a->getRole();
-    QString roleB = b->getRole();
+    auto normalizeRole = [](QString r) -> QString {
+        if (r == "heir") return "loyalist";
+        if (r == "tyrant") return "rebel";
+        if (r == "commoner") return "renegade";
+        return r;
+    };
+    QString roleA = normalizeRole(a->getRole());
+    QString roleB = normalizeRole(b->getRole());
 
     if (good>0) return map_good.get(roleA, roleB);
     else if (good<0) return map_bad.get(roleA, roleB);

@@ -10,6 +10,11 @@
 #include "wrapped-card.h"
 #include "crashhandler.h"
 
+static bool sitianzichengEnabled()
+{
+    return !Config.BanPackages.contains("sitianzicheng");
+}
+
 GameRule::GameRule(QObject *)
     : TriggerSkill("game_rule")
 {
@@ -26,7 +31,7 @@ GameRule::GameRule(QObject *)
         << TrickCardCanceling
         << HpChanged
         << EventLoseSkill << EventAcquireSkill
-        << AskForPeaches << AskForPeachesDone << BuryVictim << GameOverJudge
+        << AskForPeaches << AskForPeachesDone << BeforeGameOverJudge << BuryVictim << GameOverJudge
         << SlashHit << SlashEffected << SlashProceed
         << ConfirmDamage << DamageCaused << DamageDone << DamageComplete
         << StartJudge << FinishRetrial << FinishJudge
@@ -1142,6 +1147,40 @@ bool GameRule::trigger(TriggerEvent triggerEvent,Room *room,ServerPlayer *player
         room->damage(DamageStruct(effect.slash,effect.from,effect.to,1,effect.nature));
         break;
     }
+    case BeforeGameOverJudge: {
+        DeathStruct death = data.value<DeathStruct>();
+        if (sitianzichengEnabled() && death.who && death.who->getRole() == "lord") {
+            ServerPlayer *heir = nullptr;
+            foreach (ServerPlayer *p, room->getAlivePlayers()) {
+                if (p->getRole() == "heir") {
+                    heir = p;
+                    break;
+                }
+            }
+            if (heir) {
+                // 储君继位：亮出身份并成为新的主公；不额外增加体力上限
+                room->setPlayerProperty(heir, "role", "lord");
+                LogMessage log;
+                log.type = "$HeirPromoted";
+                log.from = heir;
+                room->sendLog(log);
+            }
+        }
+        if (sitianzichengEnabled() && death.who && death.who->getRole() == "tyrant") {
+            // 枭雄死亡：所有存活反贼视为内奸（内部角色改为 renegade，仅通知本人，不公开）
+            LogMessage log;
+            log.type = "$TyrantDeadToRenegade";
+            log.from = death.who;
+            room->sendLog(log);
+            foreach (ServerPlayer *p, room->getAlivePlayers()) {
+                if (p->getRole() == "rebel") {
+                    p->setProperty("role", "renegade");
+                    room->notifyProperty(p, p, "role");
+                }
+            }
+        }
+        break;
+    }
     case GameOverJudge: {
         if(room->getMode()=="04_boss"&&player->isLord()&&(Config.value("BossModeEndless").toBool()||room->getTag("BossModeLevel").toInt() < Config.BossLevel - 1))
             break;
@@ -1724,6 +1763,27 @@ void GameRule::rewardAndPunish(ServerPlayer *killer,ServerPlayer *victim) const
 				killer->drawCards(2,"kill");
 			else
 				killer->drawCards(3,"kill");
+		} else if (sitianzichengEnabled()) {
+			bool tyrant_dead = false;
+			foreach (ServerPlayer *p, room->getPlayers()) {
+				if (p->getRole() == "tyrant" && p->isDead()) {
+					tyrant_dead = true;
+					break;
+				}
+			}
+			if ((victim->getRole()=="tyrant" || victim->getRole()=="commoner") && killer != victim) {
+				QString choice = room->askForChoice(killer, "identity_reward", "draw5+recover_draw3");
+				if (choice == "draw5") {
+					killer->drawCards(5, "kill");
+				} else {
+					room->recover(killer, RecoverStruct("identity_reward", killer, 1));
+					killer->drawCards(3, "kill");
+				}
+			} else if(victim->getRole()=="rebel" && killer != victim && !tyrant_dead) {
+				killer->drawCards(3,"kill");
+			} else if((victim->getRole()=="loyalist" || victim->getRole()=="heir") && killer->getRole()=="lord") {
+				killer->throwAllHandCardsAndEquips("kill");
+			}
 		} else {
 			if(victim->getRole()=="rebel"&&killer != victim)
 				killer->drawCards(3,"kill");
@@ -1796,48 +1856,131 @@ QString GameRule::getWinner(ServerPlayer *victim,Room *room) const
         }
     } else {
         QStringList alive_roles = room->aliveRoles(victim);
-        switch (victim->getRoleEnum()) {
-        case Player::Lord: {
-            if(alive_roles.length()==1&&alive_roles.first()=="renegade"){
-				foreach (ServerPlayer *p,room->getPlayers()) {
-					if(p->isAlive()||p->property("RestPlayer").toBool()){
-						if(p->getRole()==alive_roles.first())
-							winner = p->objectName();
-					}
-				}
-			}else
-                winner = "rebel";
-            break;
-        }case Player::Loyalist: {
-            if(alive_roles.length()==1&&alive_roles.first()=="renegade"){
-				foreach (ServerPlayer *p,room->getPlayers()) {
-					if(p->isAlive()||p->property("RestPlayer").toBool()){
-						if(p->getRole()==alive_roles.first())
-							winner = p->objectName();
-					}
-				}
-			}else {
-                if(!alive_roles.contains("lord")&&!alive_roles.contains("loyalist")&&!alive_roles.contains("renegade"))
-                    winner = "rebel";
+        if (sitianzichengEnabled()) {
+        bool has_lord = alive_roles.contains("lord");
+        bool has_heir = alive_roles.contains("heir");
+        bool has_loyalist = alive_roles.contains("loyalist");
+        bool has_tyrant = alive_roles.contains("tyrant");
+        bool has_rebel = alive_roles.contains("rebel");
+        bool has_renegade = alive_roles.contains("renegade");
+        bool tyrant_exists = false, tyrant_dead = false;
+        foreach (ServerPlayer *p, room->getPlayers()) {
+            if (p->getRole() == "tyrant") {
+                tyrant_exists = true;
+                if (p->isDead())
+                    tyrant_dead = true;
             }
-            break;
-        }case Player::Rebel: {
-            if(alive_roles.length()==1&&alive_roles.first()=="renegade"){
-				foreach (ServerPlayer *p,room->getPlayers()) {
-					if(p->isAlive()||p->property("RestPlayer").toBool()){
-						if(p->getRole()==alive_roles.first())
-							winner = p->objectName();
-					}
-				}
-			}else if(!alive_roles.contains("rebel")&&!alive_roles.contains("renegade"))
-                winner = "lord+loyalist";
-            break;
-        }case Player::Renegade: {
-            if(!alive_roles.contains("rebel")&&!alive_roles.contains("renegade"))
-                winner = "lord+loyalist";
-            break;
-        }default:
-            break;
+        }
+        bool tyrant_gone = tyrant_exists && tyrant_dead;
+        bool lord_side = has_lord || has_heir || has_loyalist;
+        bool rebel_side = has_tyrant || (!tyrant_gone && has_rebel);
+        bool renegade_side = has_renegade || (tyrant_gone && has_rebel);
+
+        if (!has_lord && has_heir) {
+            // 储君存活时由 BeforeGameOverJudge 继位，不在此结束游戏
+        } else if (!lord_side && !rebel_side && !renegade_side) {
+            // 场上仅剩平民：存活平民获胜
+            QStringList winners;
+            foreach (ServerPlayer *p, room->getAlivePlayers()) {
+                if (p->getRole() == "commoner")
+                    winners << p->objectName();
+            }
+            if (!winners.isEmpty())
+                winner = winners.join("+");
+        } else if (!has_lord && !has_heir) {
+            // 主公已死且无储君继位
+            if (!lord_side && !rebel_side && renegade_side) {
+                // 仅剩内奸方（含枭雄死后视为内奸的存活反贼）
+                QStringList winners;
+                foreach (ServerPlayer *p, room->getAlivePlayers()) {
+                    if (p->getRole() == "renegade"
+                        || (tyrant_gone && p->getRole() == "rebel"))
+                        winners << p->objectName();
+                }
+                if (!winners.isEmpty())
+                    winner = winners.join("+");
+            } else if (tyrant_gone) {
+                // 枭雄已死：存活反贼视为内奸，反贼方胜利只包含已死亡的反贼与枭雄
+                QStringList winners;
+                foreach (ServerPlayer *p, room->getPlayers()) {
+                    if (p->isDead() && (p->getRole() == "rebel" || p->getRole() == "tyrant"))
+                        winners << p->objectName();
+                }
+                winner = winners.isEmpty() ? "rebel" : winners.join("+");
+            } else {
+                winner = "rebel";
+                if (tyrant_exists)
+                    winner += "+tyrant";
+            }
+        } else if (!rebel_side && !renegade_side) {
+            // 主公方存活且反贼/内奸方均无存活
+            winner = "lord+loyalist";
+            bool heir_exists = false;
+            foreach (ServerPlayer *p, room->getPlayers()) {
+                if (p->getRole() == "heir") {
+                    heir_exists = true;
+                    break;
+                }
+            }
+            if (heir_exists)
+                winner += "+heir";
+        }
+
+        // 平民存活不影响其他身份胜负；其他身份获胜时存活平民一同获胜
+        if (!winner.isEmpty()) {
+            foreach (ServerPlayer *p, room->getAlivePlayers()) {
+                if (p->getRole() == "commoner") {
+                    QStringList w = winner.split("+");
+                    if (!w.contains(p->objectName()))
+                        winner += "+" + p->objectName();
+                }
+            }
+        }
+        } else {
+            // 原版身份规则（未启用司天紫成扩展）
+            switch (victim->getRoleEnum()) {
+            case Player::Lord: {
+                if(alive_roles.length()==1&&alive_roles.first()=="renegade"){
+                    foreach (ServerPlayer *p,room->getPlayers()) {
+                        if(p->isAlive()||p->property("RestPlayer").toBool()){
+                            if(p->getRole()==alive_roles.first())
+                                winner = p->objectName();
+                        }
+                    }
+                }else
+                    winner = "rebel";
+                break;
+            }case Player::Loyalist: {
+                if(alive_roles.length()==1&&alive_roles.first()=="renegade"){
+                    foreach (ServerPlayer *p,room->getPlayers()) {
+                        if(p->isAlive()||p->property("RestPlayer").toBool()){
+                            if(p->getRole()==alive_roles.first())
+                                winner = p->objectName();
+                        }
+                    }
+                }else {
+                    if(!alive_roles.contains("lord")&&!alive_roles.contains("loyalist")&&!alive_roles.contains("renegade"))
+                        winner = "rebel";
+                }
+                break;
+            }case Player::Rebel: {
+                if(alive_roles.length()==1&&alive_roles.first()=="renegade"){
+                    foreach (ServerPlayer *p,room->getPlayers()) {
+                        if(p->isAlive()||p->property("RestPlayer").toBool()){
+                            if(p->getRole()==alive_roles.first())
+                                winner = p->objectName();
+                        }
+                    }
+                }else if(!alive_roles.contains("rebel")&&!alive_roles.contains("renegade"))
+                    winner = "lord+loyalist";
+                break;
+            }case Player::Renegade: {
+                if(!alive_roles.contains("rebel")&&!alive_roles.contains("renegade"))
+                    winner = "lord+loyalist";
+                break;
+            }default:
+                break;
+            }
         }
     }
     return winner;

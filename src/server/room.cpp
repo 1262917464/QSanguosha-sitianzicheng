@@ -348,7 +348,7 @@ void Room::updateStateItem()
 	QList<ServerPlayer*> players = m_players;
 	std::sort(players.begin(), players.end(), CompareByRole);
 	foreach(ServerPlayer*p, players){
-		QChar c = "ZCFN"[p->getRoleEnum()];
+		QChar c = "ZCFNHTM"[p->getRoleEnum()];
 		if (p->isDead()&&!p->property("RestPlayer").toBool()) c = c.toLower();
 		roles.append(c);
 	}
@@ -6080,11 +6080,16 @@ Player::Place Room::getCardPlace(int card_id) const
 ServerPlayer*Room::getLord() const
 {
 	if (mode=="04_2v2"||Config.EnableHegemony) return nullptr;
+	ServerPlayer *dead_lord = nullptr;
 	foreach(ServerPlayer*player, m_players){
-		if (player->getRole() == "lord")
-			return player;
+		if (player->getRole() == "lord"){
+			if (player->isAlive())
+				return player;
+			if (!dead_lord)
+				dead_lord = player;
+		}
 	}
-	return nullptr;
+	return dead_lord;
 }
 
 QList<int> Room::askForGuanxing(ServerPlayer*zhuge, const QList<int>&cards, GuanxingType guanxing_type, bool sendLod, const QString &reason)

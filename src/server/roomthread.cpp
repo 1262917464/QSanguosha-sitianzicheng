@@ -561,10 +561,13 @@ void RoomThread::run()
 		if (room->getMode() == "06_3v3") {
 			foreach (ServerPlayer*player, room->m_players) {
 				switch (player->getRoleEnum()) {
-				case Player::Lord: warm.prepend(player); break;
+				case Player::Lord:
+				case Player::Heir: warm.prepend(player); break;
 				case Player::Loyalist: warm.append(player); break;
-				case Player::Renegade: cool.prepend(player); break;
-				case Player::Rebel: cool.append(player); break;
+				case Player::Renegade:
+				case Player::Commoner: cool.prepend(player); break;
+				case Player::Rebel:
+				case Player::Tyrant: cool.append(player); break;
 				}
 			}
 			if (room->askForOrder(cool.first(), "cool") == "warm") {

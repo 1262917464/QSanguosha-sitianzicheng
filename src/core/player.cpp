@@ -410,6 +410,9 @@ Player::Role Player::getRoleEnum() const
         role_map.insert("loyalist", Loyalist);
         role_map.insert("rebel", Rebel);
         role_map.insert("renegade", Renegade);
+        role_map.insert("heir", Heir);
+        role_map.insert("tyrant", Tyrant);
+        role_map.insert("commoner", Commoner);
     }
     return role_map.value(role);
 }
@@ -1716,7 +1719,14 @@ bool Player::isYourFriend(const Player *fri) const
 {
     if (role=="renegade"||fri->getRole()=="renegade") return this == fri;
     if (role.isEmpty()||fri->getRole().isEmpty()) return false;
-    return fri->getRole().startsWith(role.at(0));
+    auto camp = [](const QString &r) -> QChar {
+        if (r=="lord"||r=="loyalist"||r=="heir") return QChar('l');
+        if (r=="rebel"||r=="tyrant") return QChar('r');
+        if (r=="commoner") return QChar('c');
+        return r.at(0);
+    };
+    if (role=="commoner"||fri->getRole()=="commoner") return false;
+    return camp(fri->getRole()) == camp(role);
 }
 
 int Player::getChangeSkillState(const QString &skill_name) const

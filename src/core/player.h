@@ -59,7 +59,8 @@ public:
     };
     enum Role
     {
-        Lord, Loyalist, Rebel, Renegade
+        Lord, Loyalist, Rebel, Renegade,
+        Heir, Tyrant, Commoner
     };
 
     explicit Player(QObject *parent);

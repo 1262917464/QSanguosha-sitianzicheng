@@ -325,6 +325,8 @@ Engine::Engine(bool isManualMode)
     modes["10pd"] = tr("10 players");
     modes["10p"] = tr("10 players (1 renegade)");
     modes["10pz"] = tr("10 players (0 renegade)");
+    modes["11p"] = tr("11 players");
+    modes["12p"] = tr("12 players");
 
 	ZhinangCards << "ExNihilo" << "Dismantlement" << "Nullification" << "Qizhengxiangsheng"
 			<< "Mantianguohai" << "Tiaojiyanmei" << "Binglinchengxia";//添加初始智囊牌名
@@ -1244,7 +1246,12 @@ QString Engine::getSetupString() const
 
 QMap<QString, QString> Engine::getAvailableModes() const
 {
-    return modes;
+    QMap<QString, QString> result = modes;
+    if (Config.BanPackages.contains("sitianzicheng")) {
+        result.remove("11p");
+        result.remove("12p");
+    }
+    return result;
 }
 
 QString Engine::getModeName(const QString &mode) const
@@ -1290,7 +1297,9 @@ QString Engine::getRoles(const QString &mode) const
 
     int n = getPlayerCount(mode);
     if (modes.contains(mode) || isNormalGameMode(mode)) { // hidden pz settings?
-        static const char*table1[] = {
+        // 司天紫成扩展关闭时使用原版身份表；启用扩展时使用新身份表
+        bool sitianzicheng_enabled = !Config.BanPackages.contains("sitianzicheng");
+        static const char*table1_vanilla[] = {
             "",
             "",
 
@@ -1302,7 +1311,25 @@ QString Engine::getRoles(const QString &mode) const
             "ZCCFFFN", // 7
             "ZCCFFFFN", // 8
             "ZCCCFFFFN", // 9
-            "ZCCCFFFFFN" // 10
+            "ZCCCFFFFFN", // 10
+            "ZCCCFFFFFFN", // 11
+            "ZCCCCFFFFFFN" // 12
+        };
+        static const char*table1_sitian[] = {
+            "",
+            "",
+
+            "ZN", // 2: 主公、内奸
+            "ZFN", // 3: 主公、反贼、内奸
+            "ZCFN", // 4: 主公、忠臣、反贼、内奸
+            "ZCFFN", // 5: 主公、忠臣、2反贼、内奸
+            "ZCFFNM", // 6: 主公、忠臣、2反贼、内奸、平民
+            "ZHCTFFN", // 7: 主公、储君、忠臣、枭雄、2反贼、内奸
+            "ZHCTFFNM", // 8: 7人 + 平民
+            "ZHCCTFFFN", // 9: 主公、储君、2忠臣、枭雄、3反贼、内奸
+            "ZHCCTFFFNM", // 10: 9人 + 平民
+            "ZHCCCTFFFFN", // 11: 主公、储君、3忠臣、枭雄、4反贼、内奸
+            "ZHCCCTFFFFNM" // 12: 11人 + 平民
         };
 
         static const char*table2[] = {
@@ -1317,10 +1344,18 @@ QString Engine::getRoles(const QString &mode) const
             "ZCCFFFN", // 7
             "ZCCFFFNN", // 8
             "ZCCCFFFFN", // 9
-            "ZCCCFFFFNN" // 10
+            "ZCCCFFFFNN", // 10
+            "ZHCCCTFFFFN", // 11
+            "ZHCCCTFFFFNM" // 12
         };
 
-        const char**table = mode.endsWith("d") ? table2 : table1;
+        const char**table;
+        if (mode.endsWith("d"))
+            table = table2;
+        else
+            table = sitianzicheng_enabled ? table1_sitian : table1_vanilla;
+        if (n < 0 || n > 12)
+            return "";
         QString rolechar = table[n];
         if (mode.endsWith("z"))
             rolechar.replace("N", "C");
@@ -1355,6 +1390,9 @@ QStringList Engine::getRoleList(const QString &mode) const
         case 'C': role_list << "loyalist"; break;
         case 'N': role_list << "renegade"; break;
         case 'F': role_list << "rebel"; break;
+        case 'H': role_list << "heir"; break;
+        case 'T': role_list << "tyrant"; break;
+        case 'M': role_list << "commoner"; break;
         }
     }
     return role_list;
@@ -1597,6 +1635,13 @@ QList<int> Engine::getRandomCards(bool derivative) const
 				continue;
 			}
 			if(ServerInfo.BanPackages.contains(pn)) continue;
+			// 注略篇基础牌堆(sitianzicheng_base)启用时,原版基础卡牌包不进牌堆
+			//(勾选状态保留,装备技能等仍随包注册;仅牌堆裁剪,避免出现双份标准/军争牌)。
+			static const QStringList stzcBaseReplaced = {
+				"standard_cards", "standard_ex_cards", "maneuvering", "limitation_broken"
+			};
+			if (!Config.BanPackages.contains("sitianzicheng_base") && stzcBaseReplaced.contains(pn))
+				continue;
 			if(ServerInfo.GameMode == "06_3v3"){
 				if(!Config.value("3v3/UsingExtension").toBool() && !pn.startsWith("standard_")) continue;
 			}else if(ServerInfo.GameMode == "02_1v1"){

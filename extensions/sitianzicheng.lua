@@ -73,6 +73,18 @@ local function reset_general(room, player)
     end
 end
 
+-- 注略篇·护盾：与引擎原“护甲”(@HuJia，手杀版自动按点吸收)不同，
+-- 护盾在受到伤害时询问是否弃一枚防止整段伤害，体力流失不能防止。
+local function gain_hudun(room, player, n)
+    if n <= 0 or not player or player:isDead() then return end
+    room:addPlayerMark(player, "@Hudun", n)
+    local log = sgs.LogMessage()
+    log.type = "#GetHudun"
+    log.from = player
+    log.arg = tostring(n)
+    room:sendLog(log)
+end
+
 local equip_keys = {
     "stzc_equip_area_0",
     "stzc_equip_area_1",
@@ -196,6 +208,7 @@ local zhengyu_trigger = sgs.CreateTriggerSkill({
 ----------------------------------------------------------------------
 
 -- 幻【杀】
+-- DamageInflicted 的触发对象是 damage.to，发动者取 damage.from，不能用 player 判断
 local huan_trigger = sgs.CreateTriggerSkill({
     name = "stzc_huan_slash_skill",
     frequency = sgs.Skill_NotFrequent,
@@ -208,9 +221,8 @@ local huan_trigger = sgs.CreateTriggerSkill({
         local damage = data:toDamage()
         if not damage.card or damage.card:objectName() ~= "stzc_huan_slash" then return false end
         if not damage.from or not damage.from:isAlive() then return false end
-        if player:objectName() ~= damage.from:objectName() then return false end
         if not damage.to or damage.to:getCardCount(true, true) < 1 then return false end
-        if not room:askForSkillInvoke(player, self:objectName(), data) then return false end
+        if not room:askForSkillInvoke(damage.from, self:objectName(), data) then return false end
         local dc = make_dummy()
         local n = math.min(2, damage.to:getCardCount(true, true))
         for i = 1, n do
@@ -246,27 +258,60 @@ local ying_trigger = sgs.CreateTriggerSkill({
     end,
 })
 
--- 草【闪】
+-- 草【闪】获得被响应的牌
+-- 实体牌与有实体子牌的转化牌（如转化【杀】）可以整张获得；纯虚拟牌（无子牌）不处理
+local function cao_jink_obtain(room, skill_name, who, target_card, data)
+    if not target_card then return false end
+    local is_normal_slash = target_card:isKindOf("Slash") and not target_card:isKindOf("NatureSlash")
+    if not (is_normal_slash or target_card:isNDTrick()) then return false end
+    if target_card:isVirtualCard() then
+        if target_card:subcardsLength() < 1 then return false end
+        for _, id in sgs.qlist(target_card:getSubcards()) do
+            if room:getCardOwner(id) ~= nil then return false end
+        end
+    else
+        local id = target_card:getEffectiveId()
+        if id < 0 or room:getCardOwner(id) ~= nil then return false end
+    end
+    if not room:askForSkillInvoke(who, skill_name, data) then return false end
+    who:obtainCard(target_card)
+    return true
+end
+
 local cao_trigger = sgs.CreateTriggerSkill({
     name = "stzc_cao_jink_skill",
     frequency = sgs.Skill_NotFrequent,
-    events = {sgs.CardOffset},
+    events = {sgs.CardOffset, sgs.CardResponded, sgs.CardUsed},
     global = true,
     can_trigger = function(self, target)
         return target and target:isAlive()
     end,
     on_trigger = function(self, event, player, data, room)
-        local effect = data:toCardEffect()
-        if not effect.offset_card or effect.offset_card:objectName() ~= "stzc_cao_jink" then return false end
-        local c = effect.card
-        if not c or not effect.to or effect.to:isDead() then return false end
-        local ok = (c:isKindOf("Slash") and not c:isKindOf("NatureSlash")) or c:isNDTrick()
-        if not ok then return false end
-        if player:objectName() ~= effect.to:objectName() then return false end
-        if c:getEffectiveId() < 0 then return false end
-        if room:getCardOwner(c:getEffectiveId()) ~= nil then return false end
-        if not room:askForSkillInvoke(effect.to, self:objectName(), data) then return false end
-        effect.to:obtainCard(c)
+        if event == sgs.CardOffset then
+            -- 响应【杀】：CardOffset 的触发对象是 effect.from（杀的使用者），
+            -- 打出草闪的角色是 effect.to，不能用 player 判断
+            local effect = data:toCardEffect()
+            if not effect.offset_card or effect.offset_card:objectName() ~= "stzc_cao_jink" then return false end
+            if not effect.to or effect.to:isDead() then return false end
+            cao_jink_obtain(room, self:objectName(), effect.to, effect.card, data)
+            return false
+        elseif event == sgs.CardResponded then
+            -- 打出草闪响应非延时类锦囊（如【万箭齐发】）
+            local resp = data:toCardResponse()
+            if not resp.m_card or resp.m_card:objectName() ~= "stzc_cao_jink" then return false end
+            if not resp.m_toCard or not resp.m_toCard:isNDTrick() then return false end
+            if not player or player:isDead() then return false end
+            cao_jink_obtain(room, self:objectName(), player, resp.m_toCard, data)
+            return false
+        elseif event == sgs.CardUsed then
+            -- 使用草闪响应非延时类锦囊（whocard 为被响应的牌）；响应【杀】由 CardOffset 处理，避免重复询问
+            local use = data:toCardUse()
+            if not use.card or use.card:objectName() ~= "stzc_cao_jink" then return false end
+            if not use.whocard or not use.whocard:isNDTrick() then return false end
+            if not player or player:isDead() then return false end
+            cao_jink_obtain(room, self:objectName(), player, use.whocard, data)
+            return false
+        end
         return false
     end,
 })
@@ -453,7 +498,7 @@ local huxin_skill = sgs.CreateTriggerSkill({
     on_trigger = function(self, event, player, data, room)
         local damage = data:toDamage()
         if not damage.to or damage.to:objectName() ~= player:objectName() then return false end
-        if damage.damage < player:getHp() + player:getHujia() then return false end
+        if damage.damage < player:getHp() + player:getHujia() + player:getMark("@Hudun") then return false end
         local armor = player:getArmor()
         if not armor then return false end
         if room:askForSkillInvoke(player, self:objectName(), data) then
@@ -582,8 +627,13 @@ local li = sgs.CreateBasicCard({
     target_fixed = true,
     can_recast = false,
     available = function(self, player)
-        local dying = player:getRoom():getCurrentDyingPlayer()
-        return dying ~= nil and dying:isAlive() and dying ~= player
+        -- available 回调参数是 Player 基类（无 getRoom），改用存活兄弟的濒死标记判断
+        for _, to in sgs.qlist(player:getAliveSiblings()) do
+            if to:hasFlag("Global_Dying") and not player:isProhibited(to, self) then
+                return self:cardIsAvailable(player)
+            end
+        end
+        return false
     end,
     on_effect = function(self, effect)
         local room = effect.to:getRoom()
@@ -748,7 +798,7 @@ local guruo = sgs.CreateTrickCard({
             if not to:hasEquipArea(i) then table.insert(disabled, i) end
         end
         if #disabled == 0 then
-            to:gainHujia(1)
+            gain_hudun(room, to, 1)
         else
             local area = disabled[1]
             if #disabled > 1 then
@@ -1053,9 +1103,100 @@ local yuxi = sgs.CreateTreasure({
 add_card(yuxi, sgs.Card_Spade, 1, false)
 
 ----------------------------------------------------------------------
+-- 新身份：枭雄（亮出身份牌）
+----------------------------------------------------------------------
+
+local function grant_tyrant_lord_skills(room, player)
+    for _, name in ipairs(get_lord_skills(player)) do
+        if not player:hasLordSkill(name, true) then
+            room:detachSkillFromPlayer(player, name, false, false, false)
+            room:acquireSkill(player, name)
+        end
+    end
+end
+
+local tyrant_reveal_card = sgs.CreateSkillCard({
+    name = "stzc_tyrant_revealCard",
+    target_fixed = true,
+    on_use = function(self, room, source, targets)
+        if source:getRole() ~= "tyrant" then return end
+        if source:getMark("stzc_tyrant_revealed") > 0 or source:hasShownRole() then return end
+        room:addPlayerMark(source, "stzc_tyrant_revealed", 1)
+        local log = sgs.LogMessage()
+        log.type = "$TyrantReveal"
+        log.from = source
+        room:sendLog(log)
+        room:broadcastProperty(source, "role")
+        room:gainMaxHp(source, 1, "stzc_tyrant_reveal")
+        room:recover(source, sgs.RecoverStruct("stzc_tyrant_reveal", source, 1))
+        grant_tyrant_lord_skills(room, source)
+    end,
+})
+
+local tyrant_reveal_skill = sgs.CreateZeroCardViewAsSkill({
+    name = "stzc_tyrant_reveal",
+    view_as = function(self)
+        return tyrant_reveal_card:clone()
+    end,
+    enabled_at_play = function(self, player)
+        return player:getRole() == "tyrant"
+            and player:getMark("stzc_tyrant_revealed") < 1
+            and not player:hasShownRole()
+    end,
+})
+
+local tyrant_rule_trigger = sgs.CreateTriggerSkill({
+    name = "stzc_tyrant_rule",
+    frequency = sgs.Skill_Compulsory,
+    events = {sgs.GameStart},
+    global = true,
+    can_trigger = function(self, target)
+        return target and target:isAlive()
+    end,
+    on_trigger = function(self, event, player, data, room)
+        if player:getRole() == "tyrant" and not player:hasSkill("stzc_tyrant_reveal", true) then
+            room:attachSkillToPlayer(player, "stzc_tyrant_reveal")
+        end
+        return false
+    end,
+})
+
+----------------------------------------------------------------------
+-- 注略篇·护盾（新概念）
+-- 当一名有“护盾”的角色受到伤害时，其可以弃一枚“护盾”，防止此伤害。
+-- 体力流失不属于伤害，不能被护盾防止；一次伤害为一段，弃一枚即防止整段伤害。
+----------------------------------------------------------------------
+
+local hudun_rule = sgs.CreateTriggerSkill({
+    name = "stzc_hudun",
+    frequency = sgs.Skill_NotFrequent,
+    events = {sgs.DamageInflicted},
+    global = true,
+    can_trigger = function(self, target)
+        return target and target:isAlive()
+    end,
+    on_trigger = function(self, event, player, data, room)
+        local damage = data:toDamage()
+        if not damage.to or damage.to:objectName() ~= player:objectName() then return false end
+        if damage.damage < 1 then return false end
+        if player:getMark("@Hudun") < 1 then return false end
+        if not room:askForSkillInvoke(player, self:objectName(), data) then return false end
+        room:setPlayerMark(player, "@Hudun", player:getMark("@Hudun") - 1)
+        local log = sgs.LogMessage()
+        log.type = "#LoseHudun"
+        log.from = player
+        room:sendLog(log)
+        return true
+    end,
+})
+
+----------------------------------------------------------------------
 -- 注册技能
 ----------------------------------------------------------------------
 
+sitianzicheng:addSkills(tyrant_reveal_skill)
+sitianzicheng:addSkills(hudun_rule)
+sitianzicheng:addSkills(tyrant_rule_trigger)
 sitianzicheng:addSkills(zhengyu_skill)
 sitianzicheng:addSkills(zhengyu_trigger)
 sitianzicheng:addSkills(huan_trigger)
@@ -1094,7 +1235,7 @@ sgs.LoadTranslationTable({
     ["stzc_guagu_beishui"] = "刮骨疗毒：你可以弃置一张红色牌发动“背水”",
     ["stzc_guagu_discard"] = "刮骨疗毒：请弃置任意张牌",
     ["stzc_guruo"] = "固若金汤",
-    [":stzc_guruo"] = "锦囊牌<br/><b>时机</b>：出牌阶段，对一名角色使用<br/><b>效果</b>：若目标角色有已废除的装备栏，则恢复其一个装备栏；否则，其改为获得1点护甲。",
+    [":stzc_guruo"] = "锦囊牌<br/><b>时机</b>：出牌阶段，对一名角色使用<br/><b>效果</b>：若目标角色有已废除的装备栏，则恢复其一个装备栏；否则，其改为获得1枚“护盾”。",
     ["stzc_zhancao"] = "斩草除根",
     [":stzc_zhancao"] = "锦囊牌<br/><b>时机</b>：出牌阶段，对距离1的一名其他角色使用<br/><b>效果</b>：你废除目标角色的一个装备栏。",
     ["stzc_xietianzi"] = "挟天子以令诸侯",
@@ -1137,6 +1278,11 @@ sgs.LoadTranslationTable({
     [":stzc_yuxi"] = "装备牌/宝物<br/><b>宝物技能</b>：锁定技，准备阶段，你摸一张牌；你能发动你武将牌上的主公技。",
 
     -- 新概念
+    ["hudun"] = "护盾",
+    ["stzc_hudun"] = "护盾",
+    [":stzc_hudun"] = "当一名有“护盾”的角色受到伤害时，其可以弃一枚“护盾”，防止此伤害。",
+    ["#GetHudun"] = "%from 获得 %arg 枚“护盾”",
+    ["#LoseHudun"] = "%from 弃置一枚“护盾”，防止了此伤害",
     ["present_card"] = "赠予",
     [":present_card"] = "此牌可赠予",
     ["stzc_zhengyu"] = "赠予",
@@ -1147,6 +1293,24 @@ sgs.LoadTranslationTable({
     ["stzc_equip_area_2"] = "+1坐骑栏",
     ["stzc_equip_area_3"] = "-1坐骑栏",
     ["stzc_equip_area_4"] = "宝物栏",
+
+    -- 新身份：枭雄
+    ["stzc_tyrant_reveal"] = "亮出身份",
+    [":stzc_tyrant_reveal"] = "出牌阶段，你可以亮出身份牌。若如此做，你加1点体力上限并回复1点体力，然后你获得发动你武将牌上的主公技的能力。",
+    ["stzc_tyrant_revealCard"] = "亮出身份",
 })
+
+-- 保持 Lua 侧创建的技能/牌原型引用，避免被 Lua GC 回收后 C++ 侧留下悬空指针
+stzc_keepalive = {
+    zhengyu_card, zhengyu_skill, zhengyu_trigger,
+    huan_trigger, ying_trigger, cao_trigger, fanke_trigger,
+    yitian_skill, yinyue_skill, taiping_skill, taiping_max,
+    huxin_skill, nvzhuang_skill, yuxi_skill, numa_skill,
+    li, shezhan, guagu, guruo, zhancao, xietianzi, shuiyan, fanke,
+    yitianjian, yinyueqiang, zheji, taiping, huxinjing, nvzhuang,
+    numa, zhaoye, yuxi,
+    tyrant_reveal_card, tyrant_reveal_skill, tyrant_rule_trigger,
+    hudun_rule,
+}
 
 return {sitianzicheng}
