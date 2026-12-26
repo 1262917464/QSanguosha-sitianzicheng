@@ -83,6 +83,13 @@ AI::Relation AI::GetRelation(const ServerPlayer *a, const ServerPlayer *b)
         map.set("renegade", "rebel", Neutrality);
         map.set("renegade", "renegade", Neutrality);
 
+        // 平民无阵营：与所有身份（含平民）一律中立，不救不送、不主动打
+        map.set("commoner", "lord", Neutrality, true);
+        map.set("commoner", "loyalist", Neutrality, true);
+        map.set("commoner", "rebel", Neutrality, true);
+        map.set("commoner", "renegade", Neutrality, true);
+        map.set("commoner", "commoner", Neutrality, true);
+
         map_good = map;
         map_good.set("renegade", "loyalist", Enemy, false);
         map_good.set("renegade", "lord", Neutrality, true);
@@ -112,11 +119,41 @@ AI::Relation AI::GetRelation(const ServerPlayer *a, const ServerPlayer *b)
     auto normalizeRole = [](QString r) -> QString {
         if (r == "heir") return "loyalist";
         if (r == "tyrant") return "rebel";
-        if (r == "commoner") return "renegade";
+        // 平民保持独立身份，按上方关系表判定为中立，不再归一化为 renegade
         return r;
     };
     QString roleA = normalizeRole(a->getRole());
     QString roleB = normalizeRole(b->getRole());
+
+    // 司天紫成·注略篇：已亮身份的枭雄带击杀奖励，且死后反贼转内奸
+    const bool aRevealedTyrant = a->getRole() == "tyrant" && a->getMark("stzc_tyrant_revealed") > 0;
+    const bool bRevealedTyrant = b->getRole() == "tyrant" && b->getMark("stzc_tyrant_revealed") > 0;
+    if (aRevealedTyrant || bRevealedTyrant) {
+        const ServerPlayer *other = aRevealedTyrant ? b : a;
+        const QString r = other->getRole();
+        if (r == "lord" || r == "loyalist" || r == "heir")
+            return Enemy;
+        if (r == "rebel")
+            return Friend;
+        if (r == "renegade")
+            return other->getHp() >= 3 ? Enemy : Neutrality;
+    }
+    // 内奸独胜裁定：其余阵营均已出局且有多名内奸时，内奸彼此为敌
+    if (a->getRoleEnum() == Player::Renegade && b->getRoleEnum() == Player::Renegade) {
+        int other_sides = 0;
+        foreach (ServerPlayer *p, a->getRoom()->getAlivePlayers()) {
+            switch (p->getRoleEnum()) {
+            case Player::Lord:
+            case Player::Loyalist:
+            case Player::Heir:
+            case Player::Tyrant:
+            case Player::Rebel: other_sides++; break;
+            default: break;
+            }
+        }
+        if (other_sides == 0)
+            return Enemy;
+    }
 
     if (good>0) return map_good.get(roleA, roleB);
     else if (good<0) return map_bad.get(roleA, roleB);

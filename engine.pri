@@ -294,7 +294,12 @@ CONFIG(lua){
 		src/lua/lcode.h \
 		src/lua/lauxlib.h \
 		src/lua/lapi.h
-	for(f, LUA_SOURCES): SOURCES += $$ENGINE_PRI_DIR/$$f
+	# Lua 以 C++ 编译,使 ldo.c 的 LUAI_THROW 采用 C++ 异常(throw/catch)而非
+	# _longjmp:从 SWIG/Qt 的 C++ 帧长跳展开时 Windows 会抛 STATUS_BAD_STACK
+	# (0xC0000028),C++ 异常可安全跨越这些帧。走 NO_PCH_SOURCES(g++ 把 .c 当
+	# C++ 编译且不套 C 的 PCH);lua.h 内的 extern "C" 保证 Lua API 仍是
+	# C linkage,与 lua.hpp / SWIG wrapper 保持一致。
+	for(f, LUA_SOURCES): NO_PCH_SOURCES += $$ENGINE_PRI_DIR/$$f
 	for(h, LUA_HEADERS): HEADERS += $$ENGINE_PRI_DIR/$$h
 	INCLUDEPATH += $$ENGINE_PRI_DIR/src/lua
 }

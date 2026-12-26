@@ -10,6 +10,10 @@
 
 #include "lua.h"
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 
 /* version suffix for environment variable names */
 #define LUA_VERSUFFIX          "_" LUA_VERSION_MAJOR "_" LUA_VERSION_MINOR
@@ -48,5 +52,9 @@ LUAMOD_API int (luaopen_package) (lua_State *L);
 /* open all previous libraries */
 LUALIB_API void (luaL_openlibs) (lua_State *L);
 
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

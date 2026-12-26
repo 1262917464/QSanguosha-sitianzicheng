@@ -95,7 +95,7 @@ for i=sgs.GameReady,sgs.EventForDiy do
 end
 
 do
-	sgs.playerRoles = {lord=0,loyalist=0,rebel=0,renegade=0}
+	sgs.playerRoles = {lord=0,loyalist=0,rebel=0,renegade=0,commoner=0}
 	sgs.aiData = {drawData={},convertData={},damageData={},throwData={},aiResponse={},card_damage_nature={}}
 	
 	sgs.ai_type_name = {"SkillCard","BasicCard","TrickCard","EquipCard"}
@@ -1165,6 +1165,9 @@ function sgs.updateIntention(from,to,level)
 	level = level+to:getMark("Intention"..from:objectName())
 	to:setMark("Intention"..from:objectName(),0)
 	level = level*(0.5+math.random()*0.3)
+	if sgs.tyrantIntentionBonus then
+		level = level + sgs.tyrantIntentionBonus(from, to, level)
+	end
 	-- LuaAI 调试器:记下变更前的忠/内值,函数末尾算真实增量推飘字
 	local _dbgL0 = sgs.roleValue[from:objectName()].loyalist or 0
 	local _dbgR0 = sgs.roleValue[from:objectName()].renegade or 0
@@ -1376,6 +1379,10 @@ function SmartAI:objectiveLevel(to)
 	--if type(to)~="userdata" then return 0 end
 	if not to:inherits("ServerPlayer") then to = BeMan(self.room,to) end
 	if to==self.player then return -3 end
+	local process = sgs.gameProcess(nil,true)
+	if self.role=="commoner" and sgs.commonerObjectiveLevel then
+		return sgs.commonerObjectiveLevel(self, to, process)
+	end
 	local players = self.room:getAlivePlayers()
 	if players:length()<3 then
 		if self.role~="renegade" and sgs.ai_role[to:objectName()]==sgs.ai_role[self.player:objectName()]
@@ -1394,7 +1401,10 @@ function SmartAI:objectiveLevel(to)
 		then return 4-to:getHp() end
 	end
 	players:removeOne(self.player)
-	local process = sgs.gameProcess(nil,true)
+	if sgs.tyrantObjectiveLevel then
+		local tlevel = sgs.tyrantObjectiveLevel(self, to, process)
+		if tlevel then return tlevel end
+	end
 	if self.role=="renegade" then
 		if to:getRole()=="lord" and sgs.getMode~="couple" and to:hasFlag("Global_Dying")
 		and not sgs.GetConfig("EnableHegemony",false) then return -2 end
@@ -1684,7 +1694,8 @@ function SmartAI:updatePlayers(update)
 			elseif n>0 then table.insert(self.enemies,p)
 			else table.insert(neutrality,p) end
 		end
-		if #self.enemies<#neutrality
+		-- 平民不做中立兜底注入：实际仇恨/威胁已由 objectiveLevel 反映，避免凭空制造敌人
+		if self.role~="commoner" and #self.enemies<#neutrality
 		and #self.toUse<3 and self:getOverflow()>0 then
 			if #self.enemies==0 and isLord(self.player) then
 				-- 主公敌我未明:默认保守(不打随机中立),仅对「明确威胁」先手压制,挑威胁最高的那个
@@ -1724,7 +1735,8 @@ function evaluateAlivePlayersRole()
 		local on = p:objectName()
 		if p:hasShownRole() then
 			sgs.ai_role[on] = p:getRole()
-			if p:getRole()=="lord" then sgs.ai_role[on] = "loyalist" end
+			if p:getRole()=="lord" then sgs.ai_role[on] = "loyalist"
+			elseif p:getRole()=="commoner" then sgs.ai_role[on] = "neutral" end
 			decided[on] = true
 		elseif sgs.playerRoles.rebel+sgs.playerRoles.loyalist<1 then
 			sgs.explicit_renegade = true

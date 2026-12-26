@@ -1167,7 +1167,7 @@ bool GameRule::trigger(TriggerEvent triggerEvent,Room *room,ServerPlayer *player
             }
         }
         if (sitianzichengEnabled() && death.who && death.who->getRole() == "tyrant") {
-            // 枭雄死亡：所有存活反贼视为内奸（内部角色改为 renegade，仅通知本人，不公开）
+            // 枭雄死亡：所有存活反贼视为内奸（内部角色改为 renegade，全场公开）
             LogMessage log;
             log.type = "$TyrantDeadToRenegade";
             log.from = death.who;
@@ -1175,7 +1175,7 @@ bool GameRule::trigger(TriggerEvent triggerEvent,Room *room,ServerPlayer *player
             foreach (ServerPlayer *p, room->getAlivePlayers()) {
                 if (p->getRole() == "rebel") {
                     p->setProperty("role", "renegade");
-                    room->notifyProperty(p, p, "role");
+                    room->broadcastProperty(p, "role");
                 }
             }
         }
@@ -1890,15 +1890,19 @@ QString GameRule::getWinner(ServerPlayer *victim,Room *room) const
         } else if (!has_lord && !has_heir) {
             // 主公已死且无储君继位
             if (!lord_side && !rebel_side && renegade_side) {
-                // 仅剩内奸方（含枭雄死后视为内奸的存活反贼）
-                QStringList winners;
+                // 仅剩内奸方（含枭雄死后视为内奸的存活反贼）：
+                // 内奸只能单独或与存活平民胜利，不允许与其他内奸共享胜利；
+                // 多于 1 名内奸存活时不结算，由内奸互相淘汰至仅剩 1 人
+                ServerPlayer *sole_renegade = nullptr;
+                int renegade_count = 0;
                 foreach (ServerPlayer *p, room->getAlivePlayers()) {
-                    if (p->getRole() == "renegade"
-                        || (tyrant_gone && p->getRole() == "rebel"))
-                        winners << p->objectName();
+                    if (p->getRole() == "renegade") {
+                        sole_renegade = p;
+                        renegade_count++;
+                    }
                 }
-                if (!winners.isEmpty())
-                    winner = winners.join("+");
+                if (renegade_count == 1)
+                    winner = sole_renegade->objectName();
             } else if (tyrant_gone) {
                 // 枭雄已死：存活反贼视为内奸，反贼方胜利只包含已死亡的反贼与枭雄
                 QStringList winners;

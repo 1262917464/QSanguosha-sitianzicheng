@@ -193,6 +193,18 @@ sgs.ai_event_callback[sgs.CardFinished].analeptic = function(self,player,data)
 	end
 end
 
+-- 枭雄亮身份发言：排在 $TyrantReveal 日志与身份公开之后，受 AIChat 开关控制
+sgs.ai_event_callback[sgs.CardFinished].tyrant_reveal = function(self,player,data)
+	if not AIChat(player) then return end
+	local use = data:toCardUse()
+	if not use.card or use.card:objectName() ~= "stzc_tyrant_revealCard" then return end
+	local chat = {
+		"我便是枭雄，诸位反贼随我共破主公！",
+		"亮明身份，今日便与主公分个高下！",
+	}
+	player:speak(chat[math.random(#chat)])
+end
+
 sgs.ai_event_callback[sgs.PreCardUsed].CardUse = function(self,player,data)
 	if not AIChat() then return end
 	local use = data:toCardUse()
