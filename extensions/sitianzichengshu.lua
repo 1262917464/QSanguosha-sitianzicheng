@@ -464,7 +464,10 @@ stzc_zlp_zaiqi = sgs.CreateTriggerSkill({
         if others:length() > 0 then
             room:obtainCard(player, sgs.DummyCard(others))
         end
-        data:setValue(0)
+        -- data 是 DrawStruct 的 QVariant，不能用整数覆盖（会令 C++ 读回默认构造的 who=nil 并崩溃）
+        local draw = data:toDraw()
+        draw.num = 0
+        data:setValue(draw)
         return false
     end,
 })

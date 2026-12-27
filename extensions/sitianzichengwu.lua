@@ -429,7 +429,10 @@ stzc_zlp_yingzi = sgs.CreateTriggerSkill({
     events = {sgs.DrawNCards},
     on_trigger = function(self, event, player, data, room)
         room:sendCompulsoryTriggerLog(player, self:objectName())
-        data:setValue(sgs.QVariant(data:toInt() + 1))
+        -- data 是 DrawStruct 的 QVariant，额外摸一张须改 num，不能用整数覆盖
+        local draw = data:toDraw()
+        draw.num = draw.num + 1
+        data:setValue(draw)
         return false
     end,
 })
@@ -681,10 +684,13 @@ stzc_zlp_hongyuan = sgs.CreateTriggerSkill({
     events = {sgs.DrawNCards, sgs.AfterDrawNCards},
     on_trigger = function(self, event, player, data, room)
         if event == sgs.DrawNCards then
-            if data:toInt() < 2 then return false end
+            -- data 是 DrawStruct 的 QVariant，data:toInt() 恒为 0，须用 draw.num 判断
+            local draw = data:toDraw()
+            if draw.num < 2 then return false end
             if not room:askForSkillInvoke(player, self:objectName(), data) then return false end
             player:setFlags("stzc_zlp_hongyuan")
-            data:setValue(sgs.QVariant(data:toInt() - 1))
+            draw.num = draw.num - 1
+            data:setValue(draw)
         else
             if player:hasFlag("stzc_zlp_hongyuan") then
                 player:setFlags("-stzc_zlp_hongyuan")

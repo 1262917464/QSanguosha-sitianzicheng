@@ -1668,7 +1668,7 @@ public:
 
     bool isResponseOrUse() const
     {
-        return !Self->getPile("jieyue_pile").isEmpty();
+        return Self && !Self->getPile("jieyue_pile").isEmpty();
     }
 
     bool viewFilter(const QList<const Card *> &, const Card *to_select) const

@@ -380,11 +380,13 @@ public:
 
     bool isResponseOrUse() const
     {
-        return Self->getHp() == 4;
+        // Self 是客户端全局变量,服务器/selftest 模式下为 NULL,须判空
+        return Self && Self->getHp() == 4;
     }
 
     bool viewFilter(const QList<const Card *> &selected, const Card *to_select) const
     {
+        if (!Self) return false;
         if (to_select->isEquipped()&&to_select->objectName()==objectName())
 			return false;
         int hp = Self->getHp();
@@ -403,6 +405,7 @@ public:
 
     const Card *viewAs(const QList<const Card *> &cards) const
     {
+        if (!Self) return nullptr;
         int hp = Self->getHp();
         if (hp <= 1){
             if (cards.length() > 0) {

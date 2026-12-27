@@ -22870,7 +22870,7 @@ public:
 
 	bool isResponseOrUse() const
 	{
-		return Self->getChangeSkillState("olliyong")==1;
+		return Self && Self->getChangeSkillState("olliyong")==1;
 	}
 
 	bool viewFilter(const Card*to_select) const

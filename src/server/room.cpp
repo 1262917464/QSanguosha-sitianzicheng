@@ -4560,6 +4560,8 @@ void Room::drawCards(QList<ServerPlayer*> players, QList<int> n_list, const QStr
 		if(thread->trigger(DrawNCards, this, draw.who, data))
 			continue;
 		draw = data.value<DrawStruct>();
+		// Lua 触发器可能写回非法 DrawStruct（如用整数覆盖 data），who 为空时跳过，防止空指针崩溃
+		if (draw.who == nullptr) continue;
 		// 虎牢关 reform 阶段允许死人摸牌(hp+手牌满 6 复活),否则 4344 给的口子在这里又被堵掉
 		if (draw.num<1||(!draw.who->isAlive()&&reason!="reform")) continue;
 		

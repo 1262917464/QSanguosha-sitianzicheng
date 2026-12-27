@@ -11563,7 +11563,7 @@ public:
 
 	bool isResponseOrUse() const
 	{
-		return Self->getMark("ViewAsSkill_secondzhanyiEffect") > 0;
+		return Self && Self->getMark("ViewAsSkill_secondzhanyiEffect") > 0;
 	}
 
 	bool isEnabledAtPlay(const Player *player) const
