@@ -110,6 +110,8 @@ stzc_zlp_paoxiao = sgs.CreateTriggerSkill({
         local use = data:toCardUse()
         if not use.from or use.from:objectName() ~= player:objectName() then return false end
         if not use.card:isKindOf("Slash") then return false end
+        -- "回合内"仅限自己回合的活跃阶段，回合外（如借刀）使用的【杀】不计数
+        if player:getPhase() == sgs.Player_NotActive then return false end
         room:addPlayerMark(player, "stzc_zlp_paoxiao_cnt-Clear", 1)
         if player:getMark("stzc_zlp_paoxiao_cnt-Clear") == 2 then
             room:sendCompulsoryTriggerLog(player, self:objectName())
@@ -641,10 +643,11 @@ stzc_zlp_fuhun_clear = sgs.CreateTriggerSkill({
 --       此虚拟【杀】占用出牌阶段的使用次数，且受距离限制。
 stzc_zlp_dangxian = sgs.CreateTriggerSkill({
     name = "stzc_zlp_dangxian",
+    frequency = sgs.Skill_Compulsory,
     events = {sgs.EventPhaseStart},
     on_trigger = function(self, event, player, data, room)
         if player:getPhase() ~= sgs.Player_RoundStart then return false end
-        if not room:askForSkillInvoke(player, self:objectName(), data) then return false end
+        room:sendCompulsoryTriggerLog(player, self:objectName())
         player:insertPhase(sgs.Player_Play)
         return false
     end,
@@ -663,10 +666,11 @@ stzc_zlp_dangxian_slash = sgs.CreateViewAsSkill({
         return slash
     end,
     enabled_at_play = function(self, player)
-        return player:getMark("stzc_zlp_dangxian_slash-Clear") <= 0
+        return player:getHp() >= 2 and player:getMark("stzc_zlp_dangxian_slash-Clear") <= 0
     end,
     enabled_at_response = function(self, player, pattern)
-        return pattern == "slash" and player:getMark("stzc_zlp_dangxian_slash-Clear") <= 0
+        return pattern == "slash" and player:getHp() >= 2
+            and player:getMark("stzc_zlp_dangxian_slash-Clear") <= 0
     end,
 })
 
@@ -991,11 +995,11 @@ stzc_zlp_guanyu:addSkill("nuzhan")
 
 -- 蜀003 万军夺气 张飞 4HP
 stzc_zlp_zhangfei = sgs.General(sitianzicheng_shu, "stzc_zlp_zhangfei", "shu", 4)
-stzc_zlp_zhangfei:addSkill("stzc_zlp_paoxiao")
+stzc_zlp_zhangfei:addSkill(stzc_zlp_paoxiao)
 
 -- 蜀004 云霄一羽 诸葛亮 3HP
 stzc_zlp_zhugeliang = sgs.General(sitianzicheng_shu, "stzc_zlp_zhugeliang", "shu", 3)
-stzc_zlp_zhugeliang:addSkill("stzc_zlp_guanxing")
+stzc_zlp_zhugeliang:addSkill(stzc_zlp_guanxing)
 stzc_zlp_zhugeliang:addSkill("kongcheng")
 
 -- 蜀005 神击将胆 赵云 4HP
@@ -1006,17 +1010,17 @@ stzc_zlp_zhaoyun:addSkill("stzc_zlp_jiuzhu")
 -- 蜀006 锦狮飏虓 马超 4HP
 stzc_zlp_machao = sgs.General(sitianzicheng_shu, "stzc_zlp_machao", "shu", 4)
 stzc_zlp_machao:addSkill("mashu")
-stzc_zlp_machao:addSkill("stzc_zlp_tieji")
+stzc_zlp_machao:addSkill(stzc_zlp_tieji)
 
 -- 蜀007 心纳璇玑 黄月英 3HP
 stzc_zlp_huangyueying = sgs.General(sitianzicheng_shu, "stzc_zlp_huangyueying", "shu", 3, false)
 stzc_zlp_huangyueying:addSkill("jiqiao")
-stzc_zlp_huangyueying:addSkill("stzc_zlp_jizhi")
+stzc_zlp_huangyueying:addSkill(stzc_zlp_jizhi)
 stzc_zlp_huangyueying:addSkill("nosqicai")
 
 -- 蜀008 神弓定军 黄忠 4HP
 stzc_zlp_huangzhong = sgs.General(sitianzicheng_shu, "stzc_zlp_huangzhong", "shu", 4)
-stzc_zlp_huangzhong:addSkill("stzc_zlp_liegong")
+stzc_zlp_huangzhong:addSkill(stzc_zlp_liegong)
 
 -- 蜀009 气壮云长 魏延 4HP
 stzc_zlp_weiyan = sgs.General(sitianzicheng_shu, "stzc_zlp_weiyan", "shu", 4)
@@ -1024,30 +1028,30 @@ stzc_zlp_weiyan:addSkill("tenyearkuanggu")
 
 -- 蜀010 傲凤翔天 庞统 3HP
 stzc_zlp_pangtong = sgs.General(sitianzicheng_shu, "stzc_zlp_pangtong", "shu", 3)
-stzc_zlp_pangtong:addSkill("stzc_zlp_lianhuan")
+stzc_zlp_pangtong:addSkill(stzc_zlp_lianhuan)
 stzc_zlp_pangtong:addSkill("niepan")
 
 -- 蜀011 高卧苍龙 诸葛亮 3HP
 stzc_zlp_zhugeliang2 = sgs.General(sitianzicheng_shu, "stzc_zlp_zhugeliang2", "shu", 3)
 stzc_zlp_zhugeliang2:addSkill("bazhen")
-stzc_zlp_zhugeliang2:addSkill("stzc_zlp_huoji")
-stzc_zlp_zhugeliang2:addSkill("stzc_zlp_kanpo")
+stzc_zlp_zhugeliang2:addSkill(stzc_zlp_huoji)
+stzc_zlp_zhugeliang2:addSkill(stzc_zlp_kanpo)
 
 -- 蜀012 忠志难归 姜维 4HP
 stzc_zlp_jiangwei = sgs.General(sitianzicheng_shu, "stzc_zlp_jiangwei", "shu", 4)
 stzc_zlp_jiangwei:addSkill("tiaoxin")
-stzc_zlp_jiangwei:addSkill("stzc_zlp_zhiji")
+stzc_zlp_jiangwei:addSkill(stzc_zlp_zhiji)
 
 -- 蜀013 仁嗣德昭 刘禅 3HP
 stzc_zlp_liushan = sgs.General(sitianzicheng_shu, "stzc_zlp_liushan$", "shu", 3)
 stzc_zlp_liushan:addSkill("xiangle")
-stzc_zlp_liushan:addSkill("stzc_zlp_fangquan")
+stzc_zlp_liushan:addSkill(stzc_zlp_fangquan)
 stzc_zlp_liushan:addSkill("ruoyu")
 
 -- 蜀014 酋臂拢土 孟获 4HP
 stzc_zlp_menghuo = sgs.General(sitianzicheng_shu, "stzc_zlp_menghuo", "shu", 4)
 stzc_zlp_menghuo:addSkill("huoshou")
-stzc_zlp_menghuo:addSkill("stzc_zlp_zaiqi")
+stzc_zlp_menghuo:addSkill(stzc_zlp_zaiqi)
 
 -- 蜀015 离炎掠疆 祝融夫人 4HP
 stzc_zlp_zhurongfuren = sgs.General(sitianzicheng_shu, "stzc_zlp_zhurongfuren", "shu", 4, false)
@@ -1066,7 +1070,7 @@ stzc_zlp_xushu:addSkill("jujian")
 
 -- 蜀018 社稷股肱 蒋琬＆费祎 3HP
 stzc_zlp_jiangwanfeiyi = sgs.General(sitianzicheng_shu, "stzc_zlp_jiangwanfeiyi", "shu", 3)
-stzc_zlp_jiangwanfeiyi:addSkill("stzc_zlp_shengxi")
+stzc_zlp_jiangwanfeiyi:addSkill(stzc_zlp_shengxi)
 stzc_zlp_jiangwanfeiyi:addSkill("stzc_zlp_shoucheng")
 
 -- 蜀019 平危诛逆 马岱 4HP
@@ -1090,12 +1094,12 @@ stzc_zlp_fazheng:addSkill("xuanhuo")
 
 -- 蜀026 将门虎子 关兴＆张苞 4HP
 stzc_zlp_guanxingzhangbao = sgs.General(sitianzicheng_shu, "stzc_zlp_guanxingzhangbao", "shu", 4)
-stzc_zlp_guanxingzhangbao:addSkill("stzc_zlp_fuhun")
+stzc_zlp_guanxingzhangbao:addSkill(stzc_zlp_fuhun)
 
 -- 蜀027 常青纵沙 廖化 4HP
 stzc_zlp_liaohua = sgs.General(sitianzicheng_shu, "stzc_zlp_liaohua", "shu", 4)
-stzc_zlp_liaohua:addSkill("stzc_zlp_dangxian")
-stzc_zlp_liaohua:addSkill("stzc_zlp_fuli")
+stzc_zlp_liaohua:addSkill(stzc_zlp_dangxian)
+stzc_zlp_liaohua:addSkill(stzc_zlp_fuli)
 
 -- 蜀028 忠影武翼 关平 4HP
 stzc_zlp_guanping = sgs.General(sitianzicheng_shu, "stzc_zlp_guanping", "shu", 4)
@@ -1103,7 +1107,7 @@ stzc_zlp_guanping:addSkill("longyin")
 
 -- 蜀030 螟蛉之悲 刘封 4HP
 stzc_zlp_liufeng = sgs.General(sitianzicheng_shu, "stzc_zlp_liufeng", "shu", 4)
-stzc_zlp_liufeng:addSkill("stzc_zlp_xiansi")
+stzc_zlp_liufeng:addSkill(stzc_zlp_xiansi)
 
 -- 蜀034 天陨玦崩 刘谌 4HP
 stzc_zlp_liuchen = sgs.General(sitianzicheng_shu, "stzc_zlp_liuchen", "shu", 4)
@@ -1116,14 +1120,14 @@ stzc_zlp_xiahoushi:addSkill("yjyanyu")
 
 -- 蜀039 虎息登远 关银屏 3HP
 stzc_zlp_guanyinping = sgs.General(sitianzicheng_shu, "stzc_zlp_guanyinping", "shu", 3, false)
-stzc_zlp_guanyinping:addSkill("stzc_zlp_xueji")
+stzc_zlp_guanyinping:addSkill(stzc_zlp_xueji)
 stzc_zlp_guanyinping:addSkill("huxiao")
 stzc_zlp_guanyinping:addSkill("wuji")
 
 -- 蜀042 雄后安嗣 张星彩 3HP
 stzc_zlp_zhangxingcai = sgs.General(sitianzicheng_shu, "stzc_zlp_zhangxingcai", "shu", 3, false)
 stzc_zlp_zhangxingcai:addSkill("stzc_zlp_shenxian")
-stzc_zlp_zhangxingcai:addSkill("stzc_zlp_qiangwu")
+stzc_zlp_zhangxingcai:addSkill(stzc_zlp_qiangwu)
 
 ----------------------------------------------------------------------
 -- 附加技能（辅助/目标修饰/无效化）
