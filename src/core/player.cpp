@@ -1326,11 +1326,15 @@ QString Player::getSkillDescription() const
 			if (general) basara_list.append(general->getVisibleSkillList());
         }
     }
+    // 技能是否置灰只读 RoomThread 下发的 invalidSkills 属性(见 RoomThread::flushInvalidSkills):
+    // 本函数跑在 UI 线程,不能调 hasSkill —— 那会走 correctSkillValidity 进 Lua,与
+    // RoomThread 并发踩同一个 lua_State 会把 Lua 堆写坏(crash-20261226-190133)。
+    const QStringList invalidSkills = property("invalidSkills").toString().split(",", Qt::SkipEmptyParts);
     foreach(const Skill *skill, getVisibleSkillList()){
         if (skill->isAttachedLordSkill() || basara_list.contains(skill))
             continue;
         QString desc = skill->getDescription(this);
-		if (!hasSkill(skill->objectName())) desc = "<font color=\"#bab8ba\">"+desc+"</font>";
+		if (invalidSkills.contains(skill->objectName())) desc = "<font color=\"#bab8ba\">"+desc+"</font>";
         description += QString("<b>%1</b>：%2<br/><br/>").arg(Sanguosha->translate(skill->objectName())).arg(desc);
 		desc = skill->getWakedSkills();
 		if(desc.isEmpty()) continue;

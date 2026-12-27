@@ -620,6 +620,7 @@ void Room::slashResult(const SlashEffectStruct&effect, const Card*jink)
 void Room::attachSkillToPlayer(ServerPlayer*player, const QString&skill_name)
 {
 	player->acquireSkill(skill_name);
+	markInvalidSkillsDirty();
 	doNotify(player, S_COMMAND_ATTACH_SKILL, skill_name);
 	thread->addTriggerSkill(Sanguosha->getTriggerSkill(skill_name));
 }
@@ -627,6 +628,7 @@ void Room::attachSkillToPlayer(ServerPlayer*player, const QString&skill_name)
 void Room::detachSkillFromPlayer(ServerPlayer*player, const QString&skill_name, bool is_equip, bool acquire_only, bool event_and_log)
 {
 	if (player->hasSkill(skill_name, true)){
+		markInvalidSkillsDirty();
 		if (player->getAcquiredSkills().contains(skill_name)) player->detachSkill(skill_name);
 		else if (!acquire_only) player->loseSkill(skill_name);
 		else return;
@@ -1904,6 +1906,7 @@ void Room::setPlayerMark(ServerPlayer*player, const QString&mark, int value, QLi
 	if (value==player->getMark(mark)) return;
 
 	if (mark.endsWith("Clear")&&value!=0&&!current) return;
+	markInvalidSkillsDirty();
 
 	bool trigger = game_state>0&&!(mark.endsWith("Clear")||mark.endsWith("_lun")||mark.endsWith("-Keep")||mark=="@HuJia"||mark.contains("Global_")
 			||mark.contains("ExtraBf")||mark.contains("damage_point_")/*||(mark.startsWith("&")&&mark.endsWith("_num"))*/);
@@ -4480,6 +4483,7 @@ bool Room::notifyProperty(ServerPlayer*player, const ServerPlayer*owner, const c
 
 bool Room::broadcastProperty(ServerPlayer*owner, const char*property_name, const QString&value)
 {
+	markInvalidSkillsDirty();
 	if (strcmp(property_name, "role") == 0)
 		owner->setShownRole(true);
 	owner->addProperty(property_name);
@@ -5593,6 +5597,7 @@ void Room::acquireSkill(ServerPlayer*player, const Skill*skill, bool open, bool 
 {
 	//Q_ASSERT(skill!=nullptr);
 	if (!skill||player->hasSkill(skill->objectName(), true)) return;
+	markInvalidSkillsDirty();
 	player->acquireSkill(skill->objectName());
 	/*if (Sanguosha->getSkill(skill_name)==nullptr)
 		Sanguosha->addSkills(QList<const Skill*>() << skill);*/

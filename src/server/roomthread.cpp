@@ -624,6 +624,30 @@ bool CompareByPriority(TriggerSkill*a, TriggerSkill*b)
 	return b->inherits("WeaponSkill")||b->inherits("ArmorSkill")||b->inherits("TreasureSkill")||b->inherits("GameRule");
 }
 
+// 把「当前被无效化的技能名单」算好、以 invalidSkills 属性下发给客户端。
+// 技能有效性判定(correctSkillValidity)会进 Lua 的 InvaliditySkill 回调,只能在
+// RoomThread(Lua 独占线程)上算;UI 线程的 Player::getSkillDescription() 改为只读
+// 这个属性来决定置灰,不再自己调 hasSkill —— 否则 UI 线程与 RoomThread 并发踩
+// 同一个 lua_State,把 Lua 堆写坏(crash-20261226-190133 即此因)。
+// 只由 RoomThread::trigger() 在脏标记置位时调用;每个玩家只在名单真变了才推属性。
+void RoomThread::flushInvalidSkills(Room *room)
+{
+	foreach (ServerPlayer *p, room->getPlayers()) {
+		QStringList invalid;
+		foreach (const Skill *skill, p->getVisibleSkillList()) {
+			if (!p->hasSkill(skill->objectName()))
+				invalid << skill->objectName();
+		}
+		const QString value = invalid.join(",");
+		if (p->property("invalidSkills").toString() == value) continue;
+		p->setProperty("invalidSkills", value);
+		foreach (ServerPlayer *q, room->getPlayers()) {
+			if (q->isOffline()) continue;
+			room->notifyProperty(q, p, "invalidSkills");
+		}
+	}
+}
+
 bool RoomThread::trigger(TriggerEvent triggerEvent, Room*room, ServerPlayer*target, QVariant &data)
 {
 	// push it to event stack
@@ -710,6 +734,14 @@ bool RoomThread::trigger(TriggerEvent triggerEvent, Room*room, ServerPlayer*targ
 				}
 			}
 		}
+		// 技能无效化名单(供 UI 悬停头像置灰用,UI 线程不进 Lua):标记/属性/技能增删等操作
+		// 会置脏标记(Room::markInvalidSkillsDirty),这里发现脏了才重算并下发 invalidSkills
+		// 属性;handMax 同款三事件额外兜底置脏,防遗漏的变更途径长期不刷新。
+		if (triggerEvent == CardFinished || triggerEvent == EventPhaseChanging
+			|| triggerEvent == HpChanged)
+			room->markInvalidSkillsDirty();
+		if (room->takeInvalidSkillsDirty())
+			flushInvalidSkills(room);
 	try {
 		QList<TriggerSkill*>triggered;
 		for (int i = 0; i < skill_table[triggerEvent].length(); i++) {

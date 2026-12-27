@@ -267,6 +267,11 @@ public:
     bool broadcastResetCard(const QList<ServerPlayer*>&players, int cardId);
 
     bool broadcastProperty(ServerPlayer*owner, const char*property_name, const QString&value = "");
+    // 技能有效性缓存:任何可能改变「技能是否被无效化」的操作(标记/属性/技能增删)都要
+    // 调 markInvalidSkillsDirty();RoomThread::trigger() 入口发现脏了才重算并下发
+    // invalidSkills 属性(见 RoomThread::flushInvalidSkills),UI 线程只读属性、不进 Lua。
+    inline void markInvalidSkillsDirty() { m_invalidSkillsDirty = true; }
+    inline bool takeInvalidSkillsDirty() { bool dirty = m_invalidSkillsDirty; m_invalidSkillsDirty = false; return dirty; }
     void notifySkillInvoked(ServerPlayer*player, const QString&skill_name);
     void broadcastSkillInvoke(const QString&skillName, const ServerPlayer*player = nullptr);
     void broadcastSkillInvoke(const QString&skillName, const QString&category);
@@ -697,6 +702,7 @@ private:
     bool m_surrenderRequestReceived = false;
     bool _virtual = false;
     RoomState _m_roomState = false;
+    bool m_invalidSkillsDirty = false;   // 「技能无效化名单」脏标记,见 markInvalidSkillsDirty()
 
     JsonArray m_fillAGarg;
     QList<JsonArray> m_takeAGargs;

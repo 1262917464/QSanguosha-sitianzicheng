@@ -917,6 +917,7 @@ void ServerPlayer::addSkill(const QString &skill_name)
 	}
 
 	Player::addSkill(skill_name);
+	room->markInvalidSkillsDirty();
 	JsonArray args;
 	args << (int)QSanProtocol::S_GAME_EVENT_ADD_SKILL << objectName() << skill_name;
 	room->doBroadcastNotify(QSanProtocol::S_COMMAND_LOG_EVENT, args);
@@ -925,6 +926,7 @@ void ServerPlayer::addSkill(const QString &skill_name)
 void ServerPlayer::loseSkill(const QString &skill_name)
 {
 	Player::loseSkill(skill_name);
+	room->markInvalidSkillsDirty();
 	JsonArray args;
 	args << (int)QSanProtocol::S_GAME_EVENT_LOSE_SKILL << objectName() << skill_name;
 	room->doBroadcastNotify(QSanProtocol::S_COMMAND_LOG_EVENT, args);
