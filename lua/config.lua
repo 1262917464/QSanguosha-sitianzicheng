@@ -88,6 +88,14 @@ config = {
 			"Wisdom,Ling,Yitian,Yinhu,Maotu,Dream",
 	},
 
+	-- 选包页里需要单开一栏(独立折叠区)的 lua 包分组:每个键是一个栏目标题,
+	-- 值为该栏内的包名列表(逗号分隔,按显示顺序);未列入的 lua 包仍按
+	-- 「lua 将包 / lua 卡牌」两区归置。
+	standalone_package_sections = {
+		["司天紫成·注略篇"] = "sitianzicheng_base,sitianzicheng,"..
+			"sitianzicheng_wei,sitianzicheng_shu,sitianzicheng_wu,sitianzicheng_qun",
+	},
+
 	--[[package_names = {
 		"StandardCard", "StandardExCard", "Maneuvering",
 		"LimitationBroken",

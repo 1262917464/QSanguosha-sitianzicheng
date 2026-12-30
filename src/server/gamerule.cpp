@@ -1167,7 +1167,7 @@ bool GameRule::trigger(TriggerEvent triggerEvent,Room *room,ServerPlayer *player
             }
         }
         if (sitianzichengEnabled() && death.who && death.who->getRole() == "tyrant") {
-            // 枭雄死亡：所有存活反贼视为内奸（内部角色改为 renegade，全场公开）
+            // 枭雄死亡：所有存活反贼视为内奸（内部角色改为 renegade，仅通知本人、不公开）
             LogMessage log;
             log.type = "$TyrantDeadToRenegade";
             log.from = death.who;
@@ -1175,7 +1175,7 @@ bool GameRule::trigger(TriggerEvent triggerEvent,Room *room,ServerPlayer *player
             foreach (ServerPlayer *p, room->getAlivePlayers()) {
                 if (p->getRole() == "rebel") {
                     p->setProperty("role", "renegade");
-                    room->broadcastProperty(p, "role");
+                    room->notifyProperty(p, p, "role");
                 }
             }
         }

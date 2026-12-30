@@ -148,7 +148,7 @@ add("ice_sword", S, 2)
 -- 翻译
 ----------------------------------------------------------------------
 sgs.LoadTranslationTable({
-    ["sitianzicheng_base"] = "注略篇·基础牌堆（标准+军争精简 108 张）",
+    ["sitianzicheng_base"] = "基础包",
 })
 
 stzc_base_keepalive = { stzc_base }

@@ -438,6 +438,8 @@ stzc_zlp_zaiqi = sgs.CreateTriggerSkill({
     name = "stzc_zlp_zaiqi",
     events = {sgs.DrawNCards},
     on_trigger = function(self, event, player, data, room)
+        local draw = data:toDraw()
+        if draw.reason ~= "draw_phase" then return false end
         if not player:isWounded() then return false end
         if not room:askForSkillInvoke(player, self:objectName(), data) then return false end
         local x = player:getMaxHp() - player:getHp() + 1
@@ -464,8 +466,6 @@ stzc_zlp_zaiqi = sgs.CreateTriggerSkill({
         if others:length() > 0 then
             room:obtainCard(player, sgs.DummyCard(others))
         end
-        -- data 是 DrawStruct 的 QVariant，不能用整数覆盖（会令 C++ 读回默认构造的 who=nil 并崩溃）
-        local draw = data:toDraw()
         draw.num = 0
         data:setValue(draw)
         return false
@@ -1139,7 +1139,6 @@ stzc_zlp_zhangxingcai:addSkill(stzc_zlp_qiangwu)
 stzc_zlp_zhangfei:addSkill(stzc_zlp_paoxiao_slash)
 stzc_zlp_machao:addSkill(stzc_zlp_tieji_invalid)
 stzc_zlp_pangtong:addSkill(stzc_zlp_lianhuan_extra)
-stzc_zlp_liaohua:addSkill(stzc_zlp_dangxian_slash)
 stzc_zlp_zhangxingcai:addSkill(stzc_zlp_qiangwu_mod)
 
 ----------------------------------------------------------------------
@@ -1147,7 +1146,7 @@ stzc_zlp_zhangxingcai:addSkill(stzc_zlp_qiangwu_mod)
 ----------------------------------------------------------------------
 
 sgs.LoadTranslationTable({
-    ["sitianzicheng_shu"] = "司天紫成·蜀将",
+    ["sitianzicheng_shu"] = "蜀将包",
 
     -- 蜀001 刘备
     ["stzc_zlp_liubei"] = "刘备",

@@ -32,6 +32,13 @@ local function gain_hudun(room, player, n)
     room:sendLog(log)
 end
 
+-- 包装任意绑定对象为 QVariant（供 setTag 等使用）
+local function to_qvariant(value)
+    local data = sgs.QVariant()
+    data:setValue(value)
+    return data
+end
+
 ----------------------------------------------------------------------
 -- 吴001 雄略命世 孙权 4HP
 ----------------------------------------------------------------------
@@ -199,38 +206,9 @@ stzc_zlp_sunquan:addSkill(stzc_zlp_jiuyuan)
 
 stzc_zlp_ganning = sgs.General(sitianzicheng_wu, "stzc_zlp_ganning", "wu", 4)
 
--- 勇进：限定技，出牌阶段，你可以依次移动场上至多三张装备牌。
-stzc_zlp_yongjin_card = sgs.CreateSkillCard({
-    name = "stzc_zlp_yongjinCard",
-    target_fixed = true,
-    on_use = function(self, room, source, targets)
-        room:doSuperLightbox(source, "stzc_zlp_yongjin")
-        room:removePlayerMark(source, "@stzc_zlp_yongjin_mark")
-        for i = 0, 2 do
-            if source:isDead() then break end
-            if room:moveField(source, "stzc_zlp_yongjin", i == 0, "e") < 0 then break end
-        end
-    end,
-})
-
-stzc_zlp_yongjin = sgs.CreateZeroCardViewAsSkill({
-    name = "stzc_zlp_yongjin",
-    frequency = sgs.Skill_Limited,
-    limit_mark = "@stzc_zlp_yongjin_mark",
-    view_as = function(self)
-        return stzc_zlp_yongjin_card:clone()
-    end,
-    enabled_at_play = function(self, player)
-        if player:getMark("@stzc_zlp_yongjin_mark") <= 0 then return false end
-        for _, p in sgs.qlist(player:getAliveSiblings(true)) do
-            if not p:getEquips():isEmpty() then return true end
-        end
-        return false
-    end,
-})
-
+-- 勇进：与官方 tenyearyongjin 行为一致（依次移动场上至多三张装备牌），直接复用。
 stzc_zlp_ganning:addSkill("qixi")
-stzc_zlp_ganning:addSkill(stzc_zlp_yongjin)
+stzc_zlp_ganning:addSkill("tenyearyongjin")
 
 ----------------------------------------------------------------------
 -- 吴004 奋身出命 黄盖 4HP
@@ -294,6 +272,22 @@ stzc_zlp_huanggai:addSkill(stzc_zlp_kuru_slash)
 
 stzc_zlp_sunshangxiang = sgs.General(sitianzicheng_wu, "stzc_zlp_sunshangxiang", "wu", 3, false)
 
+-- 枭姬：当你失去装备区里的牌后，你可以摸两张牌。（按次结算：一次失去多张只摸两张，
+--       与官方 xiaoji 的逐张结算不同，故自写）
+stzc_zlp_xiaoji = sgs.CreateTriggerSkill({
+    name = "stzc_zlp_xiaoji",
+    frequency = sgs.Skill_Frequent,
+    events = {sgs.CardsMoveOneTime},
+    on_trigger = function(self, event, player, data, room)
+        local move = data:toMoveOneTime()
+        if not move.from or move.from:objectName() ~= player:objectName() then return false end
+        if not move.from_places:contains(sgs.Player_PlaceEquip) then return false end
+        if not room:askForSkillInvoke(player, self:objectName(), data) then return false end
+        player:drawCards(2, self:objectName())
+        return false
+    end,
+})
+
 -- 结姻：出牌阶段限一次，你可以弃置两张手牌并选择一名其他男性角色，
 --       令你与其之中未受伤的角色摸一张牌，已受伤的角色回复1点体力。
 stzc_zlp_jieyin_card = sgs.CreateSkillCard({
@@ -354,7 +348,7 @@ stzc_zlp_jieyin = sgs.CreateViewAsSkill({
     end,
 })
 
-stzc_zlp_sunshangxiang:addSkill("xiaoji")
+stzc_zlp_sunshangxiang:addSkill(stzc_zlp_xiaoji)
 stzc_zlp_sunshangxiang:addSkill(stzc_zlp_jieyin)
 
 ----------------------------------------------------------------------
@@ -400,12 +394,40 @@ stzc_zlp_sunjian:addSkill("yinghun")
 stzc_zlp_sunjian:addSkill(stzc_zlp_wulie)
 
 ----------------------------------------------------------------------
--- 吴010 霸王临东 孙策 4HP（山包原版，一字不改）
+-- 吴010 霸王临东 孙策 4HP
 ----------------------------------------------------------------------
+
+-- 魂姿：觉醒技，准备阶段，若你的体力值为1，你减1点体力上限，获得“英姿”和“英魂”。
+--       描述与官方 hunzi 一致，但觉醒获得的是“注略英姿”（stzc_zlp_yingzi），故自写；
+--       同时设置 mark "hunzi"，供官方制霸（zhiba）判定“已发动过魂姿”。
+stzc_zlp_hunzi = sgs.CreateTriggerSkill({
+    name = "stzc_zlp_hunzi",
+    frequency = sgs.Skill_Wake,
+    events = {sgs.EventPhaseStart},
+    on_trigger = function(self, event, player, data, room)
+        if player:getPhase() ~= sgs.Player_Start then return false end
+        if player:getHp() ~= 1 then return false end
+        if player:getMark(self:objectName()) > 0 then return false end
+        room:sendCompulsoryTriggerLog(player, self:objectName())
+        room:setPlayerMark(player, self:objectName(), 1)
+        room:doSuperLightbox(player, self:objectName())
+        room:setPlayerMark(player, "hunzi", 1)
+        room:loseMaxHp(player, 1, self:objectName())
+        if not player:isDead() then
+            if not player:hasSkill("stzc_zlp_yingzi", true) then
+                room:acquireSkill(player, "stzc_zlp_yingzi")
+            end
+            if not player:hasSkill("yinghun", true) then
+                room:acquireSkill(player, "yinghun")
+            end
+        end
+        return false
+    end,
+})
 
 stzc_zlp_sunce = sgs.General(sitianzicheng_wu, "stzc_zlp_sunce$", "wu", 4)
 stzc_zlp_sunce:addSkill("jiang")
-stzc_zlp_sunce:addSkill("hunzi")
+stzc_zlp_sunce:addSkill(stzc_zlp_hunzi)
 stzc_zlp_sunce:addSkill("zhiba")
 
 ----------------------------------------------------------------------
@@ -428,9 +450,9 @@ stzc_zlp_yingzi = sgs.CreateTriggerSkill({
     frequency = sgs.Skill_Compulsory,
     events = {sgs.DrawNCards},
     on_trigger = function(self, event, player, data, room)
-        room:sendCompulsoryTriggerLog(player, self:objectName())
-        -- data 是 DrawStruct 的 QVariant，额外摸一张须改 num，不能用整数覆盖
         local draw = data:toDraw()
+        if draw.reason ~= "draw_phase" then return false end
+        room:sendCompulsoryTriggerLog(player, self:objectName())
         draw.num = draw.num + 1
         data:setValue(draw)
         return false
@@ -514,11 +536,11 @@ stzc_zlp_zhouyu:addSkill(stzc_zlp_yingzi)
 stzc_zlp_zhouyu:addSkill(stzc_zlp_fanjian)
 
 ----------------------------------------------------------------------
--- 吴006 青灯燃蘅 大乔 3HP（国色/流离 与原版一致，复用）
+-- 吴006 青灯燃蘅 大乔 3HP（流离与原版一致复用；国色复用逐字一致的 nosguose）
 ----------------------------------------------------------------------
 
 stzc_zlp_daqiao = sgs.General(sitianzicheng_wu, "stzc_zlp_daqiao", "wu", 3, false)
-stzc_zlp_daqiao:addSkill("guose")
+stzc_zlp_daqiao:addSkill("nosguose")
 stzc_zlp_daqiao:addSkill("liuli")
 
 ----------------------------------------------------------------------
@@ -555,11 +577,74 @@ stzc_zlp_luxun:addSkill("nosqianxun")
 stzc_zlp_luxun:addSkill(stzc_zlp_dushi)
 
 ----------------------------------------------------------------------
--- 吴011 紫星祈月 小乔 3HP（天香/红颜 与原版一致，复用）
+-- 吴011 紫星祈月 小乔 3HP（红颜与原版一致复用；天香自写）
 ----------------------------------------------------------------------
 
+-- 天香：当你受到伤害时，你可以弃置一张红桃手牌，将此伤害转移给一名其他角色，
+--       然后你选择一项：令其摸一张牌；或令其摸X张牌（X为其已损失的体力值）。
+--       与官方 tianxiang（固定摸X）不同，故自写。转移走引擎 TransferDamage 通道：
+--       DamageInflicted 里设 TransferDamage 标记并返回 true（视为防止原伤害），
+--       由 room 递归结算转移伤害，DamageComplete（transfer_reason 匹配）后询问摸牌数。
+stzc_zlp_tianxiang = sgs.CreateTriggerSkill({
+    name = "stzc_zlp_tianxiang",
+    events = {sgs.DamageInflicted, sgs.DamageComplete},
+    can_trigger = function(self, target)
+        return target and target:isAlive()
+    end,
+    on_trigger = function(self, event, player, data, room)
+        if event == sgs.DamageInflicted then
+            if not player:hasSkill(self:objectName(), true) then return false end
+            if player:getHandcardNum() < 1 then return false end
+            local hongyan = player:hasSkill("hongyan", true)
+            local has_heart = false
+            for _, c in sgs.qlist(player:getHandcards()) do
+                local suit = c:getSuit()
+                if suit == sgs.Card_Heart or (hongyan and suit == sgs.Card_Spade) then
+                    has_heart = true
+                    break
+                end
+            end
+            if not has_heart then return false end
+            if not room:askForSkillInvoke(player, self:objectName(), data) then return false end
+            local card = room:askForCard(player, ".|heart|.|hand",
+                "@stzc_zlp_tianxiang-discard", data, sgs.Card_MethodNone)
+            if not card then return false end
+            local candidates = sgs.SPlayerList()
+            for _, p in sgs.qlist(room:getOtherPlayers(player)) do
+                if p:isAlive() and not player:isProhibited(p, card) then
+                    candidates:append(p)
+                end
+            end
+            if candidates:isEmpty() then return false end
+            local target = room:askForPlayerChosen(player, candidates, self:objectName(),
+                "stzc_zlp_tianxiang_choose", false, true)
+            if not target then return false end
+            room:throwCard(card:getEffectiveId(), self:objectName(), player, player)
+            local damage = data:toDamage()
+            damage.to = target
+            damage.transfer = true
+            damage.transfer_reason = "stzc_zlp_tianxiang"
+            player:setTag("TransferDamage", to_qvariant(damage))
+            return true
+        else
+            local damage = data:toDamage()
+            if not damage.transfer or damage.transfer_reason ~= "stzc_zlp_tianxiang" then return false end
+            local owner = room:findPlayerBySkillName(self:objectName())
+            if not owner or not owner:isAlive() then return false end
+            local choice = room:askForChoice(owner, self:objectName(),
+                "stzc_zlp_tianxiang_draw1+stzc_zlp_tianxiang_drawx", data)
+            if choice == "stzc_zlp_tianxiang_draw1" then
+                player:drawCards(1, self:objectName())
+            else
+                player:drawCards(player:getLostHp(), self:objectName())
+            end
+        end
+        return false
+    end,
+})
+
 stzc_zlp_xiaoqiao = sgs.General(sitianzicheng_wu, "stzc_zlp_xiaoqiao", "wu", 3, false)
-stzc_zlp_xiaoqiao:addSkill("tianxiang")
+stzc_zlp_xiaoqiao:addSkill(stzc_zlp_tianxiang)
 stzc_zlp_xiaoqiao:addSkill("hongyan")
 
 ----------------------------------------------------------------------
@@ -581,6 +666,10 @@ stzc_zlp_buqu = sgs.CreateTriggerSkill({
     name = "stzc_zlp_buqu",
     events = {sgs.AskForPeaches},
     on_trigger = function(self, event, player, data, room)
+        -- AskForPeaches 会对每个潜在救角色各触发一次，必须校验濒死者是自己
+        local dying = data:toDying()
+        if not dying.who or dying.who:objectName() ~= player:objectName() then return false end
+        if player:getHp() > 0 then return false end
         if not room:askForSkillInvoke(player, self:objectName(), data) then return false end
         local id = room:drawCard()
         local card = sgs.Sanguosha:getCard(id)
@@ -638,11 +727,70 @@ stzc_zlp_lusu:addSkill("haoshi")
 stzc_zlp_lusu:addSkill("dimeng")
 
 ----------------------------------------------------------------------
--- 吴015 经天纬地 张昭&张纮 3HP（直谏/固政 与原版一致，复用）
+-- 吴015 经天纬地 张昭&张纮 3HP（固政与原版一致复用；直谏自写）
 ----------------------------------------------------------------------
 
+-- 直谏：出牌阶段，你可以将手牌中的装备牌赠予其他角色，然后摸一张牌。
+--       “赠予”可替换其原装备（原装备置入弃牌堆），但只能用手牌中的装备牌
+--       （官方 zhijian 不能替换、olzhijian 不限手牌，均不符，故自写）。
+stzc_zlp_zhijian_card = sgs.CreateSkillCard({
+    name = "stzc_zlp_zhijianCard",
+    will_throw = false,
+    handling_method = sgs.Card_MethodNone,
+    filter = function(self, targets, to_select, source)
+        if #targets > 0 or to_select:objectName() == source:objectName() then return false end
+        local ids = self:getSubcards()
+        if ids:length() ~= 1 then return false end
+        local c = sgs.Sanguosha:getCard(ids:first())
+        if not c or not c:isKindOf("EquipCard") then return false end
+        local loc = c:getRealCard():toEquipCard():location()
+        if not to_select:hasEquipArea(loc) then return false end
+        return not source:isProhibited(to_select, c)
+    end,
+    feasible = function(self, targets)
+        return #targets == 1
+    end,
+    on_use = function(self, room, source, targets)
+        local to = targets[1]
+        if not to then return end
+        local id = self:getSubcards():first()
+        local c = sgs.Sanguosha:getCard(id)
+        if not c then return end
+        local reason = sgs.CardMoveReason(sgs.CardMoveReason_S_REASON_RECYCLE,
+            source:objectName(), to:objectName(), "stzc_zlp_zhijian", "")
+        local moves = sgs.CardsMoveList()
+        local loc = c:getRealCard():toEquipCard():location()
+        local old = to:getEquip(loc)
+        if old then
+            moves:append(sgs.CardsMoveStruct(old:getId(), nil, sgs.Player_DiscardPile, reason))
+        end
+        moves:append(sgs.CardsMoveStruct(id, to, sgs.Player_PlaceEquip, reason))
+        room:moveCardsAtomic(moves, true)
+        if source:isAlive() then
+            source:drawCards(1, "stzc_zlp_zhijian")
+        end
+    end,
+})
+
+stzc_zlp_zhijian = sgs.CreateOneCardViewAsSkill({
+    name = "stzc_zlp_zhijian",
+    filter_pattern = "EquipCard|.|.|hand",
+    view_as = function(self, card)
+        local sc = stzc_zlp_zhijian_card:clone()
+        sc:addSubcard(card)
+        sc:setSkillName("stzc_zlp_zhijian")
+        return sc
+    end,
+    enabled_at_play = function(self, player)
+        for _, c in sgs.qlist(player:getHandcards()) do
+            if c:isKindOf("EquipCard") then return true end
+        end
+        return false
+    end,
+})
+
 stzc_zlp_zhangzhang = sgs.General(sitianzicheng_wu, "stzc_zlp_zhangzhang", "wu", 3)
-stzc_zlp_zhangzhang:addSkill("zhijian")
+stzc_zlp_zhangzhang:addSkill(stzc_zlp_zhijian)
 stzc_zlp_zhangzhang:addSkill("guzheng")
 
 ----------------------------------------------------------------------
@@ -684,8 +832,8 @@ stzc_zlp_hongyuan = sgs.CreateTriggerSkill({
     events = {sgs.DrawNCards, sgs.AfterDrawNCards},
     on_trigger = function(self, event, player, data, room)
         if event == sgs.DrawNCards then
-            -- data 是 DrawStruct 的 QVariant，data:toInt() 恒为 0，须用 draw.num 判断
             local draw = data:toDraw()
+            if draw.reason ~= "draw_phase" then return false end
             if draw.num < 2 then return false end
             if not room:askForSkillInvoke(player, self:objectName(), data) then return false end
             player:setFlags("stzc_zlp_hongyuan")
@@ -902,12 +1050,17 @@ stzc_zlp_diancai = sgs.CreateTriggerSkill({
                 room:addPlayerMark(player, "stzc_zlp_diancai_cnt-Clear", move.card_ids:length())
             end
         elseif player:getPhase() == sgs.Player_Play then
-            local n = player:getMark("stzc_zlp_diancai_cnt-Clear")
-            if n < 1 or n < player:getHp() then return false end
-            local rest = player:getMaxHp() - player:getHandcardNum()
+            -- player 为出牌阶段结束者；EventPhaseEnd 只以阶段结束者触发一次，
+            -- 此处需反查技能拥有者（吕范）结算，不能直接用 player 的状态。
+            local lvfan = room:findPlayerBySkillName(self:objectName())
+            if not lvfan or not lvfan:isAlive() then return false end
+            if lvfan:objectName() == player:objectName() then return false end
+            local n = lvfan:getMark("stzc_zlp_diancai_cnt-Clear")
+            if n < 1 or n < lvfan:getHp() then return false end
+            local rest = lvfan:getMaxHp() - lvfan:getHandcardNum()
             if rest <= 0 then return false end
-            if room:askForSkillInvoke(player, self:objectName(), data) then
-                player:drawCards(rest, self:objectName())
+            if room:askForSkillInvoke(lvfan, self:objectName(), data) then
+                lvfan:drawCards(rest, self:objectName())
             end
         end
         return false
@@ -915,6 +1068,7 @@ stzc_zlp_diancai = sgs.CreateTriggerSkill({
 })
 
 stzc_zlp_lvfan:addSkill(stzc_zlp_diandu)
+stzc_zlp_lvfan:addSkill(stzc_zlp_diancai)
 
 ----------------------------------------------------------------------
 -- 吴023 壮怀激烈 陈武&董袭 4HP
@@ -1481,7 +1635,7 @@ sitianzicheng_wu:addSkills(stzc_zlp_meibu_filter)
 ----------------------------------------------------------------------
 
 sgs.LoadTranslationTable({
-    ["sitianzicheng_wu"] = "司天紫成·吴将",
+    ["sitianzicheng_wu"] = "吴将包",
 
     -- 吴001 孙权
     ["stzc_zlp_sunquan"] = "孙权",
@@ -1496,9 +1650,7 @@ sgs.LoadTranslationTable({
     -- 吴002 甘宁
     ["stzc_zlp_ganning"] = "甘宁",
     ["#stzc_zlp_ganning"] = "孤楫击川",
-    ["stzc_zlp_yongjin"] = "勇进",
-    [":stzc_zlp_yongjin"] = "限定技，出牌阶段，你可以依次移动场上至多三张装备牌。",
-    ["stzc_zlp_yongjinCard"] = "勇进",
+    ["tenyearyongjinMark"] = "勇进",
 
     -- 吴004 黄盖
     ["stzc_zlp_huanggai"] = "黄盖",
@@ -1510,6 +1662,8 @@ sgs.LoadTranslationTable({
     -- 吴008 孙尚香
     ["stzc_zlp_sunshangxiang"] = "孙尚香",
     ["#stzc_zlp_sunshangxiang"] = "辛神虎魄",
+    ["stzc_zlp_xiaoji"] = "枭姬",
+    [":stzc_zlp_xiaoji"] = "当你失去装备区里的牌后，你可以摸两张牌。",
     ["stzc_zlp_jieyin"] = "结姻",
     [":stzc_zlp_jieyin"] = "出牌阶段限一次，你可以弃置两张手牌并选择一名其他男性角色，令你与其之中未受伤的角色摸一张牌，已受伤的角色回复1点体力。",
     ["stzc_zlp_jieyinCard"] = "结姻",
@@ -1524,6 +1678,8 @@ sgs.LoadTranslationTable({
     -- 吴010 孙策
     ["stzc_zlp_sunce"] = "孙策",
     ["#stzc_zlp_sunce"] = "霸王临东",
+    ["stzc_zlp_hunzi"] = "魂姿",
+    [":stzc_zlp_hunzi"] = "觉醒技，准备阶段，若你的体力值为1，你减1点体力上限，获得“英姿”和“英魂”。",
 
     -- 吴003 吕蒙
     ["stzc_zlp_lvmeng"] = "吕蒙",
@@ -1552,6 +1708,12 @@ sgs.LoadTranslationTable({
     -- 吴011 小乔
     ["stzc_zlp_xiaoqiao"] = "小乔",
     ["#stzc_zlp_xiaoqiao"] = "紫星祈月",
+    ["stzc_zlp_tianxiang"] = "天香",
+    [":stzc_zlp_tianxiang"] = "当你受到伤害时，你可以弃置一张红桃手牌，将此伤害转移给一名其他角色，然后你选择一项：令其摸一张牌；或令其摸X张牌（X为其已损失的体力值）。",
+    ["@stzc_zlp_tianxiang-discard"] = "天香：请弃置一张红桃手牌",
+    ["stzc_zlp_tianxiang_choose"] = "天香：请选择一名其他角色，将伤害转移给其",
+    ["stzc_zlp_tianxiang_draw1"] = "令其摸一张牌",
+    ["stzc_zlp_tianxiang_drawx"] = "令其摸X张牌",
 
     -- 吴012 太史慈
     ["stzc_zlp_taishici"] = "太史慈",
@@ -1572,6 +1734,9 @@ sgs.LoadTranslationTable({
     -- 吴015 张昭&张纮
     ["stzc_zlp_zhangzhang"] = "张昭&张纮",
     ["#stzc_zlp_zhangzhang"] = "经天纬地",
+    ["stzc_zlp_zhijian"] = "直谏",
+    [":stzc_zlp_zhijian"] = "出牌阶段，你可以将手牌中的装备牌赠予其他角色，然后摸一张牌。",
+    ["stzc_zlp_zhijianCard"] = "直谏",
 
     -- 吴016 丁奉
     ["stzc_zlp_dingfeng"] = "丁奉",
@@ -1677,7 +1842,6 @@ sgs.LoadTranslationTable({
     ["stzc_zlp_mumu_armor"] = "穆穆：请选择一名角色，获得其装备区的防具牌",
 
     -- 限定技标记
-    ["stzc_zlp_yongjin_mark"] = "勇进",
     ["stzc_zlp_wulie_mark"] = "武烈",
 })
 
@@ -1685,11 +1849,13 @@ sgs.LoadTranslationTable({
 stzc_zlp_keepalive = {
     stzc_zlp_zhiheng_card, stzc_zlp_zhiheng,
     stzc_zlp_jiuyuan_use_card, stzc_zlp_jiuyuan_use, stzc_zlp_jiuyuan_rule, stzc_zlp_jiuyuan,
-    stzc_zlp_yongjin_card, stzc_zlp_yongjin,
+    stzc_zlp_xiaoji,
     stzc_zlp_kuru_card, stzc_zlp_kuru, stzc_zlp_kuru_slash,
     stzc_zlp_jieyin_card, stzc_zlp_jieyin,
     stzc_zlp_wulie,
     stzc_zlp_yingzi, stzc_zlp_yingzi_max,
+    stzc_zlp_hunzi,
+    stzc_zlp_tianxiang,
     stzc_zlp_fanjian_card, stzc_zlp_fanjian,
     stzc_zlp_dushi,
     stzc_zlp_buqu, stzc_zlp_fenji,
@@ -1697,6 +1863,7 @@ stzc_zlp_keepalive = {
     stzc_zlp_yicheng, stzc_zlp_yicheng_effect,
     stzc_zlp_xuanfeng, stzc_zlp_xuanfeng_count,
     stzc_zlp_diandu_card, stzc_zlp_diandu, stzc_zlp_diancai,
+    stzc_zlp_zhijian_card, stzc_zlp_zhijian,
     stzc_zlp_duanxie_card, stzc_zlp_duanxie, stzc_zlp_fenming,
     stzc_zlp_anxu_card, stzc_zlp_anxu,
     stzc_zlp_gongji_card, stzc_zlp_gongji, stzc_zlp_gongji_range,

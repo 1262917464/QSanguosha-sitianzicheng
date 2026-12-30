@@ -722,7 +722,7 @@ sitianzicheng_wei:insertRelatedSkills("stzc_zlp_luoyi", "#stzc_zlp_luoyi-buff")
 ----------------------------------------------------------------------
 
 sgs.LoadTranslationTable({
-    ["sitianzicheng_wei"] = "司天紫成·注略篇 魏将包",
+    ["sitianzicheng_wei"] = "魏将包",
 
     -- 魏001 曹操
     ["stzc_zlp_wei001"] = "曹操",

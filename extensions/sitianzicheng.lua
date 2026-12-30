@@ -499,16 +499,23 @@ local huxin_skill = sgs.CreateTriggerSkill({
 })
 
 -- 女装
+-- 引擎伤害流程为 ConfirmDamage → Predamage → DamageForseen → ...。
+-- 影【杀】与绝情都在 Predamage 把伤害转为体力流失并 return true 中断流程，
+-- DamageForseen 不会触发，因此这里用更高优先级（3 > 默认 2）在转化发生前
+-- 把 +1 加到 damage 上，转化后的体力流失自然带上这 1 点。
 local nvzhuang_skill = sgs.CreateTriggerSkill({
     name = "stzc_nvzhuang",
     frequency = sgs.Skill_Compulsory,
-    events = {sgs.TargetConfirmed, sgs.DamageForseen},
+    events = {sgs.TargetConfirmed, sgs.DamageForseen, sgs.Predamage},
     global = true,
+    priority = {2, 2, 3},
     can_trigger = function(self, target)
-        return target and target:isAlive() and target:hasArmorEffect("stzc_nvzhuang")
+        -- Predamage 的触发对象是伤害来源（damage.from），不能在这里过滤女装持有者
+        return target and target:isAlive()
     end,
     on_trigger = function(self, event, player, data, room)
         if event == sgs.TargetConfirmed then
+            if not player:hasArmorEffect("stzc_nvzhuang") then return false end
             local use = data:toCardUse()
             if use.card:isKindOf("Slash") and use.to:contains(player) and player:isMale() then
                 room:sendCompulsoryTriggerLog(player, self:objectName())
@@ -524,9 +531,28 @@ local nvzhuang_skill = sgs.CreateTriggerSkill({
                 end
             end
         elseif event == sgs.DamageForseen then
+            if not player:hasArmorEffect("stzc_nvzhuang") then return false end
             local damage = data:toDamage()
             if damage.card and damage.card:hasFlag("stzc_nvzhuang_debuff") then
                 player:damageRevises(data, 1)
+            end
+        elseif event == sgs.Predamage then
+            -- player 是伤害来源；真正要判断的是 damage.to（女装持有者）
+            local damage = data:toDamage()
+            if not damage.card or not damage.card:hasFlag("stzc_nvzhuang_debuff") then return false end
+            local to = damage.to
+            if not to or not to:isAlive() then return false end
+            if not to:hasArmorEffect("stzc_nvzhuang") then return false end
+            if not to:isMale() then return false end
+            -- 仅当这次伤害将被转化为体力流失（影【杀】，或来源有“绝情”）时把 +1 加到转化上
+            local converted = false
+            if damage.card:objectName() == "stzc_ying_slash" then
+                converted = true
+            elseif damage.from and damage.from:isAlive() and damage.from:hasSkill("jueqing") then
+                converted = true
+            end
+            if converted then
+                to:damageRevises(data, 1)
             end
         end
         return false
@@ -703,6 +729,76 @@ add_card(shezhan, sgs.Card_Heart, 1, false)
 add_card(shezhan, sgs.Card_Diamond, 1, false)
 
 -- 【刮骨疗毒】
+-- 负面装备牌：折戟、驽马恒为负面；女装仅对男性角色有负面效果
+local function guagu_is_negative_equip(p, card)
+    local name = card:objectName()
+    if name == "stzc_zheji" or name == "stzc_numa" then return true end
+    if name == "stzc_nvzhuang" and p:isMale() then return true end
+    return false
+end
+
+-- 武将牌异常状态：翻面或横置（连环）
+local function guagu_is_abnormal(p)
+    return (not p:faceUp()) or p:isChained()
+end
+
+local function guagu_has_negative_judge(p)
+    for _, card in sgs.qlist(p:getJudgingArea()) do
+        if card:isKindOf("DelayedTrick") then return true end
+    end
+    return false
+end
+
+local function guagu_has_negative_equip(p)
+    for _, card in sgs.qlist(p:getEquips()) do
+        if guagu_is_negative_equip(p, card) then return true end
+    end
+    return false
+end
+
+local function guagu_has_silver_lion(p)
+    for _, card in sgs.qlist(p:getEquips()) do
+        if card:objectName() == "silver_lion" then return true end
+    end
+    return false
+end
+
+-- 场上负面牌 = 判定区负面牌 + 装备区负面牌
+local function guagu_has_negative_field(p)
+    return guagu_has_negative_judge(p) or guagu_has_negative_equip(p)
+end
+
+-- 弃置“场上”（装备区+判定区）的任意张牌：逐张询问，由目标自选，可随时取消停止
+local function guagu_ask_discard_field(room, p, reason)
+    while p:isAlive() do
+        local ids = p:getEquipsId()
+        for _, id in sgs.qlist(p:getJudgingAreaID()) do
+            ids:append(id)
+        end
+        if ids:isEmpty() then break end
+        local id = room:askForCardChosen(p, p, "ej", reason, false,
+            sgs.Card_MethodDiscard, sgs.IntList(), true)
+        if id < 0 then break end
+        room:throwCard(id, reason, p)
+    end
+end
+
+local function guagu_has_red_card(p)
+    for _, card in sgs.qlist(p:getHandcards()) do
+        if card:isRed() then return true end
+    end
+    return false
+end
+
+local function guagu_target_ok(source, to)
+    if not to or not to:isAlive() then return false end
+    return to:isWounded()
+        or guagu_is_abnormal(to)
+        or guagu_has_negative_judge(to)
+        or guagu_has_negative_equip(to)
+        or guagu_has_silver_lion(to)
+end
+
 local guagu = sgs.CreateTrickCard({
     name = "stzc_guagu",
     class_name = "StzcGuagu",
@@ -711,8 +807,8 @@ local guagu = sgs.CreateTrickCard({
     can_recast = false,
     is_cancelable = true,
     available = function(self, player)
-        for _, to in sgs.list(player:getAliveSiblings(true)) do
-            if not player:isProhibited(to, self) then
+        for _, to in sgs.qlist(player:getAliveSiblings(true)) do
+            if not player:isProhibited(to, self) and guagu_target_ok(player, to) then
                 return self:cardIsAvailable(player)
             end
         end
@@ -720,38 +816,44 @@ local guagu = sgs.CreateTrickCard({
     end,
     filter = function(self, targets, to_select, source)
         return #targets < 1 and not source:isProhibited(to_select, self)
+            and guagu_target_ok(source, to_select)
     end,
     on_effect = function(self, effect)
         local room = effect.to:getRoom()
         local from = effect.from
         local to = effect.to
-        local beishui = false
-        if from and from:isAlive() then
+        if not to:isAlive() then return end
+
+        local beishui_worthy = to:isWounded()
+            and (guagu_is_abnormal(to) or guagu_has_negative_field(to))
+
+        -- 背水：指定目标后弃置一张红色牌发动
+        local used_red = false
+        if from and from:isAlive() and beishui_worthy
+            and guagu_has_red_card(from) then
             local red = room:askForCard(from, ".|red", "stzc_guagu_beishui", to_data(effect), sgs.Card_MethodDiscard)
             if red then
                 room:throwCard(red, self:objectName(), from)
-                beishui = true
+                used_red = true
             end
         end
-        if beishui then
-            if to:isAlive() then
-                room:recover(to, sgs.RecoverStruct(from, self, 1))
-            end
+
+        if used_red and beishui_worthy then
+            -- 背水：先回1血并复原武将牌，再由目标自选弃置场上任意张牌
+            --（目标可自选弃掉白银狮子等牌，触发其自带效果）
+            room:recover(to, sgs.RecoverStruct(from, self, 1))
             if to:isAlive() then
                 reset_general(room, to)
-                room:askForDiscard(to, self:objectName(), 99, 0, true, true, "stzc_guagu_discard")
+                guagu_ask_discard_field(room, to, self:objectName())
             end
         else
+            -- 不弃牌：目标角色选择自己需要的一个选项
             local choice = room:askForChoice(to, self:objectName(), "stzc_guagu_heal+stzc_guagu_reset")
             if choice == "stzc_guagu_heal" then
-                if to:isAlive() then
-                    room:recover(to, sgs.RecoverStruct(from, self, 1))
-                end
+                room:recover(to, sgs.RecoverStruct(from, self, 1))
             else
-                if to:isAlive() then
-                    reset_general(room, to)
-                    room:askForDiscard(to, self:objectName(), 99, 0, true, true, "stzc_guagu_discard")
-                end
+                reset_general(room, to)
+                guagu_ask_discard_field(room, to, self:objectName())
             end
         end
     end,
@@ -1198,7 +1300,7 @@ sitianzicheng:addSkills(fanke_trigger)
 ----------------------------------------------------------------------
 
 sgs.LoadTranslationTable({
-    ["sitianzicheng"] = "司天紫成·注略篇",
+    ["sitianzicheng"] = "注略篇手牌包",
 
     -- 基本牌
     ["stzc_huan_slash"] = "幻杀",
@@ -1222,7 +1324,6 @@ sgs.LoadTranslationTable({
     ["stzc_guagu_heal"] = "回复1点体力",
     ["stzc_guagu_reset"] = "重置武将牌并弃置任意张牌",
     ["stzc_guagu_beishui"] = "刮骨疗毒：你可以弃置一张红色牌发动“背水”",
-    ["stzc_guagu_discard"] = "刮骨疗毒：请弃置任意张牌",
     ["stzc_guruo"] = "固若金汤",
     [":stzc_guruo"] = "锦囊牌<br/><b>时机</b>：出牌阶段，对一名角色使用<br/><b>效果</b>：若目标角色有已废除的装备栏，则恢复其一个装备栏；否则，其改为获得1枚“护盾”。",
     ["stzc_zhancao"] = "斩草除根",
@@ -1257,7 +1358,7 @@ sgs.LoadTranslationTable({
     ["stzc_huxinjing"] = "护心镜",
     [":stzc_huxinjing"] = "装备牌/防具<br/><b>可赠予</b><br/><b>防具技能</b>：当你受到致命伤害时，你可以将装备区里的此牌置入弃牌堆，然后防止此伤害。",
     ["stzc_nvzhuang"] = "女装",
-    [":stzc_nvzhuang"] = "装备牌/防具<br/><b>可赠予</b><br/><b>防具技能</b>：锁定技，若你是男性角色，当你成为【杀】的目标后，你进行判定：若结果为黑色，此【杀】伤害+1。",
+    [":stzc_nvzhuang"] = "装备牌/防具<br/><b>可赠予</b><br/><b>防具技能</b>：锁定技，若你是男性角色，当你成为【杀】的目标后，你进行判定：若结果为黑色，此【杀】伤害+1；若此【杀】的伤害被转化为体力流失，则改为流失体力+1。",
     ["stzc_numa"] = "驽马",
     [":stzc_numa"] = "装备牌/进攻坐骑（-1）<br/><b>可赠予</b><br/><b>坐骑技能</b>：锁定技，其他角色计算与你的距离视为1。",
     ["stzc_zhaoye"] = "照夜玉狮子",

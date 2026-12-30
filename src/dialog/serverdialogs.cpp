@@ -185,19 +185,26 @@ QWidget *ServerDialog::createPackageTab()
 			sectionsLayout->addWidget(section);
 	}
 
-	// LuaPackages config 里运行时注册的 lua 包,分「lua 将包 / lua 卡牌」两区单列。
+	// LuaPackages config 里运行时注册的 lua 包:未列入独立栏目的仍分
+	// 「lua 将包 / lua 卡牌」两区;config.lua 的 standalone_package_sections
+	// 里每个键是一个独立栏目标题,值为该栏内的包名列表(逗号分隔,按显示顺序),
+	// 如「司天紫成·注略篇」一栏收纳基础牌堆/手牌包/魏蜀吴将包,便于整线启停。
+	QVariantMap standalone_map = GetConfigFromLuaState(
+		Sanguosha->getLuaState(), "standalone_package_sections").toMap();
+	QStringList standalone_packages;
+	foreach (QString title, standalone_map.keys())
+		foreach (QString pn, standalone_map.value(title).toString().split(","))
+			if (!pn.isEmpty()) standalone_packages << pn;
 	CollapsibleSection *lua_package = new CollapsibleSection(Sanguosha->translate("lua_package"));
 	CollapsibleSection *lua_card = new CollapsibleSection(Sanguosha->translate("lua_card"));
 	foreach (QString pn, Config.value("LuaPackages").toString().split("+")) {
 		const Package *package = Sanguosha->findChild<const Package *>(pn);
-		if (package == nullptr) continue;
+		if (package == nullptr || standalone_packages.contains(pn)) continue;
+		QCheckBox *checkbox = makeCheckbox(package);
+		extension_group->addButton(checkbox);
 		if (package->getType() == Package::GeneralPack) {
-			QCheckBox *checkbox = makeCheckbox(package);
-			extension_group->addButton(checkbox);
 			lua_package->addPackageCheckbox(checkbox);
 		} else if (package->getType() == Package::CardPack) {
-			QCheckBox *checkbox = makeCheckbox(package);
-			extension_group->addButton(checkbox);
 			lua_card->addPackageCheckbox(checkbox);
 		}
 	}
@@ -205,6 +212,18 @@ QWidget *ServerDialog::createPackageTab()
 	else sectionsLayout->addWidget(lua_package);
 	if (lua_card->isEmpty()) delete lua_card;
 	else sectionsLayout->addWidget(lua_card);
+	foreach (QString title, standalone_map.keys()) {
+		CollapsibleSection *section = new CollapsibleSection(title);
+		foreach (QString pn, standalone_map.value(title).toString().split(",")) {
+			const Package *package = Sanguosha->findChild<const Package *>(pn);
+			if (package == nullptr) continue;
+			QCheckBox *checkbox = makeCheckbox(package);
+			extension_group->addButton(checkbox);
+			section->addPackageCheckbox(checkbox);
+		}
+		if (section->isEmpty()) delete section;
+		else sectionsLayout->addWidget(section);
+	}
 
 	sectionsLayout->addStretch();
 
