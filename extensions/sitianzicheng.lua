@@ -824,12 +824,9 @@ local guagu = sgs.CreateTrickCard({
         local to = effect.to
         if not to:isAlive() then return end
 
-        local beishui_worthy = to:isWounded()
-            and (guagu_is_abnormal(to) or guagu_has_negative_field(to))
-
-        -- 背水：指定目标后弃置一张红色牌发动
+        -- 背水：有红色手牌时先询问使用者是否弃置一张红色牌发动
         local used_red = false
-        if from and from:isAlive() and beishui_worthy
+        if from and from:isAlive()
             and guagu_has_red_card(from) then
             local red = room:askForCard(from, ".|red", "stzc_guagu_beishui", to_data(effect), sgs.Card_MethodDiscard)
             if red then
@@ -838,8 +835,8 @@ local guagu = sgs.CreateTrickCard({
             end
         end
 
-        if used_red and beishui_worthy then
-            -- 背水：先回1血并复原武将牌，再由目标自选弃置场上任意张牌
+        if used_red then
+            -- 背水：一旦发动，必须依次执行两项：先回1血并复原武将牌，再由目标自选弃置场上任意张牌
             --（目标可自选弃掉白银狮子等牌，触发其自带效果）
             room:recover(to, sgs.RecoverStruct(from, self, 1))
             if to:isAlive() then
