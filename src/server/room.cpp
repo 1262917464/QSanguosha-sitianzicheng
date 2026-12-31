@@ -3994,6 +3994,9 @@ bool Room::useCard(CardUseStruct&use, bool add_history)
 			return useCard(use, add_history);
 		}
 	} catch (TriggerEvent triggerEvent){
+		// 异常可能穿透活跃的 lua_pcall 而来(见 ldo.c LUAI_TRY),
+		// 下面的清理会 trigger(CardFinished) 进 Lua,先复位 Lua 状态
+		if (getLuaState()) lua_resetunwindstate(getLuaState());
 		if (triggerEvent == StageChange || triggerEvent == TurnBroken){
 			CardMoveReason reason(CardMoveReason::S_REASON_UNKNOWN, use.from->objectName(), use.card->getSkillName(), "");
 			if (use.to.size() == 1) reason.m_targetId = use.to.first()->objectName();

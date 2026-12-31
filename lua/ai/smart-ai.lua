@@ -3509,6 +3509,14 @@ function SmartAI:askForPindian(requestor,reason)
 			if type(passive)=="number" then passive = sgs.Sanguosha:getCard(passive) end
 			return passive
 		end
+		--发起方分支也走 sgs.ai_skill_pindian 注册表（与响应方分支一致），
+		--让仅注册了钩子、没有 <skill>_card 字段的技能（如 stzc_xietianzi/stzc_shezhan）不再刷 "not found!!" 警告
+		local hook = sgs.ai_skill_pindian[reason]
+		if type(hook)=="function" then
+			local cards = self:sortByUseValue(self.player:getHandcards())
+			local chosen = hook(cards[1],self,requestor,self:getMaxCard(),self:getMinCard())
+			if chosen then return chosen end
+		end
 		self.room:writeToConsole("Pindian card for "..reason.." not found!!")
 		return self:getMaxCard()
 	end

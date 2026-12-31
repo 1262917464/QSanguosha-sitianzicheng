@@ -10,6 +10,7 @@
 #include "exppattern.h"
 #include "crashhandler.h"
 #include "util.h"
+#include "lua.hpp"
 
 #ifdef QSAN_UI_LIBRARY_AVAILABLE
 #pragma message WARN("UI elements detected in server side!!!")
@@ -346,6 +347,9 @@ void RoomThread::run3v3(QList<ServerPlayer*> &first, QList<ServerPlayer*> &secon
 			current = find3v3Next(first, second);
 		}
 	}catch (TriggerEvent triggerEvent) {
+		// TriggerEvent 异常可能从活跃的 lua_pcall 之内抛出并穿透 Lua 栈
+		// (见 ldo.c LUAI_TRY),展开会跳过 Lua 的清理;继续用 Lua 前先复位
+		if (room->getLuaState()) lua_resetunwindstate(room->getLuaState());
 		if (triggerEvent == TurnBroken)
 			_handleTurnBroken3v3(first, second, game_rule);
 		else
@@ -368,6 +372,8 @@ void RoomThread::_handleTurnBroken3v3(QList<ServerPlayer*> &first, QList<ServerP
 		ServerPlayer*next = find3v3Next(first, second);
 		run3v3(first, second, game_rule, next);
 	}catch (TriggerEvent triggerEvent) {
+		// 同上:穿透后 Lua 状态有残留,先复位(幂等,外层 catch 会再做一次)
+		if (room->getLuaState()) lua_resetunwindstate(room->getLuaState());
 		if (triggerEvent == TurnBroken)
 			_handleTurnBroken3v3(first, second, game_rule);
 		else
@@ -451,6 +457,8 @@ void RoomThread::actionHulaoPass(ServerPlayer*shenlvbu, QList<ServerPlayer*> lea
 			}
 		}
 	}catch (TriggerEvent triggerEvent) {
+		// 同上:穿透后 Lua 状态有残留,先复位(幂等)
+		if (room->getLuaState()) lua_resetunwindstate(room->getLuaState());
 		if (triggerEvent == StageChange) {
 			stage = 2;
 			trigger(triggerEvent, room, nullptr);
@@ -490,6 +498,8 @@ void RoomThread::_handleTurnBrokenHulaoPass(ServerPlayer*shenlvbu, QList<ServerP
 		room->setCurrent(next);
 		actionHulaoPass(shenlvbu, league, game_rule, stage);
 	}catch (TriggerEvent triggerEvent) {
+		// 同上:穿透后 Lua 状态有残留,先复位(幂等)
+		if (room->getLuaState()) lua_resetunwindstate(room->getLuaState());
 		if (triggerEvent == TurnBroken)
 			_handleTurnBrokenHulaoPass(shenlvbu, league, game_rule, stage);
 		else
@@ -506,6 +516,8 @@ void RoomThread::actionNormal(GameRule*game_rule)
 			room->setCurrent(room->getCurrent()->getNextAlive());
 		}
 	}catch (TriggerEvent triggerEvent) {
+		// 同上:穿透后 Lua 状态有残留,先复位(幂等)
+		if (room->getLuaState()) lua_resetunwindstate(room->getLuaState());
 		if (triggerEvent == TurnBroken)
 			_handleTurnBrokenNormal(game_rule);
 		else
@@ -526,6 +538,8 @@ void RoomThread::_handleTurnBrokenNormal(GameRule*game_rule)
 		room->setCurrent(next);
 		actionNormal(game_rule);
 	}catch (TriggerEvent triggerEvent) {
+		// 同上:穿透后 Lua 状态有残留,先复位(幂等)
+		if (room->getLuaState()) lua_resetunwindstate(room->getLuaState());
 		if (triggerEvent == TurnBroken)
 			_handleTurnBrokenNormal(game_rule);
 		else
@@ -599,6 +613,10 @@ void RoomThread::run()
 			actionNormal(game_rule);
 		}
 	}catch (TriggerEvent triggerEvent) {
+		// TriggerEvent 异常若从活跃 lua_pcall 内抛出,会穿透 Lua 栈展开到这里
+		// (ldo.c LUAI_TRY 已改为不吞宿主异常);展开跳过了 Lua 的清理,
+		// Lua 状态是全局共享的(下一局还要用),必须先复位
+		if (room->getLuaState()) lua_resetunwindstate(room->getLuaState());
 		if (triggerEvent == GameFinished) {
 			Sanguosha->unregisterRoom();
 			return;
@@ -767,6 +785,8 @@ bool RoomThread::trigger(TriggerEvent triggerEvent, Room*room, ServerPlayer*targ
 		if (target) target->getSmartAI()->filterEvent(triggerEvent, target, data);
 		event_stack.pop_back();// pop event stack
 	}catch (TriggerEvent throwed_event) {
+		// 穿透的 TriggerEvent 异常会让 Lua 状态有残留,filterEvent 还要进 Lua,先复位
+		if (room->getLuaState()) lua_resetunwindstate(room->getLuaState());
 		if (target) target->getSmartAI()->filterEvent(triggerEvent, target, data);
 		event_stack.pop_back();// pop event stack
 		throw throwed_event;

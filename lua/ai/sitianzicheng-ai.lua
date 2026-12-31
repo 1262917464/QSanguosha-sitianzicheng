@@ -394,3 +394,13 @@ sgs.ai_skill_playerchosen.stzc_zlp_xiansi = function(self, targets)
 	if best then return best end
 	return targets[1]
 end
+
+-- 拼点钩子：发起拼点时出最大点数牌。挟天子 AI 仅在手里有大牌（>=9）时才选拼点，
+-- 舌战是主动拼点，均应出大牌；同时消除 smart-ai askForPindian 的 "not found!!" 警告
+sgs.ai_skill_pindian.stzc_xietianzi = function(minusecard, self, requestor, maxcard, mincard)
+	return maxcard
+end
+
+sgs.ai_skill_pindian.stzc_shezhan = function(minusecard, self, requestor, maxcard, mincard)
+	return maxcard
+end

@@ -56,8 +56,17 @@
 
 /* C++ exceptions */
 #define LUAI_THROW(L,c)		throw(c)
+/* 只捕获 Lua 自己抛出的异常(LUAI_THROW 抛出的是 lua_longjmp 指针)。
+   宿主代码(如 Room::gameOver 的 throw GameFinished)若在某个活跃的
+   lua_pcall 之内抛出,旧的 catch(...) 会把它吞掉并伪造成 Lua 错误
+   (luaD_seterrorobj 把栈顶残留值当错误消息),对局结束的解栈因此失效,
+   游戏循环带着 game_state=-1 继续在已被中途拆掉的 Lua 状态上运行,
+   最终在损坏的表上崩溃(见 crash-20261231-193248)。
+   其它 C++ 异常一律原样穿透 Lua 帧,交给宿主自己的 catch 处理;
+   穿透后 Lua 状态有残留,宿主接住异常后须调 lua_resetunwindstate。 */
 #define LUAI_TRY(L,c,a) \
-	try { a } catch(...) { if ((c)->status == 0) (c)->status = -1; }
+	try { a } catch(lua_longjmp *_lj) { if (_lj != (c)) throw; \
+		if ((c)->status == 0) (c)->status = -1; }
 #define luai_jmpbuf		int  /* dummy variable */
 
 #elif defined(LUA_USE_POSIX)				/* }{ */
@@ -144,6 +153,22 @@ int luaD_rawrunprotected (lua_State *L, Pfunc f, void *ud) {
   L->errorJmp = lj.previous;  /* restore old error handler */
   L->nCcalls = oldnCcalls;
   return lj.status;
+}
+
+
+/*
+** 宿主的 C++ 异常(如 Room::gameOver 的 GameFinished)穿过 Lua 栈展开后,
+** L->errorJmp 仍指向已销毁的 luaD_rawrunprotected 帧(展开跳过了它的恢复
+** 代码),L->ci/L->top 也停在中途。宿主接住异常并继续使用同一个
+** lua_State 之前必须调用本函数,否则之后任何无 pcall 保护的 Lua 错误
+** (如 util.cpp SeedLuaRandom 的 lua_call)会 throw 到已销毁的帧上导致
+** std::terminate。见 RoomThread::run / RoomThread::trigger 的
+** catch(TriggerEvent)。
+*/
+LUA_API void lua_resetunwindstate (lua_State *L) {
+  luaE_resetthread(L, LUA_OK);  /* ci/top/stack 复位,收拢 upvalues */
+  L->errorJmp = NULL;           /* 悬空的错误处理器必须清掉 */
+  L->nCcalls = 0;
 }
 
 /* }====================================================== */

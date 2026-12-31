@@ -169,6 +169,9 @@ LUA_API void       (lua_close) (lua_State *L);
 LUA_API lua_State *(lua_newthread) (lua_State *L);
 LUA_API int        (lua_closethread) (lua_State *L, lua_State *from);
 LUA_API int        (lua_resetthread) (lua_State *L);  /* Deprecated! */
+/* 宿主 C++ 异常(TriggerEvent 等)穿透 Lua 栈展开后复位本线程状态,
+   见 ldo.c 的实现注释与 RoomThread::run 的 catch(TriggerEvent)。 */
+LUA_API void       (lua_resetunwindstate) (lua_State *L);
 
 LUA_API lua_CFunction (lua_atpanic) (lua_State *L, lua_CFunction panicf);
 
