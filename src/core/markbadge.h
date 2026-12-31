@@ -9,6 +9,7 @@
 #include <QBuffer>
 #include <QByteArray>
 #include <QPainterPath>
+#include <QGuiApplication>
 
 
 // 限定技等 mark 图标:免去制作 image/mark/*.png。
@@ -18,6 +19,11 @@
 // 缺失时再回退到本函数生成的徽标(达到类似效果即可)。
 inline QString generateMarkBadgeDataUri(const QString &label)
 {
+    // 无头模式(QCoreApplication:selftest / -server)没有平台窗口,
+    // QFontMetrics/字体加载会走 qFatal 直接杀进程;此时退回纯文本徽标。
+    if (qGuiApp == nullptr)
+        return QString("【%1】").arg(label);
+
     const int h = 15;
     const int dot = 9;
     const int gap = 2;
