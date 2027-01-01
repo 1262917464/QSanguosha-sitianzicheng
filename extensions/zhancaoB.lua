@@ -2,7 +2,8 @@
 -- 新设文案：出牌阶段，对一名角色使用，你弃置一张黑色牌，废除目标角色的一个装备栏。
 -- 与测试卡包 A（zhancao_test_a，原设）对照，差异点：
 --   1. 无距离限制；
---   2. 使用代价：须弃置一张黑色手牌（没有黑色手牌不能使用；被无懈可击响应时代价照付）。
+--   2. 弃置一张黑色手牌是效果的一部分：在无懈可击询问之后才弃置，被无懈可击响应则不弃牌；
+--      但使用时手中仍须有黑色手牌（available 检查）。
 -- 平时在选包界面"lua 卡牌"区手动勾选启用，不占用正式牌堆。
 
 local zhancao_test_b = sgs.Package("zhancao_test_b", sgs.Package_CardPack)
@@ -80,37 +81,15 @@ local zhancao_b = sgs.CreateTrickCard({
             and has_any_equip_area(to_select)
             and not source:isProhibited(to_select, self)
     end,
-    on_use = function(self, room, source, targets)
-        -- 使用代价：弃置一张黑色手牌（无懈可击响应后代价照付）
-        local cost = room:askForDiscard(source, self:objectName(), 1, 1, false, false,
-            "zhancao_b_cost", ".|black")
-        if not cost then return end
-
-        -- 复刻默认单目标锦囊结算（Card::use）：无懈跳过，其余逐目标 cardEffect
-        local use = room:getTag("UseHistory" .. self:toString()):toCardUse()
-        for _, to in ipairs(targets) do
-            local effect = sgs.CardEffectStruct()
-            effect.from = source
-            effect.card = self
-            effect.to = to
-            effect.multiple = #targets > 1
-            effect.no_offset = table.contains(use.no_offset_list, "_ALL_TARGETS")
-                or table.contains(use.no_offset_list, to:objectName())
-            effect.no_respond = table.contains(use.no_respond_list, "_ALL_TARGETS")
-                or table.contains(use.no_respond_list, to:objectName())
-            effect.nullified = table.contains(use.nullified_list, "_ALL_TARGETS")
-                or table.contains(use.nullified_list, to:objectName())
-            if effect.nullified then
-                room:setEmotion(to, "skill_nullify")
-            else
-                room:cardEffect(effect)
-            end
-        end
-    end,
     on_effect = function(self, effect)
         local room = effect.to:getRoom()
         local from = effect.from
         local to = effect.to
+        -- 弃置一张黑色手牌：在无懈可击询问之后结算（被无懈则不会进入 on_effect）
+        if from and from:isAlive() then
+            room:askForDiscard(from, self:objectName(), 1, 1, false, false,
+                "zhancao_b_cost", ".|black")
+        end
         local active = {}
         for i = 0, 4 do
             if to:hasEquipArea(i) then table.insert(active, i) end
