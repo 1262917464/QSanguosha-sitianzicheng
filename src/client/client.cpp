@@ -968,7 +968,7 @@ void Client::askForLuckCard(const QVariant &)
 void Client::askForNullification(const QVariant &arg)
 {
 	JsonArray args = arg.value<JsonArray>();
-	if (args.size() != 3) return;
+	if (args.size() != 3 && args.size() != 5) return;
 
 	const ClientPlayer*target_player = getPlayer(args[2].toString());
 
@@ -991,7 +991,18 @@ void Client::askForNullification(const QVariant &arg)
 		return;
 	}
 
-	if (source) {
+	if (args.size() == 5) {
+		// 响应型锦囊（如【反客为主】）：args = [锦囊名, 使用者, 展示目标, 被响应的原牌, 原使用者]
+		ClientPlayer*whocard_user = getPlayer(args[4].toString());
+		if (whocard_user) {
+			prompt_doc->setHtml(tr("%1 对 （%5 对 %3 的 【%4】） 使用了锦囊牌【%2】<br>是否使用无懈可击？")
+				.arg(getPlayerName(source->objectName()))
+				.arg(Sanguosha->translate(trick_name))
+				.arg(getPlayerName(target_player->objectName()))
+				.arg(Sanguosha->translate(args[3].toString()))
+				.arg(getPlayerName(whocard_user->objectName())));
+		}
+	} else if (source) {
 		prompt_doc->setHtml(tr("%1 used trick card %2 to %3 <br>Do you want to use nullification?")
 			.arg(getPlayerName(source->objectName()))
 			.arg(Sanguosha->translate(trick_name))

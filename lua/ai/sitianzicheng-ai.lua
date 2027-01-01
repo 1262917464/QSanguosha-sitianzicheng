@@ -708,15 +708,29 @@ sgs.ai_skill_choice.stzc_shuiyan = function(self, choices, data)
 	return "stzc_shuiyan_discard"
 end
 
--- 反客为主：回调拿不到牌与目标（已知局限），按原使用者立场决定——
--- 原使用者是友方就不换，否则换向让其自食其果
-sgs.ai_skill_choice.stzc_fanke = function(self, choices, data)
-	local opts = choices:split("+")
-	if not table.contains(opts, "stzc_fanke_use") then return "cancel" end
-	local from = stzc_playerFromData(self, data)
-	if not from or from == self.player then return "cancel" end
-	if self:isFriend(from) then return "cancel" end
-	return "stzc_fanke_use"
+-- 反客为主（响应式）：prompt = "stzc_fanke_ask:<原使用者>:<原目标>"。
+-- 立场决策：原使用者是敌人就换（让其自食其果）；友方则不换。
+sgs.ai_skill_use["stzc_fanke"] = function(self, prompt, method, pattern)
+	local args = prompt:split(":")
+	local orig_user = self.room:findPlayerByObjectName(args[2] or "")
+	if not orig_user then return "." end
+	if self:isFriend(orig_user) then return "." end
+	for _, card in ipairs(sgs.QList2Table(self.player:getCards("h"))) do
+		if card:objectName() == "stzc_fanke"
+			and not self.player:isCardLimited(card, method) then
+			return card:toString()
+		end
+	end
+	return "."
+end
+
+-- 反客为主的无懈反制：trick=反客为主, from=反客为主使用者, to=展示目标（原使用者）。
+-- 仅当重定向的受害者（原使用者）是友方且反客为主使用者是敌方时才消耗无懈反制。
+sgs.ai_nullification["StzcFanke"] = function(self, trick, from, to, positive, null_num)
+	if not positive then return nil end
+	if not to or not from then return nil end
+	if self:isFriend(to) and self:isEnemy(from) then return true end
+	return false
 end
 
 ----------------------------------------------------------------------

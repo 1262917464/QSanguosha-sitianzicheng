@@ -338,7 +338,10 @@ local cao_trigger = sgs.CreateTriggerSkill({
     end,
 })
 
--- 反客为主
+-- 反客为主：当一名角色使用普通【杀】或普通锦囊牌指定另一名角色为唯一目标时，
+-- 持有者可以以此牌响应（对牌使用，无玩家目标）。响应结算后引擎自动询问无懈；
+-- 未被无懈则取消原牌效果，视为原目标对原使用者使用此牌（无距离等检测），
+-- 该次使用过程中可以再次被反客为主反转。
 local fanke_trigger = sgs.CreateTriggerSkill({
     name = "stzc_fanke_skill",
     frequency = sgs.Skill_Compulsory,
@@ -350,7 +353,9 @@ local fanke_trigger = sgs.CreateTriggerSkill({
     on_trigger = function(self, event, player, data, room)
         local use = data:toCardUse()
         local c = use.card
-        if not c or c:hasFlag("stzc_fanke_done") then return false end
+        if not c then return false end
+        -- 排除反客为主自身的响应用牌，防止自我反转
+        if c:objectName() == "stzc_fanke" then return false end
         if not use.from or use.to:length() ~= 1 then return false end
         if player:objectName() ~= use.from:objectName() then return false end
         local is_normal_slash = c:isKindOf("Slash") and not c:isKindOf("NatureSlash")
@@ -366,15 +371,20 @@ local fanke_trigger = sgs.CreateTriggerSkill({
                 end
             end
             if fc then
-                if room:askForChoice(p, "stzc_fanke", "stzc_fanke_use+cancel", to_data(use.from)) == "stzc_fanke_use" then
-                    room:throwCard(fc, "stzc_fanke", p)
-                    local old_from = use.from
-                    use.from = target
-                    local tos = sgs.SPlayerList()
-                    tos:append(old_from)
-                    use.to = tos
-                    room:setCardFlag(c, "stzc_fanke_done")
-                    data:setValue(use)
+                local prompt = string.format("stzc_fanke_ask:%s:%s",
+                    use.from:objectName(), target:objectName())
+                -- 预设无懈弹窗的展示目标（原目标），引擎钩子读取后清除
+                room:setTag("_rnullify_" .. c:getId(), sgs.QVariant(target:objectName()))
+                local resp = room:askForUseCard(p, "stzc_fanke", prompt, -1,
+                    sgs.Card_MethodUse, false, use.from, c)
+                room:removeTag("_rnullify_" .. c:getId())
+                if resp then
+                    if not resp:hasFlag("ResponseNullified") then
+                        -- 未被无懈：取消原牌效果，视为原目标对原使用者使用此牌
+                        use.to = sgs.SPlayerList()
+                        data:setValue(use)
+                        room:useCard(sgs.CardUseStruct(c, target, use.from))
+                    end
                     break
                 end
             end
@@ -1086,7 +1096,8 @@ local fanke = sgs.CreateTrickCard({
     subclass = sgs.LuaTrickCard_TypeNormal,
     target_fixed = true,
     can_recast = false,
-    is_cancelable = false,
+    -- 注：is_cancelable 无需设置——LuaFunction 只接受函数，布尔赋值会被丢弃，
+    -- 实际生效的是 TrickCard::cancelable 默认 true（响应结算后由引擎钩子询问无懈）。
     available = function(self, player)
         return false
     end,
@@ -1368,8 +1379,8 @@ sgs.LoadTranslationTable({
     ["stzc_shuiyan_discard"] = "弃置所有装备牌",
     ["stzc_shuiyan_losehp"] = "失去1点体力",
     ["stzc_fanke"] = "反客为主",
-    [":stzc_fanke"] = "锦囊牌<br/><b>时机</b>：当一名角色使用普通【杀】或普通锦囊牌指定另一名角色为唯一目标时，对此牌使用<br/><b>效果</b>：交换此牌的使用者与目标角色。",
-    ["stzc_fanke_use"] = "使用【反客为主】（交换使用者与目标角色）",
+    [":stzc_fanke"] = "锦囊牌<br/><b>时机</b>：当一名角色使用普通【杀】或普通锦囊牌指定另一名角色为唯一目标时，对此牌使用<br/><b>效果</b>：取消此牌的效果，视为原目标角色对原使用者使用此牌（无距离等检测）。此过程中可以再次被反客为主反转。",
+    ["stzc_fanke_ask"] = "%src 对 %dest 使用的牌，你可以使用【反客为主】（交换使用者与目标）",
 
     -- 装备牌
     ["stzc_yitianjian"] = "倚天剑",

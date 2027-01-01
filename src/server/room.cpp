@@ -1268,6 +1268,11 @@ const Card*Room::_askForNullification(const Card*trick, ServerPlayer*from, Serve
 	args << trick->objectName();
 	args << (from?from->objectName():"");
 	args << (to?to->objectName():"");
+	// 响应型锦囊（whocard/who 成对出现时）：附带被响应的原牌与原使用者，供客户端弹窗展示
+	if (card_use.whocard && card_use.who){
+		args << card_use.whocard->objectName();
+		args << card_use.who->objectName();
+	}
 	foreach(ServerPlayer*player, validPlayers){
 		if (player->isOnline()){
 			validHumanPlayers << player;
@@ -1609,7 +1614,31 @@ CardUseStruct Room::askForUseCardStruct(ServerPlayer*player, const QString&patte
 		}
 		if (card_use.card){
 			if (!flag.isEmpty()) setCardFlag(card_use.card, flag);
-			if (useCard(card_use, addHistory)) return card_use;
+			if (useCard(card_use, addHistory)){
+				// 响应型锦囊（如【反客为主】）对牌使用结算后询问无懈：被无懈则原效果不执行，
+				// 以牌上 flag 通知调用方。展示目标由发起方通过 _rnullify_<原牌id> tag 预设。
+				if (card_use.card->isKindOf("TrickCard") && card_use.whocard){
+					CardEffectStruct effect;
+					effect.card = card_use.card;
+					effect.from = player;
+					effect.to = who ? who : player;
+					if (card_use.card->isCancelable(effect)){
+						QString tag_key = "_rnullify_" + QString::number(card_use.whocard->getId());
+						ServerPlayer *display_to = findPlayerByObjectName(getTag(tag_key).toString());
+						if (display_to == nullptr) display_to = effect.to;
+						tag.remove(tag_key);
+						if (askForNullification(card_use.card, player, display_to, true)){
+							setCardFlag(card_use.card, "ResponseNullified");
+							fprintf(stderr, "[stzc] response trick %s nullified, effect cancelled\n",
+								card_use.card->objectName().toUtf8().constData());
+						} else {
+							fprintf(stderr, "[stzc] response trick %s not nullified\n",
+								card_use.card->objectName().toUtf8().constData());
+						}
+					}
+				}
+				return card_use;
+			}
 		} else
 			break;
 	}
