@@ -238,7 +238,7 @@ stzc_zlp_jizhi = sgs.CreateTriggerSkill({
 -- 蜀008 神弓定军 黄忠
 ----------------------------------------------------------------------
 
--- 烈弓：当你于出牌阶段内使用【杀】指定目标后，若其满足以下任意一项，
+-- 烈弓：当你使用【杀】指定目标后，若其满足以下任意一项，
 --       你可以令其不能使用【闪】响应此【杀】：
 --       1.其手牌数不小于你的体力值；2.其手牌数不大于你的攻击范围。
 --       乘势：满足全部分支条件时，此【杀】对其造成的伤害+1（与强命整体发动）。
@@ -251,7 +251,6 @@ stzc_zlp_liegong = sgs.CreateTriggerSkill({
     on_trigger = function(self, event, player, data, room)
         local use = data:toCardUse()
         if not use.card or not use.card:isKindOf("Slash") then return false end
-        if use.from:getPhase() ~= sgs.Player_Play then return false end
         for _, p in sgs.qlist(use.to) do
             local c1 = p:getHandcardNum() >= player:getHp()
             local c2 = p:getHandcardNum() <= player:getAttackRange()
@@ -1190,7 +1189,7 @@ sgs.LoadTranslationTable({
     ["stzc_zlp_huangzhong"] = "黄忠",
     ["#stzc_zlp_huangzhong"] = "神弓定军",
     ["stzc_zlp_liegong"] = "烈弓",
-    [":stzc_zlp_liegong"] = "当你于出牌阶段内使用【杀】指定目标后，若其满足以下任意一项，你可以令其不能使用【闪】响应此【杀】：1.其手牌数不小于你的体力值；2.其手牌数不大于你的攻击范围。乘势：此【杀】对其造成的伤害+1。",
+    [":stzc_zlp_liegong"] = "当你使用【杀】指定目标后，若其满足以下任意一项，你可以令其不能使用【闪】响应此【杀】：1.其手牌数不小于你的体力值；2.其手牌数不大于你的攻击范围。乘势：此【杀】对其造成的伤害+1。",
 
     -- 蜀009 魏延
     ["stzc_zlp_weiyan"] = "魏延",
