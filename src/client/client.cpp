@@ -280,6 +280,7 @@ void Client::disconnectFromHost()
 	if (!m_isDisconnected) {
 		socket->disconnectFromHost();
 		socket->deleteLater();
+		socket = nullptr; // deleteLater 后对象即将销毁,指针必须置空,否则 notifyServer 等路径的 if (socket) 会虚调用已释放对象
 		m_isDisconnected = true;
 	}
 }
