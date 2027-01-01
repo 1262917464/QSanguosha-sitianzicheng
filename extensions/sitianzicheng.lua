@@ -379,7 +379,9 @@ local fanke_trigger = sgs.CreateTriggerSkill({
                     sgs.Card_MethodUse, false, use.from, c)
                 room:removeTag("_rnullify_" .. c:getId())
                 if resp then
-                    if not resp:hasFlag("ResponseNullified") then
+                    local nullified = resp:hasFlag("ResponseNullified")
+                    room:setCardFlag(resp, "-ResponseNullified")
+                    if not nullified then
                         -- 未被无懈：取消原牌效果，视为原目标对原使用者使用此牌
                         use.to = sgs.SPlayerList()
                         data:setValue(use)

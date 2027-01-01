@@ -1629,10 +1629,10 @@ CardUseStruct Room::askForUseCardStruct(ServerPlayer*player, const QString&patte
 						tag.remove(tag_key);
 						if (askForNullification(card_use.card, player, display_to, true)){
 							setCardFlag(card_use.card, "ResponseNullified");
-							fprintf(stderr, "[stzc] response trick %s nullified, effect cancelled\n",
+							qDebug("response trick %s nullified, effect cancelled",
 								card_use.card->objectName().toUtf8().constData());
 						} else {
-							fprintf(stderr, "[stzc] response trick %s not nullified\n",
+							qDebug("response trick %s not nullified",
 								card_use.card->objectName().toUtf8().constData());
 						}
 					}

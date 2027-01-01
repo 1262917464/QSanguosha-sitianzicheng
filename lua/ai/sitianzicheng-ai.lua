@@ -724,12 +724,15 @@ sgs.ai_skill_use["stzc_fanke"] = function(self, prompt, method, pattern)
 	return "."
 end
 
--- 反客为主的无懈反制：trick=反客为主, from=反客为主使用者, to=展示目标（原使用者）。
--- 仅当重定向的受害者（原使用者）是友方且反客为主使用者是敌方时才消耗无懈反制。
+-- 反客为主的无懈反制：trick=反客为主, from=反客为主使用者, to=展示目标（原目标）。
+-- 重定向的受害者是原使用者（UseHistory 的 who），不是 to：仅当原使用者是友方
+-- 且反客为主使用者是敌方时才消耗无懈反制（无懈掉反客为主＝原牌继续命中原目标）。
 sgs.ai_nullification["StzcFanke"] = function(self, trick, from, to, positive, null_num)
 	if not positive then return nil end
 	if not to or not from then return nil end
-	if self:isFriend(to) and self:isEnemy(from) then return true end
+	local use = self.room:getTag("UseHistory"..trick:toString()):toCardUse()
+	local orig_user = use and use.who or nil
+	if orig_user and self:isFriend(orig_user) and self:isEnemy(from) then return true end
 	return false
 end
 
