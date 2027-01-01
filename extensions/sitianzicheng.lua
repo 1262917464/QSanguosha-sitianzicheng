@@ -192,6 +192,39 @@ local zhengyu_trigger = sgs.CreateTriggerSkill({
     end,
 })
 
+-- 【梨】经用间篇“赠予”（yj_zhengyu）赠出时，与注略篇自身赠予（stzc_zhengyu）的结算
+-- 保持一致：询问赠予者是否摸一张牌。
+-- 触发依据：用间赠予的移牌 reason 为 m_skillName="yj_zhengyu"、m_reason=S_REASON_RECYCLE，
+-- 方向为赠予者手牌 → 目标手牌/装备区；CardsMoveOneTime 在移牌完成后触发，此处再询问摸牌。
+-- 用间毒牌的赠送 reason 为 "yj_poison"（S_REASON_GIVE），不会进入本触发器。
+local li_yjgift_draw_trigger = sgs.CreateTriggerSkill({
+    name = "stzc_li_yjgift_draw",
+    frequency = sgs.Skill_Compulsory,
+    events = {sgs.CardsMoveOneTime},
+    global = true,
+    priority = 1, -- 低于用间/逐鹿的同事件触发器，待其挂接/记账处理完成后再询问
+    can_trigger = function(self, target)
+        return target and target:isAlive()
+    end,
+    on_trigger = function(self, event, player, data, room)
+        local move = data:toMoveOneTime()
+        if move.reason.m_skillName ~= "yj_zhengyu" then return false end
+        if move.reason.m_reason ~= sgs.CardMoveReason_S_REASON_RECYCLE then return false end
+        if not move.from or player:objectName() ~= move.from:objectName() then return false end
+        if not player:isAlive() then return false end
+        for _, id in sgs.qlist(move.card_ids) do
+            local c = sgs.Sanguosha:getCard(id)
+            if c and c:objectName() == "stzc_li" then
+                if room:askForChoice(player, "stzc_li_gift", "stzc_li_gift_draw+cancel") == "stzc_li_gift_draw" then
+                    player:drawCards(1, "stzc_li_gift")
+                end
+                break
+            end
+        end
+        return false
+    end,
+})
+
 ----------------------------------------------------------------------
 -- 卡牌效果触发的全局技能
 ----------------------------------------------------------------------
@@ -946,7 +979,7 @@ local zhancao = sgs.CreateTrickCard({
             for _, i in ipairs(active) do
                 table.insert(choices, equip_keys[i + 1])
             end
-            local choice = room:askForChoice(from, self:objectName(), table.concat(choices, "+"))
+            local choice = room:askForChoice(from, self:objectName(), table.concat(choices, "+"), to_data(to))
             area = key_to_area(choice)
             if area < 0 then area = active[1] end
         end
@@ -1287,6 +1320,7 @@ sitianzicheng:addSkills(hudun_rule)
 sitianzicheng:addSkills(tyrant_rule_trigger)
 sitianzicheng:addSkills(zhengyu_skill)
 sitianzicheng:addSkills(zhengyu_trigger)
+sitianzicheng:addSkills(li_yjgift_draw_trigger)
 sitianzicheng:addSkills(huan_trigger)
 sitianzicheng:addSkills(ying_trigger)
 sitianzicheng:addSkills(cao_trigger)
@@ -1389,7 +1423,7 @@ sgs.LoadTranslationTable({
 
 -- 保持 Lua 侧创建的技能/牌原型引用，避免被 Lua GC 回收后 C++ 侧留下悬空指针
 stzc_keepalive = {
-    zhengyu_card, zhengyu_skill, zhengyu_trigger,
+    zhengyu_card, zhengyu_skill, zhengyu_trigger, li_yjgift_draw_trigger,
     huan_trigger, ying_trigger, cao_trigger, fanke_trigger,
     yitian_skill, yinyue_skill, taiping_skill, taiping_max,
     huxin_skill, nvzhuang_skill, yuxi_skill, numa_skill,

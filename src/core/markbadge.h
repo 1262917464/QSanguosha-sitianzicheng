@@ -21,7 +21,10 @@ inline QString generateMarkBadgeDataUri(const QString &label)
 {
     // 无头模式(QCoreApplication:selftest / -server)没有平台窗口,
     // QFontMetrics/字体加载会走 qFatal 直接杀进程;此时退回纯文本徽标。
-    if (qGuiApp == nullptr)
+    // 注意:Qt6 的 qGuiApp 只是 QCoreApplication::instance() 的强制转换,
+    // selftest/-server 下同样非空,不能用它判断有没有 GUI;必须用
+    // qobject_cast 识别真实 QGuiApplication(修复 0xC0000602 fail-fast)。
+    if (qobject_cast<QGuiApplication *>(QCoreApplication::instance()) == nullptr)
         return QString("【%1】").arg(label);
 
     const int h = 15;

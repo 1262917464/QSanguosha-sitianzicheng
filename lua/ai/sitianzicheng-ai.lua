@@ -395,6 +395,139 @@ sgs.ai_skill_playerchosen.stzc_zlp_xiansi = function(self, targets)
 	return targets[1]
 end
 
+----------------------------------------------------------------------
+-- 原创手牌 / 原创装备 AI
+-- 设计与数值依据：司天紫成mod_docs/原创手牌AI设计.md
+-- 数值为建议初值，待 8 人局实测校准
+----------------------------------------------------------------------
+
+-- 从 askForChoice 的 data 里取回玩家（牌代码用 to_data(player) 传入）
+local function stzc_playerFromData(self, data)
+	if not data then return nil end
+	local ok, p = pcall(function() return data:toPlayer() end)
+	if ok and p then return p end
+	local ok2, s = pcall(function() return data:toString() end)
+	if ok2 and s and s ~= "" then
+		return self.room:findPlayerByObjectName(s)
+	end
+	return nil
+end
+
+local function stzc_hasAnyEquipArea(p)
+	for i = 0, 4 do
+		if p:hasEquipArea(i) then return true end
+	end
+	return false
+end
+
+local function stzc_isNegativeEquip(p, card)
+	local n = card:objectName()
+	if n == "stzc_zheji" or n == "stzc_numa" then return true end
+	if n == "stzc_nvzhuang" and p:isMale() then return true end
+	return false
+end
+
+----------------------------------------------------------------------
+-- 出牌价值（引擎 getUseValue 对非 SkillCard 只认类名，必须按类名注册）
+----------------------------------------------------------------------
+
+sgs.ai_use_value.StzcShezhan = 3.7      -- 舌战：对标决斗 3.7
+sgs.ai_use_priority.StzcShezhan = 2.9
+sgs.ai_use_value.StzcShuiyan = 3.8      -- 水淹七军：对标 AOE 3.8
+sgs.ai_use_priority.StzcShuiyan = 3.5
+sgs.ai_use_value.StzcZhancao = 5.0      -- 斩草除根：略低于过拆 5.6
+sgs.ai_use_priority.StzcZhancao = 5.0
+sgs.ai_use_value.StzcXietianzi = 5.5    -- 挟天子：控制向，低优先
+sgs.ai_use_priority.StzcXietianzi = 1.0
+sgs.ai_use_value.StzcGuagu = 4.5        -- 刮骨疗毒：支援向
+sgs.ai_use_priority.StzcGuagu = 1.5
+sgs.ai_use_value.StzcGuruo = 4.0        -- 固若金汤：防御向
+sgs.ai_use_priority.StzcGuruo = 1.2
+-- 反客为主 available=false，只能响应触发，不注册出牌价值
+-- 【梨】class_name=Peach，直接继承桃的价值（6 / 0.9），出牌阶段因 available 不会被浪费
+
+----------------------------------------------------------------------
+-- 锦囊牌目标选择
+----------------------------------------------------------------------
+
+-- 舌战：只指向敌人，优先手牌最少的（拼点胜率高）
+function SmartAI:useCardStzcShezhan(card, use)
+	local candidates = {}
+	for _, p in ipairs(self.enemies) do
+		if p:isAlive() and p:getHandcardNum() > 0
+			and self.player:canPindian(p)
+			and not self.player:isProhibited(p, card) then
+			table.insert(candidates, p)
+		end
+	end
+	if #candidates == 0 then return end
+	table.sort(candidates, function(a, b)
+		return a:getHandcardNum() < b:getHandcardNum()
+	end)
+	use.card = card
+	use.to:append(candidates[1])
+end
+
+-- 水淹七军：AOE，敌方收益减友方损失，>0 才出
+function SmartAI:useCardStzcShuiyan(card, use)
+	local value = 0
+	for _, p in ipairs(self.enemies) do
+		if p:isAlive() then
+			if p:getEquips():length() > 0 then value = value + 1 end
+			if p:getHp() <= 1 then value = value + 1 end
+		end
+	end
+	for _, p in ipairs(self.friends_noself) do
+		if p:isAlive() then
+			if p:getEquips():length() > 0 then value = value - 1 end
+			if p:getHp() <= 1 then value = value - 1.5 end
+		end
+	end
+	if value > 0 then
+		use.card = card
+	end
+end
+
+-- 挟天子：指向敌人，优先敌方主公，其次仇恨最高；无主公且场上无玉玺时不浪费
+function SmartAI:useCardStzcXietianzi(card, use)
+	local lord = self.room:getLord()
+	local hasYuxi = false
+	if lord then
+		for _, p in sgs.qlist(self.room:getAlivePlayers()) do
+			if p:hasTreasure("stzc_yuxi") then hasYuxi = true end
+		end
+		if not lord:isAlive() then lord = nil end
+	end
+	if not lord and not hasYuxi then return end
+	local candidates = {}
+	for _, p in ipairs(self.enemies) do
+		if p:isAlive() and not self.player:isProhibited(p, card) then
+			table.insert(candidates, p)
+		end
+	end
+	if #candidates == 0 then return end
+	table.sort(candidates, function(a, b)
+		local la = a:isLord() and 1 or 0
+		local lb = b:isLord() and 1 or 0
+		if la ~= lb then return la > lb end
+		return (self:objectiveLevel(a) or 0) > (self:objectiveLevel(b) or 0)
+	end)
+	use.card = card
+	use.to:append(candidates[1])
+end
+
+-- 与主公拼点：手里有大点数（>=9）才拼
+sgs.ai_skill_choice.stzc_xietianzi = function(self, choices, data)
+	local opts = choices:split("+")
+	if not table.contains(opts, "stzc_xietianzi_pindian") then return "cancel" end
+	local maxPoint = 0
+	for _, c in sgs.qlist(self.player:getHandcards()) do
+		if c:getNumber() > maxPoint then maxPoint = c:getNumber() end
+	end
+	if maxPoint >= 9 then return "stzc_xietianzi_pindian" end
+	return "cancel"
+end
+
 -- 拼点钩子：发起拼点时出最大点数牌。挟天子 AI 仅在手里有大牌（>=9）时才选拼点，
 -- 舌战是主动拼点，均应出大牌；同时消除 smart-ai askForPindian 的 "not found!!" 警告
 sgs.ai_skill_pindian.stzc_xietianzi = function(minusecard, self, requestor, maxcard, mincard)
@@ -403,4 +536,288 @@ end
 
 sgs.ai_skill_pindian.stzc_shezhan = function(minusecard, self, requestor, maxcard, mincard)
 	return maxcard
+end
+
+-- 斩草除根：距离 1 的敌人，威胁优先（有武器 > 装备多 > 仇恨高）
+function SmartAI:useCardStzcZhancao(card, use)
+	local candidates = {}
+	for _, p in ipairs(self.enemies) do
+		if p:isAlive() and self.player:distanceTo(p) == 1
+			and stzc_hasAnyEquipArea(p)
+			and not self.player:isProhibited(p, card) then
+			table.insert(candidates, p)
+		end
+	end
+	if #candidates == 0 then return end
+	table.sort(candidates, function(a, b)
+		local wa = a:getWeapon() and 1 or 0
+		local wb = b:getWeapon() and 1 or 0
+		if wa ~= wb then return wa > wb end
+		local ea = a:getEquips():length()
+		local eb = b:getEquips():length()
+		if ea ~= eb then return ea > eb end
+		return (self:objectiveLevel(a) or 0) > (self:objectiveLevel(b) or 0)
+	end)
+	use.card = card
+	use.to:append(candidates[1])
+end
+
+-- 废除哪个装备栏：按目标身上的牌选最有威胁的（data 为目标，牌代码已传入）
+sgs.ai_skill_choice.stzc_zhancao = function(self, choices, data)
+	local opts = choices:split("+")
+	local function pick(area)
+		local key = "stzc_equip_area_" .. area
+		if table.contains(opts, key) then return key end
+		return nil
+	end
+	local to = stzc_playerFromData(self, data)
+	if to then
+		local order = {}
+		if to:getWeapon() then order[#order + 1] = 0 end
+		if to:getOffensiveHorse() then order[#order + 1] = 3 end
+		if to:getArmor() then order[#order + 1] = 1 end
+		if to:getTreasure() then order[#order + 1] = 4 end
+		if to:getDefensiveHorse() then order[#order + 1] = 2 end
+		for _, area in ipairs(order) do
+			local key = pick(area)
+			if key then return key end
+		end
+	end
+	-- 目标身上没牌（或读不到目标）：优先武器栏
+	for _, area in ipairs({ 0, 1, 2, 3, 4 }) do
+		local key = pick(area)
+		if key then return key end
+	end
+	return opts[1]
+end
+
+-- 刮骨疗毒：指向受伤 / 翻面 / 横置 / 判定区有负面牌 / 有负面装备的队友（含自己）
+local function stzc_guaguTargetOk(p)
+	if p:isWounded() then return true end
+	if (not p:faceUp()) or p:isChained() then return true end
+	for _, c in sgs.qlist(p:getJudgingArea()) do
+		if c:isKindOf("DelayedTrick") then return true end
+	end
+	for _, c in sgs.qlist(p:getEquips()) do
+		if stzc_isNegativeEquip(p, c) then return true end
+		if c:objectName() == "silver_lion" then return true end
+	end
+	return false
+end
+
+function SmartAI:useCardStzcGuagu(card, use)
+	local candidates = { self.player }
+	for _, p in ipairs(self.friends_noself) do
+		table.insert(candidates, p)
+	end
+	local ok = {}
+	for _, p in ipairs(candidates) do
+		if p:isAlive() and not self.player:isProhibited(p, card)
+			and stzc_guaguTargetOk(p) then
+			table.insert(ok, p)
+		end
+	end
+	if #ok == 0 then return end
+	-- 优先翻面/横置的（重置收益大），其次最残血的
+	table.sort(ok, function(a, b)
+		local na = ((not a:faceUp()) or a:isChained()) and 1 or 0
+		local nb = ((not b:faceUp()) or b:isChained()) and 1 or 0
+		if na ~= nb then return na > nb end
+		return a:getHp() < b:getHp()
+	end)
+	use.card = card
+	use.to:append(ok[1])
+end
+
+-- 刮骨疗毒目标二选一：残血回血，异常/负面判定重置
+sgs.ai_skill_choice.stzc_guagu = function(self, choices, data)
+	local opts = choices:split("+")
+	local p = self.player
+	local hasNegativeJudge = false
+	for _, c in sgs.qlist(p:getJudgingArea()) do
+		if c:isKindOf("DelayedTrick") then hasNegativeJudge = true end
+	end
+	if (p:getHp() <= 2 or p:getLostHp() >= 2)
+		and table.contains(opts, "stzc_guagu_heal") then
+		return "stzc_guagu_heal"
+	end
+	if ((not p:faceUp()) or p:isChained() or hasNegativeJudge)
+		and table.contains(opts, "stzc_guagu_reset") then
+		return "stzc_guagu_reset"
+	end
+	if table.contains(opts, "stzc_guagu_heal") then return "stzc_guagu_heal" end
+	return "stzc_guagu_reset"
+end
+
+-- 固若金汤：优先有已废除装备栏的队友（恢复），否则最残血的队友/自己（护盾）
+function SmartAI:useCardStzcGuruo(card, use)
+	local candidates = { self.player }
+	for _, p in ipairs(self.friends_noself) do
+		table.insert(candidates, p)
+	end
+	local withDisabled, wounded = {}, {}
+	for _, p in ipairs(candidates) do
+		if p:isAlive() and not self.player:isProhibited(p, card) then
+			local disabled = false
+			for i = 0, 4 do
+				if not p:hasEquipArea(i) then disabled = true end
+			end
+			if disabled then table.insert(withDisabled, p)
+			elseif p:isWounded() then table.insert(wounded, p) end
+		end
+	end
+	local target
+	if #withDisabled > 0 then
+		table.sort(withDisabled, function(a, b) return a:getHp() < b:getHp() end)
+		target = withDisabled[1]
+	elseif #wounded > 0 then
+		table.sort(wounded, function(a, b) return a:getHp() < b:getHp() end)
+		target = wounded[1]
+	else
+		target = self.player
+	end
+	use.card = card
+	use.to:append(target)
+end
+
+-- 恢复哪个已废除的装备栏：武器 > 防具 > 宝物 > 进攻坐骑 > 防御坐骑
+sgs.ai_skill_choice.stzc_guruo = function(self, choices, data)
+	local opts = choices:split("+")
+	for _, area in ipairs({ 0, 1, 4, 3, 2 }) do
+		local key = "stzc_equip_area_" .. area
+		if table.contains(opts, key) then return key end
+	end
+	return opts[1]
+end
+
+-- 水淹七军目标二选一：没几件好装备或快死就弃装备，否则掉血
+sgs.ai_skill_choice.stzc_shuiyan = function(self, choices, data)
+	local opts = choices:split("+")
+	local p = self.player
+	local valuable = 0
+	for _, c in sgs.qlist(p:getEquips()) do
+		if not stzc_isNegativeEquip(p, c) then
+			valuable = valuable + 1
+		end
+	end
+	if (valuable <= 1 or p:getHp() <= 1)
+		and table.contains(opts, "stzc_shuiyan_discard") then
+		return "stzc_shuiyan_discard"
+	end
+	if table.contains(opts, "stzc_shuiyan_losehp") then return "stzc_shuiyan_losehp" end
+	return "stzc_shuiyan_discard"
+end
+
+-- 反客为主：回调拿不到牌与目标（已知局限），按原使用者立场决定——
+-- 原使用者是友方就不换，否则换向让其自食其果
+sgs.ai_skill_choice.stzc_fanke = function(self, choices, data)
+	local opts = choices:split("+")
+	if not table.contains(opts, "stzc_fanke_use") then return "cancel" end
+	local from = stzc_playerFromData(self, data)
+	if not from or from == self.player then return "cancel" end
+	if self:isFriend(from) then return "cancel" end
+	return "stzc_fanke_use"
+end
+
+----------------------------------------------------------------------
+-- 基本牌 / 触发类
+----------------------------------------------------------------------
+
+-- 幻杀：AI 是攻击者。目标为敌人、伤害非致命、目标牌数>=2 才"防伤害改弃两张牌"
+sgs.ai_skill_invoke.stzc_huan_slash_skill = function(self, data)
+	local damage = data:toDamage()
+	local to = damage.to
+	if not to or not to:isAlive() then return false end
+	if not self:isEnemy(to) then return false end
+	if damage.damage >= to:getHp() then return false end
+	if to:getCardCount(true, true) < 2 then return false end
+	return true
+end
+
+-- 草闪：获得被响应的牌；毒 / Shit 不拿
+sgs.ai_skill_invoke.stzc_cao_jink_skill = function(self, data)
+	local card = nil
+	local ok, effect = pcall(function() return data:toCardEffect() end)
+	if ok and effect and effect.card then card = effect.card end
+	if not card then
+		local ok2, resp = pcall(function() return data:toCardResponse() end)
+		if ok2 and resp and resp.m_toCard then card = resp.m_toCard end
+	end
+	if not card then
+		local ok3, use = pcall(function() return data:toCardUse() end)
+		if ok3 and use and use.whocard then card = use.whocard end
+	end
+	if not card then return false end
+	if card:isKindOf("Poison") or card:isKindOf("Shit") then return false end
+	return true
+end
+
+----------------------------------------------------------------------
+-- 装备
+----------------------------------------------------------------------
+
+-- 护心镜：牌代码已先判定"致命伤"才询问，无条件防死
+sgs.ai_skill_invoke.stzc_huxinjing = function(self, data)
+	return true
+end
+
+-- 银月枪：手里有杀且攻击范围内有敌人才发动（范围内血最少的敌人）
+sgs.ai_skill_invoke.stzc_yinyueqiang = function(self, data)
+	if self:getCardsNum("Slash") < 1 then return false end
+	for _, p in ipairs(self.enemies) do
+		if p:isAlive() and self.player:distanceTo(p) <= self.player:getAttackRange() then
+			return true
+		end
+	end
+	return false
+end
+
+sgs.ai_skill_playerchosen.stzc_yinyueqiang = function(self, targets)
+	local best, bestHp = nil, 99
+	for _, p in ipairs(sgs.QList2Table(targets)) do
+		if p:isAlive() and self:isEnemy(p)
+			and self.player:distanceTo(p) <= self.player:getAttackRange() then
+			local hp = p:getHp()
+			if hp < bestHp then best, bestHp = p, hp end
+		end
+	end
+	return best
+end
+
+-- 倚天剑：残血（<=2 或已损>=2）回血，否则打 1
+sgs.ai_skill_choice.stzc_yitianjian = function(self, choices, data)
+	local opts = choices:split("+")
+	local wantHeal = self.player:getHp() <= 2 or self.player:getLostHp() >= 2
+	if wantHeal and table.contains(opts, "stzc_yitian_heal") then
+		return "stzc_yitian_heal"
+	end
+	if table.contains(opts, "stzc_yitian_damage") then return "stzc_yitian_damage" end
+	return "stzc_yitian_heal"
+end
+
+-- 倚天剑打 1：原目标距离 1 内血最少的敌人
+sgs.ai_skill_playerchosen.stzc_yitianjian = function(self, targets)
+	local best, bestHp = nil, 99
+	for _, p in ipairs(sgs.QList2Table(targets)) do
+		if p:isAlive() and self:isEnemy(p) then
+			local hp = p:getHp()
+			if hp < bestHp then best, bestHp = p, hp end
+		end
+	end
+	return best
+end
+
+-- 负面装备：AI 不主动装（驽马=全场距离视为1、折戟=范围0废武器、女装=男性被杀+1伤）
+sgs.ai_poison_card.stzc_numa = true
+sgs.ai_poison_card.stzc_zheji = true
+sgs.ai_poison_card.stzc_nvzhuang = true
+
+-- 拦下引擎通用装备逻辑对这三张的误装
+local stzc_badEquip = { stzc_numa = true, stzc_zheji = true, stzc_nvzhuang = true }
+local stzc_baseUseEquipCard = SmartAI.useEquipCard
+function SmartAI:useEquipCard(card, use)
+	stzc_baseUseEquipCard(self, card, use)
+	if use.card == card and stzc_badEquip[card:objectName()] then
+		use.card = nil
+	end
 end

@@ -181,10 +181,10 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int)
     wchar_t content[1024];
     wsprintfW(content,
         hang ? L"已生成无响应诊断包:\n%s\n\n"
-               L"如果方便,请把这个文件发到\nQQ 群 817559487,\n"
+               L"如果方便,请把这个文件发到\nQQ 群 1139896712,\n"
                L"帮助群里的大佬们排查这次卡死。"
              : L"已生成崩溃报告:\n%s\n\n"
-               L"如果方便,请把这个文件发到\nQQ 群 817559487,\n"
+               L"如果方便,请把这个文件发到\nQQ 群 1139896712,\n"
                L"帮助群里的大佬们定位并修复问题。",
         baseName(zipPath));
 
