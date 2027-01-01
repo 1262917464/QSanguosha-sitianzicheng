@@ -57,13 +57,6 @@ local function add_engine_clone(engine_name, suit, number, object_name)
     return c
 end
 
-local function has_any_equip_area(player)
-    for i = 0, 4 do
-        if player:hasEquipArea(i) then return true end
-    end
-    return false
-end
-
 local function reset_general(room, player)
     if player:isChained() then
         room:setPlayerChained(player, false)
@@ -338,10 +331,7 @@ local cao_trigger = sgs.CreateTriggerSkill({
     end,
 })
 
--- 反客为主：当一名角色使用普通【杀】或普通锦囊牌指定另一名角色为唯一目标时，
--- 持有者可以以此牌响应（对牌使用，无玩家目标）。响应结算后引擎自动询问无懈；
--- 未被无懈则取消原牌效果，视为原目标对原使用者使用此牌（无距离等检测），
--- 该次使用过程中可以再次被反客为主反转。
+-- 反客为主
 local fanke_trigger = sgs.CreateTriggerSkill({
     name = "stzc_fanke_skill",
     frequency = sgs.Skill_Compulsory,
@@ -353,9 +343,7 @@ local fanke_trigger = sgs.CreateTriggerSkill({
     on_trigger = function(self, event, player, data, room)
         local use = data:toCardUse()
         local c = use.card
-        if not c then return false end
-        -- 排除反客为主自身的响应用牌，防止自我反转
-        if c:objectName() == "stzc_fanke" then return false end
+        if not c or c:hasFlag("stzc_fanke_done") then return false end
         if not use.from or use.to:length() ~= 1 then return false end
         if player:objectName() ~= use.from:objectName() then return false end
         local is_normal_slash = c:isKindOf("Slash") and not c:isKindOf("NatureSlash")
@@ -371,22 +359,15 @@ local fanke_trigger = sgs.CreateTriggerSkill({
                 end
             end
             if fc then
-                local prompt = string.format("stzc_fanke_ask:%s:%s",
-                    use.from:objectName(), target:objectName())
-                -- 预设无懈弹窗的展示目标（原目标），引擎钩子读取后清除
-                room:setTag("_rnullify_" .. c:getId(), sgs.QVariant(target:objectName()))
-                local resp = room:askForUseCard(p, "stzc_fanke", prompt, -1,
-                    sgs.Card_MethodUse, false, use.from, c)
-                room:removeTag("_rnullify_" .. c:getId())
-                if resp then
-                    local nullified = resp:hasFlag("ResponseNullified")
-                    room:setCardFlag(resp, "-ResponseNullified")
-                    if not nullified then
-                        -- 未被无懈：取消原牌效果，视为原目标对原使用者使用此牌
-                        use.to = sgs.SPlayerList()
-                        data:setValue(use)
-                        room:useCard(sgs.CardUseStruct(c, target, use.from))
-                    end
+                if room:askForChoice(p, "stzc_fanke", "stzc_fanke_use+cancel", to_data(use.from)) == "stzc_fanke_use" then
+                    room:throwCard(fc, "stzc_fanke", p)
+                    local old_from = use.from
+                    use.from = target
+                    local tos = sgs.SPlayerList()
+                    tos:append(old_from)
+                    use.to = tos
+                    room:setCardFlag(c, "stzc_fanke_done")
+                    data:setValue(use)
                     break
                 end
             end
@@ -952,58 +933,6 @@ add_card(guruo, sgs.Card_Heart, 4, false)
 add_card(guruo, sgs.Card_Heart, 12, false)
 add_card(guruo, sgs.Card_Diamond, 13, false)
 
--- 【斩草除根】
-local zhancao = sgs.CreateTrickCard({
-    name = "stzc_zhancao",
-    class_name = "StzcZhancao",
-    subclass = sgs.LuaTrickCard_TypeSingleTargetTrick,
-    target_fixed = false,
-    can_recast = false,
-    is_cancelable = true,
-    available = function(self, player)
-        for _, to in sgs.list(player:getAliveSiblings()) do
-            if to ~= player and player:distanceTo(to) == 1
-                and has_any_equip_area(to)
-                and not player:isProhibited(to, self) then
-                return self:cardIsAvailable(player)
-            end
-        end
-        return false
-    end,
-    filter = function(self, targets, to_select, source)
-        return #targets < 1 and to_select ~= source
-            and source:distanceTo(to_select) == 1
-            and has_any_equip_area(to_select)
-            and not source:isProhibited(to_select, self)
-    end,
-    on_effect = function(self, effect)
-        local room = effect.to:getRoom()
-        local from = effect.from
-        local to = effect.to
-        local active = {}
-        for i = 0, 4 do
-            if to:hasEquipArea(i) then table.insert(active, i) end
-        end
-        if #active == 0 then return end
-        local area = active[1]
-        if #active > 1 then
-            local choices = {}
-            for _, i in ipairs(active) do
-                table.insert(choices, equip_keys[i + 1])
-            end
-            local choice = room:askForChoice(from, self:objectName(), table.concat(choices, "+"), to_data(to))
-            area = key_to_area(choice)
-            if area < 0 then area = active[1] end
-        end
-        if to:isAlive() then
-            to:throwEquipArea(area)
-        end
-    end,
-})
-add_card(zhancao, sgs.Card_Club, 3, false)
-add_card(zhancao, sgs.Card_Club, 4, false)
-add_card(zhancao, sgs.Card_Club, 12, false)
-
 -- 【挟天子以令诸侯】
 local xietianzi = sgs.CreateTrickCard({
     name = "stzc_xietianzi",
@@ -1098,8 +1027,7 @@ local fanke = sgs.CreateTrickCard({
     subclass = sgs.LuaTrickCard_TypeNormal,
     target_fixed = true,
     can_recast = false,
-    -- 注：is_cancelable 无需设置——LuaFunction 只接受函数，布尔赋值会被丢弃，
-    -- 实际生效的是 TrickCard::cancelable 默认 true（响应结算后由引擎钩子询问无懈）。
+    is_cancelable = false,
     available = function(self, player)
         return false
     end,
@@ -1370,8 +1298,6 @@ sgs.LoadTranslationTable({
     ["stzc_guagu_beishui"] = "刮骨疗毒：你可以弃置一张红色牌发动“背水”",
     ["stzc_guruo"] = "固若金汤",
     [":stzc_guruo"] = "锦囊牌<br/><b>时机</b>：出牌阶段，对一名角色使用<br/><b>效果</b>：若目标角色有已废除的装备栏，则恢复其一个装备栏；否则，其改为获得1枚“护盾”。",
-    ["stzc_zhancao"] = "斩草除根",
-    [":stzc_zhancao"] = "锦囊牌<br/><b>时机</b>：出牌阶段，对距离1的一名其他角色使用<br/><b>效果</b>：你废除目标角色的一个装备栏。",
     ["stzc_xietianzi"] = "挟天子以令诸侯",
     [":stzc_xietianzi"] = "锦囊牌<br/><b>时机</b>：出牌阶段，对一名角色使用<br/><b>效果</b>：主公或装备区里有【玉玺】的角色可以弃置一张牌，令目标角色翻面。若这些角色均不如此做，你可以与主公拼点，若你赢，令目标角色翻面。",
     ["stzc_xietianzi_discard"] = "挟天子以令诸侯：你可以弃置一张牌，令目标角色翻面",
@@ -1381,8 +1307,8 @@ sgs.LoadTranslationTable({
     ["stzc_shuiyan_discard"] = "弃置所有装备牌",
     ["stzc_shuiyan_losehp"] = "失去1点体力",
     ["stzc_fanke"] = "反客为主",
-    [":stzc_fanke"] = "锦囊牌<br/><b>时机</b>：当一名角色使用普通【杀】或普通锦囊牌指定另一名角色为唯一目标时，对此牌使用<br/><b>效果</b>：取消此牌的效果，视为原目标角色对原使用者使用此牌（无距离等检测）。此过程中可以再次被反客为主反转。",
-    ["stzc_fanke_ask"] = "%src 对 %dest 使用的牌，你可以使用【反客为主】（交换使用者与目标）",
+    [":stzc_fanke"] = "锦囊牌<br/><b>时机</b>：当一名角色使用普通【杀】或普通锦囊牌指定另一名角色为唯一目标时，对此牌使用<br/><b>效果</b>：交换此牌的使用者与目标角色。",
+    ["stzc_fanke_use"] = "使用【反客为主】（交换使用者与目标角色）",
 
     -- 装备牌
     ["stzc_yitianjian"] = "倚天剑",
@@ -1440,7 +1366,7 @@ stzc_keepalive = {
     huan_trigger, ying_trigger, cao_trigger, fanke_trigger,
     yitian_skill, yinyue_skill, taiping_skill, taiping_max,
     huxin_skill, nvzhuang_skill, yuxi_skill, numa_skill,
-    li, shezhan, guagu, guruo, zhancao, xietianzi, shuiyan, fanke,
+    li, shezhan, guagu, guruo, xietianzi, shuiyan, fanke,
     yitianjian, yinyueqiang, zheji, taiping, huxinjing, nvzhuang,
     numa, zhaoye, yuxi,
     tyrant_reveal_card, tyrant_reveal_skill, tyrant_rule_trigger,
