@@ -70,6 +70,8 @@ end
 stzc_zlp_zhiheng = sgs.CreateViewAsSkill({
     name = "stzc_zlp_zhiheng",
     n = 999,
+    -- 响应模式：供神司马懿“极略”弃“忍”发动（与官方制衡的 @@zhiheng 同构）
+    response_pattern = "@@stzc_zlp_zhiheng",
     view_filter = function(self, selected, to_select)
         local me = current_view_player()
         if not me then return false end
@@ -86,6 +88,13 @@ stzc_zlp_zhiheng = sgs.CreateViewAsSkill({
         return sc
     end,
     enabled_at_play = function(self, player)
+        if player:usedTimes("#stzc_zlp_zhihengCard") >= 1 then return false end
+        if not player:canDiscard(player, "he") then return false end
+        view_ctx.player = player
+        return true
+    end,
+    enabled_at_response = function(self, player, pattern)
+        if pattern ~= "@@stzc_zlp_zhiheng" then return false end
         if player:usedTimes("#stzc_zlp_zhihengCard") >= 1 then return false end
         if not player:canDiscard(player, "he") then return false end
         view_ctx.player = player

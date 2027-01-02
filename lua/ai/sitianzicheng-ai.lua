@@ -1,5 +1,6 @@
 -- 司天紫成·注略篇 AI
--- 依据：extensions/sitianzicheng.lua、sitianzichengwu.lua、sitianzichengshu.lua
+-- 依据：extensions/sitianzicheng.lua、sitianzichengwu.lua、sitianzichengshu.lua、
+--       sitianzichengshen.lua
 
 -- 护盾（stzc_hudun）：受到伤害时，可以弃一枚“护盾”防止整段伤害。
 -- 决策：致命伤害必防；2 点及以上伤害防；残血（≤2）时防；其余保留护盾。
@@ -708,32 +709,15 @@ sgs.ai_skill_choice.stzc_shuiyan = function(self, choices, data)
 	return "stzc_shuiyan_discard"
 end
 
--- 反客为主（响应式）：prompt = "stzc_fanke_ask:<原使用者>:<原目标>"。
--- 立场决策：原使用者是敌人就换（让其自食其果）；友方则不换。
-sgs.ai_skill_use["stzc_fanke"] = function(self, prompt, method, pattern)
-	local args = prompt:split(":")
-	local orig_user = self.room:findPlayerByObjectName(args[2] or "")
-	if not orig_user then return "." end
-	if self:isFriend(orig_user) then return "." end
-	for _, card in ipairs(sgs.QList2Table(self.player:getCards("h"))) do
-		if card:objectName() == "stzc_fanke"
-			and not self.player:isCardLimited(card, method) then
-			return card:toString()
-		end
-	end
-	return "."
-end
-
--- 反客为主的无懈反制：trick=反客为主, from=反客为主使用者, to=展示目标（原目标）。
--- 重定向的受害者是原使用者（UseHistory 的 who），不是 to：仅当原使用者是友方
--- 且反客为主使用者是敌方时才消耗无懈反制（无懈掉反客为主＝原牌继续命中原目标）。
-sgs.ai_nullification["StzcFanke"] = function(self, trick, from, to, positive, null_num)
-	if not positive then return nil end
-	if not to or not from then return nil end
-	local use = self.room:getTag("UseHistory"..trick:toString()):toCardUse()
-	local orig_user = use and use.who or nil
-	if orig_user and self:isFriend(orig_user) and self:isEnemy(from) then return true end
-	return false
+-- 反客为主：回调拿不到牌与目标（已知局限），按原使用者立场决定——
+-- 原使用者是友方就不换，否则换向让其自食其果
+sgs.ai_skill_choice.stzc_fanke = function(self, choices, data)
+	local opts = choices:split("+")
+	if not table.contains(opts, "stzc_fanke_use") then return "cancel" end
+	local from = stzc_playerFromData(self, data)
+	if not from or from == self.player then return "cancel" end
+	if self:isFriend(from) then return "cancel" end
+	return "stzc_fanke_use"
 end
 
 ----------------------------------------------------------------------
@@ -837,4 +821,167 @@ function SmartAI:useEquipCard(card, use)
 	if use.card == card and stzc_badEquip[card:objectName()] then
 		use.card = nil
 	end
+end
+
+----------------------------------------------------------------------
+-- 神将（sitianzicheng_shen）基础 AI
+----------------------------------------------------------------------
+
+-- 魅魂：指定一名敌人（要牌或看牌拆牌都赚），优先牌多的
+sgs.ai_skill_playerchosen.stzc_zlp_meihun = function(self, targets)
+	local best, bestValue = nil, -1
+	for _, p in ipairs(sgs.QList2Table(targets)) do
+		if p:isAlive() and self:isEnemy(p) then
+			local v = p:getHandcardNum() + p:getEquips():length()
+			if v > bestValue then best, bestValue = p, v end
+		end
+	end
+	return best
+end
+
+-- 极略·集智：忍富余或手牌溢出时发动；无中生有必发动
+sgs.ai_skill_invoke.stzc_zlp_jilve_jizhi = function(self, data)
+	local n = self.player:getMark("&bear")
+	local card = data:toCardResponse().m_card
+	card = card or data:toCardUse().card
+	if card and card:isKindOf("ExNihilo") then return true end
+	return n > 2 or self:getOverflow() > 0
+end
+
+-- 极略·鬼才：需要改判且有可换的牌
+sgs.ai_skill_invoke.stzc_zlp_jilve_guicai = function(self, data)
+	local judge = data:toJudge()
+	if not self:needRetrial(judge) then return false end
+	return self:getRetrialCardId(sgs.QList2Table(self.player:getHandcards()), judge) ~= -1
+end
+
+-- 极略·放逐：能选出合适目标才发动（借用官方放逐的目标选择）
+sgs.ai_skill_invoke.stzc_zlp_jilve_fangzhu = function(self, data)
+	local hook = sgs.ai_skill_playerchosen.fangzhu
+	if type(hook) ~= "function" then return self.player:getMark("&bear") > 2 end
+	return hook(self, self.room:getOtherPlayers(self.player)) ~= nil
+end
+
+-- 极略（出牌阶段）：完杀优先（有残血且能杀到的敌人），否则手牌溢出时制衡
+sgs.ai_skill_choice.stzc_zlp_jilve = function(self, choices, data)
+	local opts = choices:split("+")
+	if table.contains(opts, "wansha") then
+		for _, enemy in ipairs(self.enemies) do
+			if enemy:isAlive() and self.player:canSlash(enemy) and self:isWeak(enemy)
+				and self:damageMinusHp(enemy, 1) > 0 and #self.enemies > 1 then
+				return "wansha"
+			end
+		end
+	end
+	if table.contains(opts, "stzc_zlp_zhiheng") then return "stzc_zlp_zhiheng" end
+	return "cancel"
+end
+
+-- 极略按钮：按当前可选分支决定是否点开
+local stzc_jilve_skill = {}
+stzc_jilve_skill.name = "stzc_zlp_jilve"
+table.insert(sgs.ai_skills, stzc_jilve_skill)
+stzc_jilve_skill.getTurnUseCard = function(self)
+	if self.player:getMark("&bear") < 1 then return nil end
+	if not self.player:hasFlag("stzc_zlp_jilve_wansha")
+		and not self.player:hasSkill("wansha") then
+		for _, enemy in ipairs(self.enemies) do
+			if self.player:canSlash(enemy) and self:isWeak(enemy)
+				and self:damageMinusHp(enemy, 1) > 0 and #self.enemies > 1 then
+				sgs.ai_use_priority.stzc_zlp_jilveCard = 8
+				return sgs.Card_Parse("@stzc_zlp_jilveCard=.")
+			end
+		end
+	end
+	if not self.player:hasFlag("stzc_zlp_jilve_zhiheng")
+		and self.player:usedTimes("#stzc_zlp_zhihengCard") < 1
+		and sgs.Sanguosha:getViewAsSkill("stzc_zlp_zhiheng")
+		and self:getOverflow() > 0 then
+		return sgs.Card_Parse("@stzc_zlp_jilveCard=.")
+	end
+	return nil
+end
+
+sgs.ai_skill_use_func["#stzc_zlp_jilveCard"] = function(card, use, self)
+	use.card = card
+end
+
+-- 极略·制衡（响应式）：按价值从低到低弃至多 X 张（X 为势力数），不弃桃和无懈
+sgs.ai_skill_use["@@stzc_zlp_zhiheng"] = function(self, prompt)
+	local card = sgs.Card_Parse("@stzc_zlp_zhihengCard=.")
+	local dummy_use = dummy()
+	self:useSkillCard(card, dummy_use)
+	if dummy_use.card then return dummy_use.card:toString() end
+	return "."
+end
+
+sgs.ai_skill_use_func["#stzc_zlp_zhihengCard"] = function(card, use, self)
+	local maxn = 0
+	local seen = {}
+	for _, p in sgs.qlist(self.player:getAliveSiblings(true)) do
+		if not seen[p:getKingdom()] then
+			seen[p:getKingdom()] = true
+			maxn = maxn + 1
+		end
+	end
+	local n = self:getOverflow()
+	if n < 1 then n = 1 end
+	if n > maxn then n = maxn end
+	local hand = sgs.QList2Table(self.player:getHandcards())
+	self:sortByUseValue(hand, true)
+	local ids = {}
+	for _, c in ipairs(hand) do
+		if #ids >= n then break end
+		if not c:isKindOf("Peach") and not c:isKindOf("Nullification") then
+			table.insert(ids, c:getEffectiveId())
+		end
+	end
+	if #ids == 0 then return end
+	use.card = sgs.Card_Parse("@stzc_zlp_zhihengCard=" .. table.concat(ids, "+"))
+end
+
+-- 惑心：手里同花色手牌不少于 2 张（且总手牌 >= 3）时，对两名敌人使用
+local stzc_huoxin_skill = {}
+stzc_huoxin_skill.name = "stzc_zlp_huoxin"
+table.insert(sgs.ai_skills, stzc_huoxin_skill)
+stzc_huoxin_skill.getTurnUseCard = function(self)
+	if self.player:usedTimes("#stzc_zlp_huoxinCard") >= 1 then return nil end
+	if self.player:getHandcardNum() < 3 then return nil end
+	local count = {}
+	for _, c in sgs.qlist(self.player:getHandcards()) do
+		local s = c:getSuitString()
+		count[s] = (count[s] or 0) + 1
+	end
+	local bestSuit = nil
+	for s, n in pairs(count) do
+		if n >= 2 and (not bestSuit or n > count[bestSuit]) then bestSuit = s end
+	end
+	if not bestSuit then return nil end
+	local ids = {}
+	for _, c in sgs.qlist(self.player:getHandcards()) do
+		if c:getSuitString() == bestSuit and #ids < 2 then
+			table.insert(ids, c:getEffectiveId())
+		end
+	end
+	if #ids < 2 then return nil end
+	return sgs.Card_Parse("@stzc_zlp_huoxinCard=" .. table.concat(ids, "+"))
+end
+
+sgs.ai_skill_use_func["#stzc_zlp_huoxinCard"] = function(card, use, self)
+	local enemies = {}
+	for _, e in ipairs(self.enemies) do
+		if e:isAlive() and not e:isKongcheng() then table.insert(enemies, e) end
+	end
+	if #enemies < 2 then return end
+	table.sort(enemies, function(a, b)
+		return a:getHandcardNum() < b:getHandcardNum()
+	end)
+	use.card = card
+	use.to:append(enemies[1])
+	use.to:append(enemies[2])
+end
+
+-- 惑心拼点：出大牌（减少没赢的概率）
+sgs.ai_skill_pindian.stzc_zlp_huoxin = function(minusecard, self, requestor, maxcard, mincard)
+	return maxcard
 end
