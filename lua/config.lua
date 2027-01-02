@@ -93,7 +93,8 @@ config = {
 	-- 「lua 将包 / lua 卡牌」两区归置。
 	standalone_package_sections = {
 		["司天紫成·注略篇"] = "sitianzicheng_base,sitianzicheng,"..
-			"sitianzicheng_wei,sitianzicheng_shu,sitianzicheng_wu,sitianzicheng_qun",
+			"sitianzicheng_wei,sitianzicheng_shu,sitianzicheng_wu,sitianzicheng_qun,"..
+			"zhancao_test_a,zhancao_test_b",
 	},
 
 	--[[package_names = {
