@@ -593,7 +593,9 @@ stzc_zlp_tianxiang = sgs.CreateTriggerSkill({
     end,
     on_trigger = function(self, event, player, data, room)
         if event == sgs.DamageInflicted then
-            if not player:hasSkill(self:objectName(), true) then return false end
+            -- 不用 include_lose=true：默认 hasSkill 会走 correctSkillValidity，
+            -- 被“技能无效”（如注略篇马超铁骑）封印时天香应当不可发动
+            if not player:hasSkill(self:objectName()) then return false end
             if player:getHandcardNum() < 1 then return false end
             local hongyan = player:hasSkill("hongyan", true)
             local has_heart = false
