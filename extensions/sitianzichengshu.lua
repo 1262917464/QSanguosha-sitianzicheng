@@ -43,11 +43,11 @@ stzc_zlp_slash_clear = sgs.CreateTriggerSkill({
         for _, to in sgs.qlist(use.to) do
             if to:getMark("stzc_zlp_tieji_noflash-Clear") > 0 then
                 room:setPlayerMark(to, "stzc_zlp_tieji_noflash-Clear", 0)
-                room:removePlayerCardLimitation(to, "use,response", "jink")
+                room:removePlayerCardLimitation(to, "use,response", "Jink")
             end
             if to:getMark("stzc_zlp_liegong_noflash-Clear") > 0 then
                 room:setPlayerMark(to, "stzc_zlp_liegong_noflash-Clear", 0)
-                room:removePlayerCardLimitation(to, "use,response", "jink")
+                room:removePlayerCardLimitation(to, "use,response", "Jink")
             end
             if to:hasFlag("stzc_zlp_liegong_dmg") then
                 to:setFlags("-stzc_zlp_liegong_dmg")
@@ -202,7 +202,7 @@ stzc_zlp_tieji = sgs.CreateTriggerSkill({
                 local discarded = room:askForCard(p, ".|" .. suit, "@stzc_zlp_tieji_discard",
                     data, sgs.Card_MethodDiscard)
                 if not discarded then
-                    room:setPlayerCardLimitation(p, "use,response", "jink", false)
+                    room:setPlayerCardLimitation(p, "use,response", "Jink", false)
                     room:addPlayerMark(p, "stzc_zlp_tieji_noflash-Clear", 1)
                     local log = sgs.LogMessage()
                     log.type = "#NoJink"
@@ -255,7 +255,7 @@ stzc_zlp_liegong = sgs.CreateTriggerSkill({
             local c1 = p:getHandcardNum() >= player:getHp()
             local c2 = p:getHandcardNum() <= player:getAttackRange()
             if (c1 or c2) and room:askForSkillInvoke(player, self:objectName(), data) then
-                room:setPlayerCardLimitation(p, "use,response", "jink", false)
+                room:setPlayerCardLimitation(p, "use,response", "Jink", false)
                 room:addPlayerMark(p, "stzc_zlp_liegong_noflash-Clear", 1)
                 local log = sgs.LogMessage()
                 log.type = "#NoJink"
