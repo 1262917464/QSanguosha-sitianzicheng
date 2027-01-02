@@ -717,11 +717,13 @@ yj_on_trigger = sgs.CreateTriggerSkill{
 		elseif event==sgs.CardOffset then
 			local effect = data:toCardEffect()
 			if effect.card:objectName()=="yj_stabs_slash"
-			and effect.offset_card:isKindOf("Jink")
-			and effect.to:getHandcardNum()>0 then
+			and effect.offset_card:isKindOf("Jink") then
 				Skill_msg("yj_stabs_slash",effect.from)
-				if room:askForDiscard(effect.to,"yj_stabs_slash",1,1,true,false,"yj_stabs_slash0:")
-				then else return true end
+				if effect.to:getHandcardNum()>0 then
+					if room:askForDiscard(effect.to,"yj_stabs_slash",1,1,true,false,"yj_stabs_slash0:")
+					then return false end
+				end
+				return true
 			end
     	elseif event==sgs.EventPhaseEnd then
 	       	if player:hasSkill("yj_zhengyu",true) then
