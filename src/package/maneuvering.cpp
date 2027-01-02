@@ -216,7 +216,7 @@ public:
     {
         if (triggerEvent == CardEffected) {
             CardEffectStruct effect = data.value<CardEffectStruct>();
-            if ((effect.card->isKindOf("Slash") && effect.card->objectName() == "slash")
+            if ((effect.card->isKindOf("Slash") && !effect.card->isKindOf("NatureSlash"))
 				|| effect.card->isKindOf("SavageAssault") || effect.card->isKindOf("ArcheryAttack")
 				|| effect.card->isKindOf("Chuqibuyi")) {
                 room->setEmotion(player, "armor/vine");
